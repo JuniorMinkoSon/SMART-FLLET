@@ -54,7 +54,8 @@ public class AuthService {
         auditService.log(user.getId(), AuditEventType.LOGIN_SUCCESS, "User", user.getId(),
             "Connexion reussie");
 
-        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRole(), token);
+        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRole(), token,
+            driverIdOf(user));
     }
 
     /** Auto-inscription : toujours CONDUCTEUR (pas d'escalade de privileges). */
@@ -109,7 +110,21 @@ public class AuthService {
         auditService.log(user.getId(), AuditEventType.USER_CREATED, "User", user.getId(),
             "Auto-inscription de " + email);
 
-        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRole(), token);
+        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRole(), token,
+            driverIdOf(user));
+    }
+
+    /**
+     * Identifiant de la fiche conducteur rattachee au compte, s'il y en a une.
+     *
+     * La recherche passe par le depot plutot que par User.getDriver() : la
+     * relation est portee par Driver.user, et la lire depuis l'utilisateur
+     * dependrait d'une session ouverte au moment de la serialisation.
+     */
+    private String driverIdOf(User user) {
+        return driverRepository.findByEmail(user.getEmail())
+            .map(com.smartfleet.smartfleet.entity.Driver::getId)
+            .orElse(null);
     }
 
     public void logout(String token) {
@@ -120,7 +135,8 @@ public class AuthService {
     public AuthResponse getUserById(String userId) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new BusinessException("USER_NOT_FOUND", "Utilisateur non trouve", 404));
-        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRole(), null);
+        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRole(), null,
+            driverIdOf(user));
     }
 
     /** Sérialise une liste ; un tableau vide si elle est absente. */

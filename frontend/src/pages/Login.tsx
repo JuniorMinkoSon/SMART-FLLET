@@ -44,7 +44,9 @@ export function Login() {
       : ''
   const isValid = useMemo(() => !emailError && !passwordError, [emailError, passwordError])
 
-  const completeLogin = (user: { id: string; name: string; email: string; role: UserRole }) => {
+  const completeLogin = (user: {
+    id: string; name: string; email: string; role: UserRole; driverId?: string
+  }) => {
     setSuccess(true)
     setUser(user)
     setTimeout(() => navigate(landingFor(user.role)), 400)
@@ -64,6 +66,7 @@ export function Login() {
         name: string
         email: string
         role: string
+        driverId?: string | null
       }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email: email.trim(), password }),
@@ -75,6 +78,9 @@ export function Login() {
           name: res.name,
           email: res.email,
           role: String(res.role).toLowerCase() as UserRole,
+          // Rattache le compte a sa fiche conducteur : c'est ce lien qui permet
+          // ensuite de retrouver ses missions et son engin.
+          driverId: res.driverId ?? undefined,
         })
       } else {
         setError('Identifiants incorrects.')

@@ -112,6 +112,11 @@ public class DriverService {
         return driverRepository.findById(id);
     }
 
+    /** Fiche du conducteur connecte. Vide pour un compte sans fiche. */
+    public java.util.Optional<Driver> getDriverByUserId(String userId) {
+        return driverRepository.findByUserId(userId);
+    }
+
     public List<Driver> getAllDrivers() {
         return driverRepository.findAll();
     }

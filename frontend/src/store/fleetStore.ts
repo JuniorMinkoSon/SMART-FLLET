@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useApiStore } from './apiStore'
+import { useAuthStore } from './authStore'
 import { toVehicle, toDriver, toMission, toAlert, toFuelEntry } from '@/services/adapters'
 import type {
   Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, CounterReading,
@@ -145,14 +146,33 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   refresh: async () => {
     const api = useApiStore.getState()
 
+    // Un conducteur et un gestionnaire ne lisent pas les mêmes routes.
+    //
+    // La liste complète des conducteurs et celle de toutes les missions sont
+    // réservées aux rôles de gestion : les demander en tant que conducteur
+    // renvoie 403. Ces deux appels n'étaient pas rattrapés, donc le
+    // `Promise.all` échouait en entier et l'application du conducteur restait
+    // vide — pas seulement ses collègues, mais sa mission, son engin et ses
+    // compteurs. Les routes personnelles (`/me`) portent les mêmes données
+    // pour la seule personne connectée.
+    const isDriver = useAuthStore.getState().user?.role === 'conducteur'
+
     try {
-      // Les quatre lectures partent ensemble : elles sont indépendantes, et les
-      // enchaîner tripleraient le temps d'affichage du tableau de bord.
+      // Les lectures partent ensemble : elles sont indépendantes, et les
+      // enchaîner multiplierait le temps d'affichage du tableau de bord.
       const [vehicles, drivers, missions, alerts, fuel, inspections, maintenances] =
         await Promise.all([
         api.fetch<unknown[]>('/vehicles'),
-        api.fetch<unknown[]>('/drivers'),
-        api.fetch<unknown[]>('/missions'),
+        isDriver
+          // Sa fiche seule, présentée comme une liste d'un élément : les écrans
+          // résolvent le conducteur de la même façon quel que soit le rôle.
+          ? api.fetch<unknown>('/drivers/me')
+              .then((d) => (d ? [d] : []))
+              .catch(() => [] as unknown[])
+          : api.fetch<unknown[]>('/drivers'),
+        isDriver
+          ? api.fetch<unknown[]>('/missions/me')
+          : api.fetch<unknown[]>('/missions'),
         // Alertes et pleins ne sont lisibles que par les rôles de gestion :
         // leur refus ne doit pas vider la flotte pour un conducteur.
         api.fetch<unknown[]>('/alerts').catch(() => [] as unknown[]),

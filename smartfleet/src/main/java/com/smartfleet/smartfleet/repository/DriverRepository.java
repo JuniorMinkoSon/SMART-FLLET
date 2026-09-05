@@ -8,6 +8,14 @@ import java.util.Optional;
 
 public interface DriverRepository extends JpaRepository<Driver, String> {
     Optional<Driver> findByEmail(String email);
+
+    /**
+     * Fiche rattachee a un compte.
+     *
+     * La relation est portee par Driver.user : c'est de ce cote qu'elle se
+     * cherche. Passer par User.getDriver() dependrait d'une session ouverte.
+     */
+    Optional<Driver> findByUserId(String userId);
     List<Driver> findByStatus(DriverStatus status);
 
     /** Le matricule est unique : sa recherche sert à refuser un doublon. */

@@ -28,6 +28,7 @@ public class DriverController {
 
     private final DriverService driverService;
     private final ObjectMapper objectMapper;
+    private final com.smartfleet.smartfleet.security.SecurityUtil securityUtil;
 
     /**
      * Crée un conducteur et son compte d'accès.
@@ -88,6 +89,23 @@ public class DriverController {
 
     /** Nouveau mot de passe, à transmettre au conducteur. */
     public record PasswordResetResponse(String password) {
+    }
+
+    /**
+     * Fiche du conducteur connecte.
+     *
+     * La liste complete reste reservee aux roles de gestion : un conducteur n'a
+     * pas a connaitre ses collegues. Mais il doit pouvoir lire sa propre fiche,
+     * sans quoi son interface ne sait pas quelles missions lui appartiennent —
+     * c'est cette route manquante qui laissait ses ecrans vides.
+     */
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<DriverResponse> getMyDriver() {
+        return driverService.getDriverByUserId(securityUtil.getCurrentUserId())
+            .map(DriverResponse::from)
+            .map(ResponseEntity::ok)
+            .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping
