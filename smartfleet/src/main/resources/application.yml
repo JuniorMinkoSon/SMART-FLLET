@@ -73,7 +73,7 @@ management:
 logging:
   level:
     root: INFO
-    com.smartfleet: DEBUG
+    com.smartfleet: ${LOG_LEVEL_APP:DEBUG}
     org.springframework.security: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
@@ -88,5 +88,11 @@ server:
     context-path: /
 
 app:
+  # Jeu de depart : cree les comptes de demonstration au premier demarrage sur
+  # une base vide. A passer a false sur un deploiement accessible publiquement,
+  # les mots de passe correspondants etant dans le depot.
+  seed:
+    enabled: ${SEED_ENABLED:true}
+
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:4173,http://localhost:3000}

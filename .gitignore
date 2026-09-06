@@ -30,3 +30,9 @@ smartfleet/target/
 
 # Base H2 locale : donnees de poste de travail, jamais du code.
 smartfleet/data/
+
+# Ancien backend Node/Express, conserve pour reference mais jamais deploye :
+# ses dependances installees n'ont rien a faire dans le depot.
+backend/node_modules/
+backend/*.log
+backend/smartfleet.db*

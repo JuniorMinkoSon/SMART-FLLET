@@ -24,8 +24,24 @@ public class DataSeeder implements CommandLineRunner {
     private final VehicleRepository vehicleRepository;
     private final PasswordEncoder passwordEncoder;
 
+    /**
+     * Interrupteur du jeu de depart.
+     *
+     * Les mots de passe crees ici figurent dans le depot. Sur un deploiement
+     * accessible publiquement, les laisser actifs revient a publier un acces
+     * administrateur. Le reglage est porte par l'environnement plutot que par
+     * le code : la meme image sert la demonstration et l'exploitation, et
+     * fermer l'acces ne demande pas une nouvelle construction.
+     *
+     * Reste a `true` par defaut : sans jeu de depart, une base neuve n'a aucun
+     * compte, donc aucun moyen de se connecter pour en creer un.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.seed.enabled:true}")
+    private boolean seedEnabled;
+
     @Override
     public void run(String... args) {
+        if (!seedEnabled) return;
         if (userRepository.count() > 0) return;
 
         // Comptes de pilotage.

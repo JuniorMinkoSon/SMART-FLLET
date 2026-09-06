@@ -62,6 +62,19 @@ services:
       - key: H2_CONSOLE_ENABLED
         value: "false"
 
+      # DEBUG est le reglage du poste de developpement. En ligne il remplit les
+      # journaux de detail sans lecteur et rend les vraies erreurs difficiles a
+      # retrouver.
+      - key: LOG_LEVEL_APP
+        value: INFO
+
+      # Laisse en `true` pour ce premier deploiement : sans jeu de depart, la
+      # base est vide et aucun compte ne permet de s'y connecter. Les mots de
+      # passe crees figurent dans le depot — passer a `false` des que le
+      # deploiement sort de la recette, apres avoir cree un administrateur.
+      - key: SEED_ENABLED
+        value: "true"
+
       - key: JAVA_TOOL_OPTIONS
         # 512 Mo sur la formule gratuite : sans plafond, la JVM en reclame plus
         # que le conteneur n'en a et se fait interrompre au demarrage.
