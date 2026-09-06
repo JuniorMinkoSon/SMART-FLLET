@@ -1,24 +1,77 @@
 # Déploiement — SmartFleet
 
-Deux services, deux hébergeurs : l'API et sa base sur **Render**, l'interface
-sur **Vercel**. Les deux blueprints sont dans le dépôt (`render.yaml`,
-`vercel.json`) ; il n'y a rien à configurer à la main hormis deux variables.
+Trois hébergeurs, **tous sur formule gratuite**, chacun pour ce qu'il fait le
+mieux :
 
-L'ordre compte : l'interface a besoin de l'adresse de l'API **au moment de sa
-construction**, pas à l'exécution. Déployer Vercel en premier produirait une
-interface qui appelle une API inexistante.
+| Brique | Hébergeur | Ce que coûte la gratuité |
+|---|---|---|
+| Base PostgreSQL | **Neon** | 0,5 Go, calcul en veille après 5 min d'inactivité |
+| API Spring Boot | **Render** | 512 Mo, service endormi après 15 min sans trafic |
+| Interface React | **Vercel** | rien de gênant à cette échelle |
+
+Aucune carte bancaire n'est demandée et **aucune de ces formules n'expire** —
+c'est précisément pourquoi la base n'est pas hébergée chez Render, dont le
+PostgreSQL gratuit est supprimé au bout de 30 jours, données comprises.
+
+Les blueprints sont dans le dépôt (`render.yaml`, `vercel.json`). L'ordre des
+trois étapes compte, chacune ayant besoin de la précédente : la base existe
+avant l'API qui s'y connecte, et l'API a une adresse avant que l'interface ne
+soit construite — celle-ci lit l'adresse **au moment de sa construction**, pas à
+l'exécution.
 
 ---
 
-## 1. API + base de données — Render
+## 1. Base de données — Neon
+
+1. [neon.tech](https://neon.tech) → créer un compte → **New project**.
+2. Nommer le projet `smartfleet`, choisir la région la plus proche de celle de
+   l'API (`Europe (Frankfurt)` va de pair avec le `region: frankfurt` du
+   blueprint : une base sur un autre continent ajoute sa latence à chaque
+   requête).
+3. À la création, Neon affiche la chaîne de connexion. Elle a cette forme :
+
+   ```
+   postgresql://smartfleet_owner:MOT_DE_PASSE@ep-xxx-yyy.eu-central-1.aws.neon.tech/smartfleet?sslmode=require
+   ```
+
+   En extraire quatre valeurs, à garder sous la main pour l'étape suivante :
+
+   | Variable | Où la lire dans la chaîne |
+   |---|---|
+   | `POSTGRES_USER` | entre `://` et `:` — ici `smartfleet_owner` |
+   | `POSTGRES_PASSWORD` | entre `:` et `@` |
+   | `POSTGRES_HOST` | entre `@` et `/` — le `ep-...neon.tech` |
+   | `POSTGRES_DB` | après le `/` — ici `smartfleet` |
+
+Il n'y a **rien à créer dans la base** : ni table, ni schéma. L'API s'en charge
+au premier démarrage.
+
+---
+
+## 2. API — Render
 
 1. Render → **New** → **Blueprint** → sélectionner le dépôt `SMART-FLLET`.
-2. Render lit `render.yaml` et propose deux ressources :
-   - `smartfleet-db` — PostgreSQL 
-   - `smartfleet-api` — service web Docker, construit depuis `smartfleet/Dockerfile`
-3. **Apply**. Le premier build prend ~5 min (compilation Maven dans l'image).
+2. Render lit `render.yaml` et propose `smartfleet-api`, service web Docker
+   construit depuis `smartfleet/Dockerfile`.
+3. Render demande les valeurs marquées `sync: false` dans le blueprint, celles
+   qu'un dépôt ne doit jamais contenir. Coller les quatre relevées à l'étape 1.
+   La cinquième, `OPENAI_API_KEY`, se laisse **vide** : aucune fonctionnalité
+   actuelle ne s'en sert, l'auto-configuration correspondante étant désactivée
+   dans `application.yml`.
+4. **Apply**. Le premier build prend ~5 min (compilation Maven dans l'image),
+   et le premier démarrage est plus lent que les suivants.
 
 L'adresse obtenue ressemble à `https://smartfleet-api.onrender.com`.
+
+Le blueprint active le profil `postgres` (`SPRING_PROFILES_ACTIVE=postgres`) ;
+c'est `smartfleet/src/main/resources/application-postgres.yml` qui assemble la
+chaîne JDBC à partir des `POSTGRES_*`. Ce détour n'est pas cosmétique : Neon
+comme Render publient l'adresse de leur base au format
+`postgresql://utilisateur:mot-de-passe@hôte/base`, que le pilote JDBC refuse —
+un service configuré avec cette chaîne telle quelle ne démarre pas.
+
+Ces variables sont aussi la façon de déménager la base ailleurs (Supabase, une
+machine à soi, une formule payante) : on change les valeurs, pas le code.
 
 **Vérifier avant de continuer :**
 
@@ -60,7 +113,7 @@ habilitations distinctes.
 
 ---
 
-## 2. Interface — Vercel
+## 3. Interface — Vercel
 
 1. Vercel → **Add New** → **Project** → importer le même dépôt.
 2. Laisser le framework sur *Other* : `vercel.json` porte déjà la commande de
@@ -79,7 +132,7 @@ habilitations distinctes.
 
 ---
 
-## 3. Refermer le périmètre CORS
+## 4. Refermer le périmètre CORS
 
 Le blueprint autorise `https://*.vercel.app`, ce qui couvre les déploiements de
 prévisualisation pendant la mise au point. Une fois le domaine définitif connu,
@@ -93,7 +146,7 @@ Plusieurs origines se séparent par une virgule.
 
 ---
 
-## 4. Recette après déploiement
+## 5. Recette après déploiement
 
 Le parcours qui prouve que la chaîne tient — chaque étape échoue visiblement si
 le maillon précédent est cassé :
@@ -111,14 +164,25 @@ le maillon précédent est cassé :
 
 ## Points connus
 
-**Formule gratuite Render — mise en veille.** Le service s'endort après 15 min
-sans trafic ; la requête suivante prend ~50 s, le temps du réveil. Une première
-connexion qui semble bloquée n'est pas une panne. La formule payante supprime ce
-comportement.
+**Render s'endort après 15 min sans trafic.** La requête suivante prend ~50 s,
+le temps que le conteneur redémarre. Une première connexion qui semble bloquée
+n'est donc pas une panne — mais devant un jury, une minute d'écran figé se
+remarque. Deux parades : ouvrir l'application quelques minutes avant de la
+montrer, ou faire appeler `/actuator/health` toutes les 10 min par un service de
+ping gratuit (cron-job.org, UptimeRobot). Les 750 heures-instance mensuelles de
+la formule gratuite couvrent un service éveillé en permanence, à condition qu'il
+soit le seul du compte.
 
-**La base gratuite expire après 30 jours.** Passer `smartfleet-db` sur une
-formule payante avant toute utilisation réelle, sinon les données sont perdues à
-l'échéance.
+**Neon met son calcul en veille après 5 min d'inactivité.** Le réveil est de
+l'ordre de la seconde et reste invisible derrière celui de Render. Le pool de
+connexions en tient compte : `max-lifetime` est réglé sous ce seuil pour ne pas
+conserver de connexions que la base a déjà fermées de son côté.
+
+**Aucune formule ici n'expire, mais la place n'est pas infinie.** Neon offre
+0,5 Go, largement au-delà de ce que consomme cette application : il n'y a rien à
+surveiller avant longtemps. Les conditions d'un hébergeur gratuit peuvent
+évoluer — c'est la raison d'être des variables `POSTGRES_*` : changer de
+fournisseur ne demande que quatre valeurs, pas une modification du code.
 
 **Flyway est désactivé.** Les cinq migrations (`V001` à `V005`) sont écrites mais
 ne sont jamais jouées : c'est Hibernate qui construit le schéma. Ce

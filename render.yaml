@@ -1,21 +1,21 @@
-# Blueprint Render — API SmartFleet + base PostgreSQL
+# Blueprint Render — API SmartFleet
 #
-# Render lit ce fichier a la racine du depot et cree les deux services d'un
-# seul coup (Blueprint → New Blueprint Instance).
+# Render lit ce fichier a la racine du depot et cree le service web
+# (Blueprint → New Blueprint Instance).
 #
 # Pourquoi PostgreSQL et pas la base H2 du developpement : le disque d'un
 # conteneur Render est recree a chaque deploiement. Une base fichier repartirait
 # vide a chaque mise en ligne, et les comptes crees par les utilisateurs
 # disparaitraient sans trace. Le choix du moteur reste porte par les variables
 # d'environnement ci-dessous, jamais par le code.
-
-databases:
-  - name: smartfleet-db
-    databaseName: smartfleet
-    user: smartfleet
-    plan: free
-    # La formule gratuite expire au bout de 30 jours : passer en `basic-256mb`
-    # avant une mise en service reelle.
+#
+# Pourquoi la base n'est pas declaree ici : la formule PostgreSQL gratuite de
+# Render expire au bout de 30 jours, base et donnees supprimees a l'echeance.
+# L'hebergement vise etant gratuit et durable, la base est chez Neon, dont la
+# formule gratuite n'a pas de date de peremption. Les quatre valeurs de
+# connexion se collent dans le tableau de bord Render au premier deploiement
+# (voir DEPLOIEMENT.md) ; en changer suffit a demenager vers un autre
+# hebergeur PostgreSQL, sans toucher au code.
 
 services:
   - type: web
@@ -30,19 +30,42 @@ services:
     healthCheckPath: /actuator/health
 
     envVars:
-      # Chaine JDBC construite par Render a la creation de la base. Render
-      # publie une URL au format `postgres://` ; `fromDatabase` avec la
-      # propriete `connectionString` fournit la forme attendue par le pilote.
-      - key: SPRING_DATASOURCE_URL
-        fromDatabase:
-          name: smartfleet-db
-          property: connectionString
+      # Bascule l'application sur PostgreSQL : pilote, dialecte et assemblage de
+      # la chaine JDBC sont portes par src/main/resources/application-postgres.yml.
+      - key: SPRING_PROFILES_ACTIVE
+        value: postgres
 
-      - key: SPRING_DATASOURCE_DRIVER_CLASS_NAME
-        value: org.postgresql.Driver
+      # Elements de connexion a la base Neon, renseignes un par un dans le
+      # tableau de bord Render (`sync: false` = valeur demandee au deploiement,
+      # jamais ecrite dans le depot).
+      #
+      # Ils sont fournis separement plutot que sous forme de chaine complete
+      # parce que Neon, comme Render, publie une adresse au format
+      # `postgresql://utilisateur:mot-de-passe@hote/base` : ce n'est pas une URL
+      # JDBC, le pilote la refuse et le service ne demarre pas. Le profil
+      # `postgres` reconstruit `jdbc:postgresql://hote:port/base` a partir de
+      # ces valeurs.
+      - key: POSTGRES_HOST
+        sync: false
 
-      - key: JPA_DIALECT
-        value: org.hibernate.dialect.PostgreSQLDialect
+      - key: POSTGRES_DB
+        sync: false
+
+      - key: POSTGRES_USER
+        sync: false
+
+      - key: POSTGRES_PASSWORD
+        sync: false
+
+      # Neon ecoute sur le port standard. A ajuster si l'hebergeur de la base
+      # en impose un autre.
+      - key: POSTGRES_PORT
+        value: "5432"
+
+      # Neon n'accepte que des connexions chiffrees : sans ce parametre, le
+      # pilote tente une connexion en clair et se fait fermer la porte.
+      - key: POSTGRES_URL_PARAMS
+        value: "?sslmode=require"
 
       # Le schema est construit par Hibernate, comme en developpement : c'est le
       # comportement verifie de bout en bout. Les migrations Flyway existent

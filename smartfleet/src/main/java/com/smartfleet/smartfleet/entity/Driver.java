@@ -68,14 +68,20 @@ public class Driver {
     @JoinColumn(name = "user_id", unique = true)
     private User user;
 
-    @Column(columnDefinition = "JSON")
+    // Tableau JSON serialise en texte (ex. ["Pelle","Tractopelle"]), lu et ecrit
+    // comme une chaine par le code : aucun operateur JSON n'est utilise en base.
+    // Le type reste donc TEXT, portable partout. Declarer une colonne JSON faisait
+    // echouer chaque insertion sur PostgreSQL, qui refuse d'y ecrire une valeur
+    // transmise comme du texte sans conversion explicite.
+    @Column(columnDefinition = "TEXT")
     private String skills;
 
     @Column(nullable = false)
     @NotBlank
     private String licenseType;
 
-    @Column(columnDefinition = "JSON")
+    // Meme remarque que `skills` ci-dessus.
+    @Column(columnDefinition = "TEXT")
     private String vehicleCategories;
 
     @Column(name = "created_at", nullable = false, updatable = false)
