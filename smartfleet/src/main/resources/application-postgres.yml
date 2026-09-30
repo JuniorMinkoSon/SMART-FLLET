@@ -1,0 +1,30 @@
+# Profil PostgreSQL — hebergement Render (voir render.yaml) ou toute base
+# PostgreSQL externe. Active par SPRING_PROFILES_ACTIVE=postgres.
+#
+# Pourquoi assembler la chaine ici plutot que de la recevoir toute faite :
+# Render publie l'adresse de sa base sous la forme
+# `postgresql://utilisateur:mot-de-passe@hote/base`, qui n'est pas une URL JDBC.
+# Passee telle quelle a Spring, le pilote la refuse ("No suitable driver") et le
+# service ne demarre jamais. Un blueprint ne sachant pas concatener ses propres
+# variables, il publie les elements separes et l'assemblage se fait ici.
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT:5432}/${POSTGRES_DB}${POSTGRES_URL_PARAMS:}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # Les formules d'entree de gamme plafonnent le nombre de connexions
+      # simultanees ; un pool large ne rend pas le service plus rapide, il le
+      # fait rejeter par la base.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      # Les bases gratuites mettent leur calcul en veille apres quelques
+      # minutes sans requete (Neon : 5 min) et ferment les connexions ouvertes.
+      # Une connexion recyclee avant ce delai evite de decouvrir la coupure au
+      # moment de s'en servir.
+      max-lifetime: ${DB_MAX_LIFETIME_MS:240000}
+
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
