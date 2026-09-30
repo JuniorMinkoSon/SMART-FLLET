@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { DriverLayout } from './DriverLayout'
 import { useDriverData } from './useDriverData'
 import { MissionBadge } from '@/components/ui'
-import { formatNumber } from '@/utils/format'
+import { formatNumber, formatPeriod } from '@/utils/format'
 
 export function DriverHome() {
   const { driver, mission, vehicle } = useDriverData()
@@ -19,7 +19,7 @@ export function DriverHome() {
               {vehicle.type} {vehicle.code}
             </p>
             <p className="muted small" style={{ marginTop: 6 }}>
-              {mission.startDate} → {mission.endDate} · 08:00 → 17:00
+              {formatPeriod(mission.startDate, mission.endDate)} · 08:00 → 17:00
             </p>
             <div style={{ margin: '14px 0' }}>
               <MissionBadge status={mission.status} />

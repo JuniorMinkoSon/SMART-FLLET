@@ -2,130 +2,176 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
-import { EmptyState, KPICard, MissionBadge } from '@/components/ui'
-import { MissionStatus } from '@/types'
-import { Plus } from 'lucide-react'
+import {
+  Blank,
+  Cell,
+  Chips,
+  Identity,
+  ListTable,
+  MissionBadge,
+  Panel,
+  Row,
+  SearchField,
+  Toolbar,
+} from '@/components/ui'
+import type { ChipOption } from '@/components/ui'
+import { MISSION_STATUS_LABELS, MissionStatus } from '@/types'
+import { formatPeriod } from '@/utils/format'
+import { ClipboardList, Plus } from 'lucide-react'
+
+const COLUMNS = [
+  { key: 'code', label: 'Mission' },
+  { key: 'site', label: 'Chantier' },
+  { key: 'vehicle', label: 'Engin' },
+  { key: 'driver', label: 'Conducteur' },
+  { key: 'period', label: 'Période' },
+  { key: 'status', label: 'Statut' },
+]
+
+/** '' = tous les statuts. */
+type StatusFilter = '' | MissionStatus
 
 export function Missions() {
   const { vehicles, drivers } = useFleetStore()
   const { getVisibleMissions } = useMissionWorkflow()
   const navigate = useNavigate()
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
   const [search, setSearch] = useState('')
 
   const missions = getVisibleMissions()
 
-  const stats = useMemo(
-    () => ({
-      total: missions.length,
-      enCours: missions.filter((m) => m.status === 'en_cours').length,
-      aControler: missions.filter((m) => m.status === 'controle').length,
-      cloturees: missions.filter((m) => m.status === 'cloturee').length,
-    }),
-    [missions]
+  // Recherche d'abord, statut ensuite : les compteurs des pastilles portent
+  // sur le résultat de la recherche, pas sur le total absolu.
+  const searched = useMemo(
+    () =>
+      missions.filter(
+        (m) =>
+          !search ||
+          `${m.code} ${m.site} ${m.client ?? ''}`.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [missions, search],
   )
 
-  const filtered = missions.filter((m) => {
-    if (statusFilter && m.status !== statusFilter) return false
-    if (search && !`${m.code} ${m.site} ${m.client ?? ''}`.toLowerCase().includes(search.toLowerCase()))
-      return false
-    return true
-  })
+  const filtered = useMemo(
+    () => searched.filter((m) => !statusFilter || m.status === statusFilter),
+    [searched, statusFilter],
+  )
 
-  const statusOptions: { value: MissionStatus; label: string }[] = [
-    { value: 'affectee', label: 'Affectée' },
-    { value: 'en_cours', label: 'En cours' },
-    { value: 'controle', label: 'Contrôle' },
-    { value: 'cloturee', label: 'Clôturée' },
-  ]
+  /**
+   * Les pastilles remplacent l'ancienne rangée d'indicateurs : elles portaient
+   * les mêmes quatre chiffres, mais sans permettre de cliquer dessus.
+   */
+  const statusOptions = useMemo<ChipOption<StatusFilter>[]>(() => {
+    const counts = new Map<string, number>()
+    for (const m of searched) counts.set(m.status, (counts.get(m.status) ?? 0) + 1)
+    return [
+      { value: '' as StatusFilter, label: 'Toutes', count: searched.length },
+      ...(Object.keys(MISSION_STATUS_LABELS) as MissionStatus[]).map((s) => ({
+        value: s as StatusFilter,
+        label: MISSION_STATUS_LABELS[s],
+        count: counts.get(s) ?? 0,
+      })),
+    ]
+  }, [searched])
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Missions</h1>
-          <p className="page-subtitle">{missions.length} mission(s) au total</p>
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1>Missions</h1>
+          <div className="page-head-sub">
+            {missions.length} mission{missions.length > 1 ? 's' : ''} au total
+          </div>
         </div>
-        <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
-          <Plus size={18} /> Créer une mission
-        </button>
+        <div className="page-head-actions">
+          <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
+            <Plus size={16} />
+            Créer une mission
+          </button>
+        </div>
       </div>
 
-      <div className="kpi-grid">
-        <KPICard value={stats.total} label="Total" />
-        <KPICard value={stats.enCours} label="En cours" />
-        <KPICard value={stats.aControler} label="À contrôler" />
-        <KPICard value={stats.cloturees} label="Clôturées" />
-      </div>
-
-      <div className="filters">
-        <input
-          placeholder="Rechercher par code, chantier ou client…"
+      <Toolbar>
+        <SearchField
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Rechercher une mission"
+          onChange={setSearch}
+          label="Rechercher une mission"
+          placeholder="Code, chantier ou client…"
         />
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filtrer par statut"
-        >
-          <option value="">Tous les statuts</option>
-          {statusOptions.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      </Toolbar>
 
-      <div className="card table-wrap" style={{ padding: 0 }}>
+      <Toolbar>
+        <Chips
+          options={statusOptions}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          label="Filtrer par statut"
+        />
+      </Toolbar>
+
+      <Panel
+        flush
+        footer={
+          filtered.length > 0 ? (
+            <span>
+              {filtered.length} mission{filtered.length > 1 ? 's' : ''} affichée
+              {filtered.length > 1 ? 's' : ''}
+              {filtered.length !== missions.length && ` sur ${missions.length}`}
+            </span>
+          ) : undefined
+        }
+      >
         {filtered.length === 0 ? (
-          <EmptyState
-            title="Aucune mission"
-            message={
+          <Blank
+            Icon={ClipboardList}
+            title={missions.length === 0 ? 'Aucune mission' : 'Aucune mission ne correspond'}
+            text={
               missions.length === 0
                 ? 'Créez votre première mission pour commencer.'
-                : 'Aucune mission ne correspond à vos filtres.'
+                : 'Élargissez la recherche ou changez de statut.'
+            }
+            action={
+              missions.length === 0 ? (
+                <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
+                  <Plus size={16} />
+                  Créer une mission
+                </button>
+              ) : (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setStatusFilter('')
+                  }}
+                >
+                  Réinitialiser les filtres
+                </button>
+              )
             }
           />
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Chantier</th>
-                <th>Engin</th>
-                <th>Conducteur</th>
-                <th>Période</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((m) => {
-                const v = vehicles.find((x) => x.id === m.vehicleId)
-                const d = drivers.find((x) => x.id === m.driverId)
-                return (
-                  <tr key={m.id} className="clickable" onClick={() => navigate(`/missions/${m.id}`)}>
-                    <td className="strong">{m.code}</td>
-                    <td>{m.site}</td>
-                    <td>
-                      {v ? `${v.code} — ${v.type}` : '—'}
-                    </td>
-                    <td>{d?.name ?? 'Non affecté'}</td>
-                    <td>
-                      {m.startDate.slice(5)} → {m.endDate.slice(5)}
-                    </td>
-                    <td>
-                      <MissionBadge status={m.status} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <ListTable columns={COLUMNS}>
+            {filtered.map((m) => {
+              const v = vehicles.find((x) => x.id === m.vehicleId)
+              const d = drivers.find((x) => x.id === m.driverId)
+              return (
+                <Row key={m.id} onClick={() => navigate(`/missions/${m.id}`)}>
+                  <Cell label="Mission">
+                    <Identity title={m.code} meta={m.client ?? undefined} />
+                  </Cell>
+                  <Cell label="Chantier">{m.site}</Cell>
+                  <Cell label="Engin">{v ? `${v.code} — ${v.type}` : '—'}</Cell>
+                  <Cell label="Conducteur">{d?.name ?? 'Non affecté'}</Cell>
+                  <Cell label="Période">{formatPeriod(m.startDate, m.endDate)}</Cell>
+                  <Cell label="Statut">
+                    <MissionBadge status={m.status} />
+                  </Cell>
+                </Row>
+              )
+            })}
+          </ListTable>
         )}
-      </div>
+      </Panel>
     </div>
   )
 }

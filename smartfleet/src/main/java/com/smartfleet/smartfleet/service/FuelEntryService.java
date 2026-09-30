@@ -14,6 +14,7 @@ import java.util.List;
 public class FuelEntryService {
     private final FuelEntryRepository fuelEntryRepository;
     private final MissionRepository missionRepository;
+    private final AuditService auditService;
 
     public FuelEntry recordFuel(String missionId, String driverId, Double quantity, Integer cost, String station, String receiptUrl, String actorId) {
         Mission mission = missionRepository.findById(missionId).orElseThrow(() -> new BusinessException("MISSION_NOT_FOUND", "Mission non trouvée", 404));
@@ -26,7 +27,17 @@ public class FuelEntryService {
             .receiptUrl(receiptUrl)
             .build();
 
-        return fuelEntryRepository.save(entry);
+        FuelEntry saved = fuelEntryRepository.save(entry);
+
+        // L'auteur etait deja recu en parametre mais n'etait pas trace : le plein
+        // n'apparaissait donc ni dans l'audit ni dans l'historique du conducteur
+        // qui venait pourtant de le saisir.
+        auditService.log(actorId, AuditEventType.FUEL_RECORDED, "Mission", missionId,
+            "Plein de " + quantity + " L"
+                + (cost != null ? " pour " + cost + " FCFA" : "")
+                + (station != null && !station.isBlank() ? " a " + station : ""));
+
+        return saved;
     }
 
     public List<FuelEntry> getFuelEntriesByMission(String missionId) {

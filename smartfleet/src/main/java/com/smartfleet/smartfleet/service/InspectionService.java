@@ -33,6 +33,7 @@ public class InspectionService {
     private final MaintenanceRepository maintenanceRepository;
     private final VehicleRepository vehicleRepository;
     private final MissionRepository missionRepository;
+    private final AuditService auditService;
 
     /**
      * Enregistre un contrôle et en tire les conséquences.
@@ -52,7 +53,8 @@ public class InspectionService {
         InspectionResult declaredResult,
         String anomaly,
         Integer kmReading,
-        User inspector
+        User inspector,
+        String actorId
     ) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
             .orElseThrow(() -> new BusinessException("VEHICLE_NOT_FOUND", "Véhicule non trouvé", 404));
@@ -82,6 +84,14 @@ public class InspectionService {
         if (saved.getResult() == InspectionResult.CRITIQUE) {
             immobilize(vehicle, saved);
         }
+
+        // Le controle est l'acte le plus frequent du conducteur : sans trace, son
+        // historique sauterait du depart au retour sans montrer ce qu'il a verifie.
+        auditService.log(actorId, AuditEventType.INSPECTION_RECORDED, "Vehicle", vehicleId,
+            "Controle " + saved.getType() + " sur " + vehicle.getCode()
+                + " - resultat " + saved.getResult()
+                + (saved.getResult() == InspectionResult.CRITIQUE
+                    ? " (engin immobilise)" : ""));
 
         return saved;
     }

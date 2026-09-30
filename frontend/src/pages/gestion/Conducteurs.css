@@ -1,0 +1,268 @@
+/* =============================================================================
+   Équipe de conduite — cartes
+
+   Le tableau précédent alignait sept colonnes de texte noir sur blanc : rien
+   ne distinguait un conducteur disponible d'un conducteur sans habilitation,
+   alors que ce sont deux situations opposées. La couleur porte ici une
+   information, elle ne décore pas — statut sur le liseré, habilitations sur
+   les puces, absence d'habilitation en rouge.
+
+   La palette reste celle du chantier : ocre des engins, ardoise des structures.
+   ============================================================================= */
+
+.crew-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.crew-search {
+  flex: 1 1 240px;
+  min-width: 0;
+  position: relative;
+}
+
+.crew-search input {
+  width: 100%;
+  padding: 10px 14px 10px 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-primary);
+  font-size: 14px;
+  color: var(--text-primary);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.crew-search input:focus {
+  outline: none;
+  border-color: var(--crew-ocre);
+  box-shadow: 0 0 0 3px rgba(217, 142, 11, 0.18);
+}
+
+.crew-search::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  margin-top: -8px;
+  border: 2px solid var(--text-tertiary);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.crew-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.crew-chip {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.crew-chip:hover {
+  border-color: var(--crew-ocre);
+  color: var(--crew-slate);
+}
+
+.crew-chip[aria-pressed='true'] {
+  background: var(--crew-slate);
+  border-color: var(--crew-slate);
+  color: #fff;
+}
+
+.crew-chip .n {
+  margin-left: 6px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Grille ------------------------------------------------------------- */
+
+.crew-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 16px;
+}
+
+.crew-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+
+  /* Entrée décalée : les cartes arrivent l'une après l'autre plutôt que d'un
+     bloc. Le retard est porté par --i, posé sur l'élément. */
+  animation: crew-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+@keyframes crew-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.crew-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+
+/* Liseré de statut : la seule chose qu'on lit de loin. */
+.crew-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--crew-accent, var(--text-tertiary));
+}
+
+/* Voile teinté très léger : sort la carte du blanc sans nuire au contraste
+   du texte, qui reste sur fond quasi neutre. */
+.crew-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 140px;
+  height: 140px;
+  background: radial-gradient(circle at top right, var(--crew-wash, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.crew-card > * { position: relative; z-index: 1; }
+
+/* ---- En-tête : pastille + identité -------------------------------------- */
+
+.crew-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.crew-avatar {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: var(--avatar, var(--crew-slate));
+  box-shadow: inset 0 -2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.crew-identity { min-width: 0; }
+
+.crew-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crew-meta {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-status {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--crew-ink, var(--text-secondary));
+  background: var(--crew-soft, var(--bg-tertiary));
+}
+
+/* ---- Habilitations ------------------------------------------------------ */
+
+.crew-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.crew-skill {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7a4a05;
+  background: #fdf0d5;
+  border: 1px solid #f3dcae;
+}
+
+.crew-skill.is-missing {
+  color: var(--red-dark);
+  background: var(--red-light);
+  border-color: #f5c2c2;
+}
+
+/* ---- Pied : téléphone, permis, action ----------------------------------- */
+
+.crew-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.crew-contact {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.crew-contact .lic {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--bg-tertiary);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.crew-foot .btn { margin-left: auto; flex: 0 0 auto; }
+
+/* Personne ne conduit sans habilitation : la carte le dit franchement. */
+.crew-card.is-blocked {
+  border-color: #f0c9c9;
+  background: linear-gradient(180deg, #fffafa 0%, var(--bg-primary) 60%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-card { animation: none; }
+  .crew-card:hover { transform: none; }
+}

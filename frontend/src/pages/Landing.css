@@ -80,20 +80,25 @@
 }
 .landing-links-cta .btn-secondary:hover { background: rgba(255, 255, 255, 0.1); }
 
-.btn-accent {
+/* Ces deux variantes sont dessinées pour le fond sombre de la couverture.
+   Sans le préfixe `.landing`, elles s'appliquaient à toute l'application :
+   `.btn-ghost` posait du texte blanc et une bordure blanche translucide sur
+   les écrans d'exploitation, qui sont clairs — le bouton devenait invisible.
+   Une feuille de page ne doit pas redéfinir un composant global. */
+.landing .btn-accent {
   background: var(--gold);
   color: var(--navy);
   border: 1px solid var(--gold);
   font-weight: 700;
 }
-.btn-accent:hover { background: var(--gold-dark); border-color: var(--gold-dark); }
+.landing .btn-accent:hover { background: var(--gold-dark); border-color: var(--gold-dark); }
 
-.btn-ghost {
+.landing .btn-ghost {
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: #fff;
 }
-.btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+.landing .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
 
 .landing-burger {
   display: none;

@@ -2,6 +2,7 @@ import { useFleetStore } from '@/store/fleetStore'
 import { EmptyState } from '@/components/ui'
 import { AlertSeverity } from '@/types'
 import { AlertCircle, AlertTriangle, Info, Bell, type LucideIcon } from 'lucide-react'
+import { formatDateTime } from '@/utils/format'
 
 const SEV_ORDER: AlertSeverity[] = ['urgent', 'attention', 'info']
 const SEV_META: Record<AlertSeverity, { Icon: LucideIcon; label: string }> = {
@@ -46,7 +47,7 @@ export function Alertes() {
                   <div className="strong">{a.title}</div>
                   <div className="muted small">{a.detail}</div>
                   <div className="small" style={{ color: 'var(--text-3)', marginTop: 4 }}>
-                    {a.time}
+                    {formatDateTime(a.time)}
                   </div>
                 </div>
               </div>

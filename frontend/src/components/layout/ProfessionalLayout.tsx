@@ -19,7 +19,21 @@ import {
   LogOut,
   Menu,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
+
+/** Le choix de repli suit l'utilisateur d'une session à l'autre. */
+const COLLAPSE_KEY = 'smartfleet.sidebar.collapsed'
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === '1'
+  } catch {
+    // Navigation privée ou stockage bloqué : on repart déplié.
+    return false
+  }
+}
 
 interface NavItem {
   to: string
@@ -83,7 +97,17 @@ const ROLE_LABELS: Record<string, string> = {
   conducteur: 'Conducteur',
 }
 
-function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+function Sidebar({
+  isOpen,
+  onClose,
+  collapsed,
+  onToggleCollapse,
+}: {
+  isOpen: boolean
+  onClose: () => void
+  collapsed: boolean
+  onToggleCollapse: () => void
+}) {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
   const sections = navForRole(user?.role)
@@ -98,13 +122,23 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
       {isOpen && <div className="sidebar-overlay is-visible" onClick={onClose} />}
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="sidebar-header">
-          <div className="logo-area" style={{ color: 'var(--brand)' }}>
+          <div className="logo-area" style={{ color: 'var(--accent)' }}>
             <SmartFleetLogo size={30} />
-            <div>
+            <div className="logo-text">
               <div className="logo-title">SMART FLEET</div>
               <div className="logo-subtitle">Gestion de flotte</div>
             </div>
           </div>
+          {/* Repli : grand écran seulement. Sur mobile la sidebar est un
+              tiroir, elle se ferme au lieu de se replier. */}
+          <button
+            className="sidebar-collapse"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? 'Déplier le menu' : 'Replier le menu'}
+            title={collapsed ? 'Déplier le menu' : 'Replier le menu'}
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
           <button className="sidebar-close" onClick={onClose} aria-label="Fermer le menu">
             <X size={20} />
           </button>
@@ -121,6 +155,9 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
                     to={item.to}
                     className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                     onClick={onClose}
+                    /* Replié, l'icône est seule : l'infobulle native redonne
+                       le libellé sans réimplémenter un tooltip. */
+                    title={collapsed ? item.label : undefined}
                   >
                     <item.Icon size={18} className="nav-icon" />
                     <span className="nav-label">{item.label}</span>
@@ -139,9 +176,13 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
               <div className="role">{ROLE_LABELS[user?.role ?? ''] ?? user?.role}</div>
             </div>
           </div>
-          <button className="sidebar-logout" onClick={handleLogout}>
+          <button
+            className="sidebar-logout"
+            onClick={handleLogout}
+            title={collapsed ? 'Déconnexion' : undefined}
+          >
             <LogOut size={16} />
-            Déconnexion
+            <span className="sidebar-logout-label">Déconnexion</span>
           </button>
         </div>
       </aside>
@@ -170,7 +211,7 @@ function Header({ title, onMenuClick }: { title: string; onMenuClick: () => void
           onClick={() => navigate('/alertes')}
         >
           <Bell size={20} />
-          {unread > 0 && <span className="badge">{unread}</span>}
+          {unread > 0 && <span className="topbar-count">{unread}</span>}
         </button>
       </div>
     </header>
@@ -179,7 +220,20 @@ function Header({ title, onMenuClick }: { title: string; onMenuClick: () => void
 
 export function ProfessionalLayout({ children, title }: { children: ReactNode; title: string }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
   const location = useLocation()
+
+  const toggleCollapse = () => {
+    setCollapsed((v) => {
+      const next = !v
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0')
+      } catch {
+        // Le repli reste valable pour la session même si on ne peut l'écrire.
+      }
+      return next
+    })
+  }
 
   const loadFleet = useFleetStore((s) => s.load)
   const fleetLoaded = useFleetStore((s) => s.loaded)
@@ -204,8 +258,13 @@ export function ProfessionalLayout({ children, title }: { children: ReactNode; t
   }, [fleetLoaded, loadFleet])
 
   return (
-    <div className="professional-layout">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <div className={`professional-layout ${collapsed ? 'is-collapsed' : ''}`}>
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapse={toggleCollapse}
+      />
       <div className="layout-main">
         <Header title={title} onMenuClick={() => setSidebarOpen((v) => !v)} />
         <main className="page-content">

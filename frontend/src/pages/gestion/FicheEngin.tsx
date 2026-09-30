@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { MissionBadge, StatusBadge } from '@/components/ui'
-import { formatFCFA, formatNumber } from '@/utils/format'
+import { formatDate, formatDateTime, formatFCFA, formatNumber, formatPeriod } from '@/utils/format'
 
 type Tab = 'general' | 'missions' | 'carburant' | 'depenses' | 'historique'
 
@@ -118,7 +118,7 @@ export function FicheEngin() {
                   <div className="stat-row">
                     <span className="muted">Période</span>
                     <span>
-                      {currentMission.startDate} → {currentMission.endDate}
+                      {formatPeriod(currentMission.startDate, currentMission.endDate)}
                     </span>
                   </div>
                   <div className="stat-row">
@@ -142,7 +142,7 @@ export function FicheEngin() {
                 activities.slice(0, 5).map((e, i) => (
                   <div className="stat-row" key={i}>
                     <span>{e.label}</span>
-                    <span className="muted small">{e.time}</span>
+                    <span className="muted small">{formatDateTime(e.time)}</span>
                   </div>
                 ))
               ) : (
@@ -208,7 +208,7 @@ export function FicheEngin() {
                   <td className="strong">{m.code}</td>
                   <td>{m.site}</td>
                   <td>
-                    {m.startDate} → {m.endDate}
+                    {formatPeriod(m.startDate, m.endDate)}
                   </td>
                   <td>
                     <MissionBadge status={m.status} />
@@ -227,7 +227,7 @@ export function FicheEngin() {
             vFuel.map((f) => (
               <div className="stat-row" key={f.id}>
                 <span>
-                  {f.date} — <strong>{f.liters} L</strong>
+                  {formatDate(f.date)} — <strong>{f.liters} L</strong>
                 </span>
                 <span>{formatFCFA(f.amount)}</span>
               </div>
@@ -245,7 +245,7 @@ export function FicheEngin() {
             vExpenses.map((e) => (
               <div className="stat-row" key={e.id}>
                 <span>
-                  {e.date} — {e.label} <span className="muted small">({e.category})</span>
+                  {formatDate(e.date)} — {e.label} <span className="muted small">({e.category})</span>
                 </span>
                 <span>{formatFCFA(e.amount)}</span>
               </div>
@@ -265,7 +265,7 @@ export function FicheEngin() {
                 <li className="done" key={`${m.id}-${i}`}>
                   <div className="strong">{e.label}</div>
                   <div className="muted small">
-                    {m.code} — {e.time}
+                    {m.code} — {formatDateTime(e.time)}
                   </div>
                 </li>
               ))

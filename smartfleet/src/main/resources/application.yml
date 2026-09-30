@@ -95,4 +95,11 @@ app:
     enabled: ${SEED_ENABLED:true}
 
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:4173,http://localhost:3000}
+    # Developpement : n'importe quel port de la machine locale et du reseau
+    # prive. Les origines etaient auparavant enumerees port par port, et tout
+    # changement de port du serveur de dev — ou un test depuis un telephone sur
+    # le reseau local — se soldait par un 403 au login, sans rapport apparent
+    # avec les identifiants saisis.
+    # La portee reste bornee aux adresses privees : rien n'est ouvert a
+    # Internet. En production, CORS_ORIGINS remplace entierement cette liste.
+    allowed-origins: ${CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*,http://10.*:*,http://172.16.*:*}

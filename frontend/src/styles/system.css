@@ -1,0 +1,1126 @@
+/* =============================================================================
+   Smart Fleet — Système d'interface
+   Les primitives partagées par tous les écrans : en-tête de page, barre
+   d'outils, filtres, listes, tuiles. Chargée après professional.css.
+
+   Principe directeur : un écran = un en-tête, une barre d'outils, un bloc de
+   contenu. Rien d'autre. La cohérence vient de ce que chaque page réutilise
+   ces trois briques au lieu d'inventer sa propre disposition.
+   ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   1. En-tête de page
+   Titre, compte d'éléments, action principale. L'action est toujours à droite,
+   toujours orange, toujours seule : s'il y en a deux, la seconde est secondaire.
+   -------------------------------------------------------------------------- */
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
+  flex-wrap: wrap;
+}
+
+.page-head-text {
+  min-width: 0;
+}
+
+.page-head h1 {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.page-head-sub {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-base);
+  color: var(--text-secondary);
+}
+
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+}
+
+/* -----------------------------------------------------------------------------
+   2. Barre d'outils : recherche, filtres, tri
+   Une seule ligne sur grand écran, empilée sur mobile. La recherche prend la
+   place restante ; les filtres sont des pastilles, pas des <select> gris.
+   -------------------------------------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+.search-field {
+  position: relative;
+  flex: 1 1 280px;
+  max-width: 420px;
+  min-width: 200px;
+}
+
+.search-field svg {
+  position: absolute;
+  left: var(--sp-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--sp-3) 0 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.search-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+/* Pastilles de filtre — l'état actif est plein, pas seulement souligné. */
+.chips {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 34px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast),
+    border-color var(--t-fast);
+}
+
+.chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-inverse);
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+  font-weight: 600;
+}
+
+/* Un <select> quand la liste d'options est trop longue pour des pastilles. */
+.select-field {
+  height: 40px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 150px;
+}
+
+.select-field:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+/* -----------------------------------------------------------------------------
+   3. Panneau : le conteneur blanc qui porte une liste ou un formulaire
+   -------------------------------------------------------------------------- */
+
+.panel {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.panel-body {
+  padding: var(--sp-5);
+}
+
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--border);
+  background: var(--bg-secondary);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+/* -----------------------------------------------------------------------------
+   4. Tuiles de mesure
+   Un chiffre se lit d'un coup d'œil : gros, aligné, avec son libellé dessous.
+   L'icône est décorative — elle ne remplace jamais le libellé.
+   -------------------------------------------------------------------------- */
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
+}
+
+.tile {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  flex-shrink: 0;
+}
+
+.tile-icon.is-info    { background: var(--blue-light);   color: var(--blue-dark); }
+.tile-icon.is-success { background: var(--green-light);  color: var(--green-dark); }
+.tile-icon.is-warning { background: var(--yellow-light); color: var(--yellow-dark); }
+.tile-icon.is-danger  { background: var(--red-light);    color: var(--red-dark); }
+
+.tile-body { min-width: 0; }
+
+.tile-value {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.tile-label {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.tile-hint {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+/* -----------------------------------------------------------------------------
+   5. Listes responsives
+   Un tableau sur grand écran, des cartes en dessous de 900px. Les mêmes
+   données, la même source : c'est le CSS qui bascule, pas deux composants.
+   Chaque cellule porte son libellé via data-label pour la vue carte.
+   -------------------------------------------------------------------------- */
+
+.list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-base);
+}
+
+.list-table thead th {
+  padding: var(--sp-3) var(--sp-5);
+  text-align: left;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.list-table tbody td {
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+
+.list-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.list-table tbody tr.is-clickable {
+  cursor: pointer;
+  transition: background var(--t-fast);
+}
+
+.list-table tbody tr.is-clickable:hover {
+  background: var(--surface-hover);
+}
+
+.list-table .cell-primary {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.list-table .cell-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.list-table th.cell-num {
+  text-align: right;
+}
+
+/* Identité d'une ligne : code en gras, précision en dessous. */
+.cell-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.cell-identity-text { min-width: 0; }
+
+.cell-identity-title {
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-identity-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  margin-top: 1px;
+}
+
+.avatar-sm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .list-table,
+  .list-table tbody,
+  .list-table tr,
+  .list-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .list-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    padding: var(--sp-2) 0;
+  }
+
+  .list-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .list-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    padding: var(--sp-2) var(--sp-4);
+    border-bottom: none;
+    text-align: right;
+  }
+
+  /* Le libellé de colonne redevient visible, à gauche de la valeur. */
+  .list-table tbody td::before {
+    content: attr(data-label);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* La première cellule fait titre de carte : pas de libellé, alignée à gauche. */
+  .list-table tbody td:first-child {
+    padding-top: var(--sp-3);
+    justify-content: flex-start;
+    text-align: left;
+    font-size: var(--fs-md);
+  }
+
+  .list-table tbody td:first-child::before {
+    display: none;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   6. Statuts
+   Pastille pleine et pâle, jamais un simple texte coloré : le contraste d'un
+   texte orange sur blanc ne passe pas le seuil d'accessibilité aux petites
+   tailles, celui d'un texte foncé sur fond pâle oui.
+   -------------------------------------------------------------------------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--neutral-light);
+  color: var(--neutral-dark);
+}
+
+.pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.pill.is-success { background: var(--green-light);  color: var(--green-dark); }
+.pill.is-info    { background: var(--blue-light);   color: var(--blue-dark); }
+.pill.is-warning { background: var(--yellow-light); color: var(--yellow-dark); }
+.pill.is-danger  { background: var(--red-light);    color: var(--red-dark); }
+.pill.is-accent  { background: var(--accent-light); color: var(--accent-dark); }
+
+/* -----------------------------------------------------------------------------
+   7. Boutons — surcharge cohérente
+   -------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: 40px;
+  padding: 0 var(--sp-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast),
+    color var(--t-fast);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-inverse);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+
+.btn-secondary {
+  background: var(--bg-primary);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-secondary);
+  border-color: var(--text-tertiary);
+}
+
+/* Contour orange : l'action secondaire d'un parcours, pas une action neutre. */
+.btn-outline {
+  background: var(--bg-primary);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--accent-light);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.btn-sm { height: 32px; padding: 0 var(--sp-3); font-size: var(--fs-sm); }
+.btn-lg { height: 48px; padding: 0 var(--sp-6); font-size: var(--fs-md); }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* -----------------------------------------------------------------------------
+   8. État vide
+   -------------------------------------------------------------------------- */
+
+.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--sp-12) var(--sp-5);
+  gap: var(--sp-2);
+}
+
+.blank-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  margin-bottom: var(--sp-2);
+}
+
+.blank-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.blank-text {
+  font-size: var(--fs-base);
+  color: var(--text-secondary);
+  max-width: 380px;
+}
+
+/* -----------------------------------------------------------------------------
+   9. Sidebar repliable (grand écran uniquement)
+   La sidebar et le contenu consomment tous deux --sidebar-width. Replier, c'est
+   donc redéfinir cette seule variable sur le conteneur : aucune largeur n'est
+   dupliquée, et la transition reste cohérente entre les deux.
+   Sous 769px la sidebar est un tiroir : le repli n'a pas de sens, on le masque.
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 769px) {
+  .professional-layout.is-collapsed {
+    --sidebar-width: var(--sidebar-width-collapsed);
+  }
+
+  .sidebar,
+  .layout-main {
+    transition: width var(--t-base), margin-left var(--t-base);
+  }
+
+  /* Replié : ne restent que les icônes. Le libellé passe en infobulle native. */
+  .is-collapsed .logo-text,
+  .is-collapsed .nav-label,
+  .is-collapsed .nav-section-title,
+  .is-collapsed .sidebar-user-meta,
+  .is-collapsed .sidebar-logout-label {
+    display: none;
+  }
+
+  .is-collapsed .nav-item,
+  .is-collapsed .sidebar-logout {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .is-collapsed .sidebar-header,
+  .is-collapsed .sidebar-footer {
+    padding-left: var(--sp-2);
+    padding-right: var(--sp-2);
+    justify-content: center;
+  }
+
+  .is-collapsed .logo-area {
+    justify-content: center;
+    flex: 0;
+  }
+
+  .is-collapsed .sidebar-user {
+    justify-content: center;
+  }
+
+  /* Une section repliée garde un filet de séparation à la place de son titre. */
+  .is-collapsed .nav-section + .nav-section {
+    border-top: 1px solid var(--border);
+    padding-top: var(--sp-2);
+    margin-top: var(--sp-2);
+  }
+}
+
+.sidebar-collapse {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color var(--t-fast), border-color var(--t-fast);
+}
+
+.sidebar-collapse:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.sidebar-collapse:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (min-width: 769px) {
+  .sidebar-collapse {
+    display: inline-flex;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   10. Navigation : l'actif est marqué par un fond, pas par une bordure fine
+   -------------------------------------------------------------------------- */
+
+.nav-item {
+  border-radius: var(--radius-md);
+  margin: 0 var(--sp-2);
+  border-left: none !important;
+  gap: var(--sp-3);
+  font-weight: 600;
+}
+
+.nav-item.active {
+  background: var(--accent-light);
+  color: var(--accent-dark);
+}
+
+.nav-section-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+
+/* -----------------------------------------------------------------------------
+   11. Bandeau d'information
+   Une erreur ou un avertissement en tête de page. Porté par une couleur de
+   fond pâle et une barre latérale, jamais par du texte rouge seul.
+   -------------------------------------------------------------------------- */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--text-tertiary);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+}
+
+.notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.notice.is-danger {
+  background: var(--red-light);
+  border-left-color: var(--red);
+  color: var(--red-dark);
+}
+
+.notice.is-warning {
+  background: var(--yellow-light);
+  border-left-color: var(--yellow);
+  color: var(--yellow-dark);
+}
+
+.notice.is-info {
+  background: var(--blue-light);
+  border-left-color: var(--blue);
+  color: var(--blue-dark);
+}
+
+.notice.is-success {
+  background: var(--green-light);
+  border-left-color: var(--green);
+  color: var(--green-dark);
+}
+
+/* -----------------------------------------------------------------------------
+   12. Barre de proportion
+   Une colonne de montants ne dit pas lequel pèse. La barre le montre sans
+   ajouter de graphique : même information, une ligne, aucune dépendance.
+   -------------------------------------------------------------------------- */
+
+.meter-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 2fr auto;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.meter-row:last-child {
+  border-bottom: none;
+}
+
+.meter-label {
+  font-size: var(--fs-base);
+  color: var(--text-secondary);
+}
+
+.meter-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width var(--t-base);
+}
+
+.meter-value {
+  font-size: var(--fs-base);
+  font-weight: 650;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .meter-row {
+    grid-template-columns: 1fr auto;
+    gap: var(--sp-2);
+  }
+
+  /* La piste passe sous le libellé plutôt que de se réduire à un trait. */
+  .meter-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   13. Application conducteur
+   Usage sur chantier : gants, soleil, une main. Les cibles font au moins 44px,
+   l'état actif se voit à la couleur ET à la forme, et la barre respecte la
+   zone sûre des téléphones à encoche.
+   -------------------------------------------------------------------------- */
+
+.driver-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  /* Hauteur de la barre + zone sûre : sans cela le dernier bouton d'un écran
+     se retrouve sous la barre de navigation du téléphone. */
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Sur grand écran, la colonne est encadrée au lieu de flotter seule. */
+@media (min-width: 768px) {
+  .driver-shell {
+    max-width: 560px;
+    min-height: 100vh;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    background: var(--bg-primary);
+  }
+
+  .driver-content {
+    background: var(--bg);
+  }
+}
+
+.driver-header {
+  background: var(--navy);
+  color: var(--text-inverse);
+  padding: var(--sp-5) var(--sp-5) var(--sp-6);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+}
+
+.driver-header .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.driver-header h1 {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  margin-top: var(--sp-2);
+  letter-spacing: -0.01em;
+}
+
+.driver-content {
+  flex: 1;
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.driver-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 40;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 768px) {
+  .driver-nav {
+    max-width: 560px;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+}
+
+.driver-nav a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  /* 44px de haut minimum : la cible reste atteignable avec des gants. */
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-1);
+  text-decoration: none;
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  transition: color var(--t-fast);
+}
+
+/* L'actif est marqué deux fois — couleur et pastille — car en plein soleil la
+   seule différence de teinte ne se distingue plus. */
+.driver-nav a.active {
+  color: var(--accent-dark);
+}
+
+.driver-nav a.active .icon {
+  background: var(--accent-light);
+  border-radius: var(--radius-pill);
+  padding: 3px 14px;
+  margin-bottom: -2px;
+}
+
+.driver-nav a:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+
+/* Le span qui porte l'icône : centré, pour que la pastille reste symétrique. */
+.driver-nav a .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--t-fast);
+}
+
+/* -----------------------------------------------------------------------------
+   14. Variantes de bouton d'action
+   Le vert vif (#16a34a) ne donne que 3.3:1 avec du texte blanc : la variante
+   succes utilise donc la teinte foncee, qui atteint 5.0:1.
+   -------------------------------------------------------------------------- */
+
+.btn-success {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: var(--text-inverse);
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #126c33;
+  border-color: #126c33;
+}
+
+.btn-danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--text-inverse);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--red-dark);
+  border-color: var(--red-dark);
+}
+
+/* -----------------------------------------------------------------------------
+   15. Compteur de la barre superieure
+   Anciennement `.badge`, ce qui le faisait hériter des styles de pastille de
+   statut — deux objets differents sous un meme nom.
+   -------------------------------------------------------------------------- */
+
+.topbar-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--red);
+  color: var(--text-inverse);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* -----------------------------------------------------------------------------
+   16. Journal d'activite du conducteur
+   Repris du suivi de commande des maquettes : un fil vertical, une pastille
+   par evenement, le texte a droite. Le fil relie les actions d'une meme
+   journee — il s'interrompt entre deux jours, ou la continuite n'existe pas.
+   -------------------------------------------------------------------------- */
+
+.log-day {
+  margin-bottom: var(--sp-5);
+}
+
+.log-day-label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--sp-2) 0;
+  background: var(--bg);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.log-item {
+  position: relative;
+  display: flex;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-4);
+}
+
+/* Le fil s'arrete au dernier evenement du jour plutot que de pendre dans le vide. */
+.log-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 38px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+
+.log-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--neutral-light);
+  color: var(--neutral-dark);
+}
+
+.log-dot.is-accent  { background: var(--accent-light); color: var(--accent-dark); }
+.log-dot.is-success { background: var(--green-light);  color: var(--green-dark); }
+.log-dot.is-info    { background: var(--blue-light);   color: var(--blue-dark); }
+.log-dot.is-warning { background: var(--yellow-light); color: var(--yellow-dark); }
+.log-dot.is-danger  { background: var(--red-light);    color: var(--red-dark); }
+
+.log-body {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.log-title {
+  font-size: var(--fs-md);
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.log-time {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.log-detail {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Cinq onglets : sous 380px les libelles se chevauchaient. On resserre le
+   texte plutot que de le tronquer — « Historique » doit rester lisible. */
+@media (max-width: 380px) {
+  .driver-nav a {
+    font-size: 10px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   17. Retour au site depuis la connexion et l'inscription
+   Discret mais atteignable : la cible fait 40px de haut pour rester cliquable
+   au pouce, et se place avant le logo pour etre le premier element atteint au
+   clavier.
+   -------------------------------------------------------------------------- */
+
+.back-home {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+  margin-bottom: var(--sp-2);
+  padding: 0 var(--sp-2) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: color var(--t-fast);
+}
+
+.back-home:hover {
+  color: var(--accent-dark);
+}
+
+.back-home:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

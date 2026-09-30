@@ -147,44 +147,7 @@ label {
 }
 
 /* ---------- Buttons ---------- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: var(--radius-md);
-  padding: 9px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  border: 1px solid transparent;
-  text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-  white-space: nowrap;
-}
 
-.btn-primary {
-  background: var(--brand);
-  color: #fff;
-}
-.btn-primary:hover { background: var(--brand-dark); }
-
-.btn-secondary {
-  background: var(--surface);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-.btn-secondary:hover { background: var(--bg-secondary); }
-
-.btn-danger { background: var(--red); color: #fff; }
-.btn-danger:hover { background: var(--red-dark); }
-
-.btn-success { background: var(--green); color: #fff; }
-.btn-success:hover { background: var(--green-dark); }
-
-.btn-block { width: 100%; }
-.btn-lg { padding: 13px 20px; font-size: 15px; }
-.btn-sm { padding: 6px 12px; font-size: 12px; }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .link {
   color: var(--brand);
@@ -194,62 +157,78 @@ label {
 }
 .link:hover { border-bottom-color: currentColor; }
 
+/* Action de navigation présentée comme un bouton.
+ *
+ * C'était un texte bleu sans contour ni surface : rien ne le distinguait d'un
+ * mot souligné au milieu d'un paragraphe, et sur un écran tactile la cible
+ * faisait la hauteur d'une ligne. Ce sont pourtant les actions principales de
+ * chaque fiche — « Voir la mission », « Retour à la flotte ».
+ */
 .link-btn {
-  background: none;
-  border: none;
-  color: var(--brand);
-  font-weight: 600;
-  padding: 0;
-  cursor: pointer;
-}
-.link-btn:hover { color: var(--brand-dark); }
-
-/* ---------- Badges / statuts ---------- */
-.badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
+  background: var(--bg-primary);
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease,
+              box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-.badge .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: currentColor;
+.link-btn:hover {
+  background: var(--blue-light);
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
+
+.link-btn:active { transform: translateY(1px); box-shadow: none; }
+
+.link-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Variante compacte, pour les actions posées dans une ligne de tableau. */
+.link-btn.small { padding: 5px 11px; font-size: 12px; }
+
+/* Un lien dans un bloc de texte n'a pas à devenir un bouton : cette variante
+   conserve l'ancienne apparence là où elle reste juste. */
+.link-btn.is-inline {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.link-btn.is-inline:hover { background: none; box-shadow: none; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .link-btn:hover, .link-btn:active { transform: none; }
+}
+
+/* ---------- Badges / statuts ---------- */
+
 
 /* Véhicules */
-.badge-disponible  { background: var(--green-light);  color: var(--green-dark); }
-.badge-reserve     { background: var(--blue-light);   color: var(--blue-dark); }
-.badge-affecte     { background: var(--blue-light);   color: var(--blue-dark); }
-.badge-en_mission  { background: #dbe4ff;             color: #1e3a8a; }
-.badge-controle    { background: var(--yellow-light); color: var(--yellow); }
-.badge-maintenance { background: var(--red-light);    color: var(--red-dark); }
-.badge-hors_service{ background: #f1f5f9;             color: #475569; }
-.badge-panne       { background: #fecaca;             color: var(--red-dark); }
+
 
 /* Missions */
-.badge-planifiee { background: #e2e8f0;           color: #475569; }
-.badge-affectee  { background: var(--blue-light); color: var(--blue-dark); }
-.badge-en_cours  { background: #dbe4ff;           color: #1e3a8a; }
-.badge-retour    { background: var(--orange-light); color: var(--orange-dark); }
-.badge-cloturee  { background: var(--green-light); color: var(--green-dark); }
+
 
 /* Conducteurs */
-.badge-en_repos     { background: #e2e8f0;           color: #475569; }
-.badge-indisponible { background: #f1f5f9;           color: #475569; }
+
 
 /* Sémantiques génériques */
-.badge-info    { background: var(--blue-light);   color: var(--blue-dark); }
-.badge-success { background: var(--green-light);  color: var(--green-dark); }
-.badge-warning { background: var(--orange-light); color: var(--orange-dark); }
-.badge-danger  { background: var(--red-light);    color: var(--red-dark); }
-.badge-neutral { background: #f1f5f9;             color: #475569; }
+
 
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; }
@@ -419,14 +398,7 @@ table.data-table {
 .alert-sev { font-size: 16px; line-height: 1.2; }
 
 /* ---------- Empty / Loading / Error ---------- */
-.empty-state {
-  text-align: center;
-  color: var(--text-tertiary);
-  padding: 40px 20px;
-}
-.empty-state-icon { display: inline-flex; margin-bottom: 12px; opacity: 0.6; }
-.empty-state-title { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
-.empty-state-text { font-size: 13px; }
+
 
 .state-block {
   display: flex;

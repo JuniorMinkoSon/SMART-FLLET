@@ -47,4 +47,20 @@ public class AuditService {
             .sorted(Comparator.comparing(AuditEvent::getCreatedAt))
             .toList();
     }
+
+    /**
+     * Journal d'un intervenant, du plus recent au plus ancien.
+     *
+     * L'ordre est inverse de celui des missions : sur une mission on suit un
+     * deroulement, alors qu'en consultant son propre historique on cherche
+     * d'abord ce qu'on vient de faire.
+     *
+     * @param limit nombre maximum d'evenements, ignore s'il est nul ou negatif.
+     */
+    @Transactional(readOnly = true)
+    public List<AuditEvent> findByActor(String actorId, Integer limit) {
+        var events = auditEventRepository.findByActorId(actorId).stream()
+            .sorted(Comparator.comparing(AuditEvent::getCreatedAt).reversed());
+        return (limit != null && limit > 0 ? events.limit(limit) : events).toList();
+    }
 }

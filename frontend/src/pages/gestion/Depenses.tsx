@@ -1,16 +1,42 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
-import { Drawer, EmptyState } from '@/components/ui'
-import { formatFCFA } from '@/utils/format'
+import {
+  Blank,
+  Cell,
+  Chips,
+  Drawer,
+  Identity,
+  ListTable,
+  Panel,
+  Row,
+  SearchField,
+  SelectField,
+  Toolbar,
+} from '@/components/ui'
+import type { ChipOption } from '@/components/ui'
+import { formatDate, formatFCFA } from '@/utils/format'
 import { ExpenseCategory } from '@/types'
+import { Plus, Receipt } from 'lucide-react'
 
 const CATEGORIES: ExpenseCategory[] = ['Carburant', 'Maintenance', 'Péages', 'Pièces', 'Location', 'Autres']
+
+const COLUMNS = [
+  { key: 'label', label: 'Dépense' },
+  { key: 'vehicle', label: 'Engin' },
+  { key: 'mission', label: 'Mission' },
+  { key: 'category', label: 'Type' },
+  { key: 'amount', label: 'Montant', numeric: true },
+]
+
+/** '' = toutes les catégories. */
+type CategoryFilter = '' | ExpenseCategory
 
 export function Depenses() {
   const { expenses, vehicles, missions, addExpense } = useFleetStore()
   const [addOpen, setAddOpen] = useState(false)
+  const [search, setSearch] = useState('')
   const [vehicleFilter, setVehicleFilter] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('')
   const [form, setForm] = useState({
     vehicleId: '',
     category: 'Autres' as ExpenseCategory,
@@ -19,16 +45,45 @@ export function Depenses() {
   })
 
   const total = expenses.reduce((s, e) => s + e.amount, 0)
-  const byCategory = CATEGORIES.map((c) => ({
-    category: c,
-    amount: expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
-  }))
 
-  const filtered = expenses.filter((e) => {
-    if (vehicleFilter && e.vehicleId !== vehicleFilter) return false
-    if (categoryFilter && e.category !== categoryFilter) return false
-    return true
-  })
+  const byCategory = useMemo(() => {
+    const rows = CATEGORIES.map((c) => ({
+      category: c,
+      amount: expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
+    }))
+    // Le poste le plus lourd en tête : c'est celui sur lequel on agit.
+    return rows.sort((a, b) => b.amount - a.amount)
+  }, [expenses])
+
+  const beforeCategory = useMemo(
+    () =>
+      expenses.filter((e) => {
+        if (vehicleFilter && e.vehicleId !== vehicleFilter) return false
+        if (search && !e.label.toLowerCase().includes(search.toLowerCase())) return false
+        return true
+      }),
+    [expenses, vehicleFilter, search],
+  )
+
+  const filtered = useMemo(
+    () => beforeCategory.filter((e) => !categoryFilter || e.category === categoryFilter),
+    [beforeCategory, categoryFilter],
+  )
+
+  const filteredTotal = filtered.reduce((s, e) => s + e.amount, 0)
+
+  const categoryOptions = useMemo<ChipOption<CategoryFilter>[]>(() => {
+    const counts = new Map<string, number>()
+    for (const e of beforeCategory) counts.set(e.category, (counts.get(e.category) ?? 0) + 1)
+    return [
+      { value: '' as CategoryFilter, label: 'Toutes', count: beforeCategory.length },
+      ...CATEGORIES.map((c) => ({
+        value: c as CategoryFilter,
+        label: c,
+        count: counts.get(c) ?? 0,
+      })),
+    ]
+  }, [beforeCategory])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -45,84 +100,129 @@ export function Depenses() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Dépenses</h1>
-          <p className="page-subtitle">Ce mois : {formatFCFA(total)}</p>
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1>Dépenses</h1>
+          <div className="page-head-sub">Ce mois : {formatFCFA(total)}</div>
         </div>
-        <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-          + Ajouter dépense
-        </button>
+        <div className="page-head-actions">
+          <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+            <Plus size={16} />
+            Ajouter une dépense
+          </button>
+        </div>
       </div>
 
-      <div className="card section">
-        <div className="card-title">Répartition par catégorie</div>
-        {byCategory.map((c) => (
-          <div className="stat-row" key={c.category}>
-            <span>{c.category}</span>
-            <strong>{formatFCFA(c.amount)}</strong>
-          </div>
-        ))}
-      </div>
+      {total > 0 && (
+        <div style={{ marginBottom: 'var(--sp-5)' }}>
+          <Panel title="Répartition par catégorie">
+            {byCategory.map((c) => (
+              <div className="meter-row" key={c.category}>
+                <span className="meter-label">{c.category}</span>
+                <div
+                  className="meter-track"
+                  role="img"
+                  aria-label={`${c.category} : ${Math.round((c.amount / total) * 100)}% du total`}
+                >
+                  <div
+                    className="meter-fill"
+                    style={{ width: `${total > 0 ? (c.amount / total) * 100 : 0}%` }}
+                  />
+                </div>
+                <span className="meter-value">{formatFCFA(c.amount)}</span>
+              </div>
+            ))}
+          </Panel>
+        </div>
+      )}
 
-      <div className="filters">
-        <select value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)}>
-          <option value="">Engin</option>
+      <Toolbar>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          label="Rechercher une dépense"
+          placeholder="Libellé…"
+        />
+        <SelectField value={vehicleFilter} onChange={setVehicleFilter} label="Filtrer par engin">
+          <option value="">Tous les engins</option>
           {vehicles.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.code}
-            </option>
+            <option key={v.id} value={v.id}>{v.code}</option>
           ))}
-        </select>
-        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-          <option value="">Type</option>
-          {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </div>
+        </SelectField>
+      </Toolbar>
 
-      <div className="card table-wrap" style={{ padding: 0 }}>
+      <Toolbar>
+        <Chips
+          options={categoryOptions}
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          label="Filtrer par catégorie"
+        />
+      </Toolbar>
+
+      <Panel
+        flush
+        footer={
+          filtered.length > 0 ? (
+            <>
+              <span>
+                {filtered.length} dépense{filtered.length > 1 ? 's' : ''}
+                {filtered.length !== expenses.length && ` sur ${expenses.length}`}
+              </span>
+              <strong style={{ color: 'var(--text-primary)' }}>{formatFCFA(filteredTotal)}</strong>
+            </>
+          ) : undefined
+        }
+      >
         {filtered.length === 0 ? (
-          <EmptyState
-            title="Aucune dépense"
-            message={
+          <Blank
+            Icon={Receipt}
+            title={expenses.length === 0 ? 'Aucune dépense' : 'Aucune dépense ne correspond'}
+            text={
               expenses.length === 0
                 ? 'Ajoutez une dépense pour suivre le budget.'
-                : 'Aucune dépense ne correspond à vos filtres.'
+                : 'Élargissez la recherche ou retirez un filtre.'
+            }
+            action={
+              expenses.length === 0 ? (
+                <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+                  <Plus size={16} />
+                  Ajouter une dépense
+                </button>
+              ) : (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setVehicleFilter('')
+                    setCategoryFilter('')
+                  }}
+                >
+                  Réinitialiser les filtres
+                </button>
+              )
             }
           />
         ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Libellé</th>
-              <th>Engin</th>
-              <th>Mission</th>
-              <th>Type</th>
-              <th>Montant</th>
-            </tr>
-          </thead>
-          <tbody>
+          <ListTable columns={COLUMNS}>
             {filtered.map((e) => {
               const v = vehicles.find((x) => x.id === e.vehicleId)
               const m = missions.find((x) => x.id === e.missionId)
               return (
-                <tr key={e.id}>
-                  <td>{e.date}</td>
-                  <td className="strong">{e.label}</td>
-                  <td>{v?.code ?? '—'}</td>
-                  <td>{m?.code ?? '—'}</td>
-                  <td>{e.category}</td>
-                  <td>{formatFCFA(e.amount)}</td>
-                </tr>
+                <Row key={e.id}>
+                  <Cell label="Dépense">
+                    <Identity title={e.label} meta={formatDate(e.date)} />
+                  </Cell>
+                  <Cell label="Engin">{v?.code ?? '—'}</Cell>
+                  <Cell label="Mission">{m?.code ?? '—'}</Cell>
+                  <Cell label="Type">{e.category}</Cell>
+                  <Cell label="Montant" numeric primary>{formatFCFA(e.amount)}</Cell>
+                </Row>
               )
             })}
-          </tbody>
-        </table>
+          </ListTable>
         )}
-      </div>
+      </Panel>
 
       <Drawer open={addOpen} title="Ajouter une dépense" onClose={() => setAddOpen(false)}>
         <form onSubmit={submit}>

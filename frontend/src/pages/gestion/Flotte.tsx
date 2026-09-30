@@ -2,15 +2,41 @@ import { FormEvent, useMemo, useState } from 'react'
 import { VEHICLE_TYPES } from '@/data/vehicleTypes'
 import { useNavigate } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
-import { Drawer, EmptyState, StatusBadge } from '@/components/ui'
-import { Vehicle } from '@/types'
+import { Plus, Truck } from 'lucide-react'
+import {
+  Blank,
+  Cell,
+  Chips,
+  Drawer,
+  Identity,
+  ListTable,
+  Panel,
+  Row,
+  SearchField,
+  SelectField,
+  StatusBadge,
+  Toolbar,
+  ToolbarSpacer,
+} from '@/components/ui'
+import type { ChipOption } from '@/components/ui'
+import { Vehicle, VEHICLE_STATUS_LABELS, VehicleStatus } from '@/types'
+
+const COLUMNS = [
+  { key: 'code', label: 'Engin' },
+  { key: 'type', label: 'Type' },
+  { key: 'site', label: 'Chantier' },
+  { key: 'status', label: 'Statut' },
+]
+
+/** '' = tous les statuts. */
+type StatusFilter = '' | VehicleStatus
 
 export function Flotte() {
   const { vehicles, addVehicle } = useFleetStore()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
   const [ownerFilter, setOwnerFilter] = useState('')
   const [addOpen, setAddOpen] = useState(false)
 
@@ -21,18 +47,48 @@ export function Flotte() {
 
   const types = useMemo(() => Array.from(new Set(vehicles.map((v) => v.type))), [vehicles])
 
-  const filtered = vehicles.filter((v) => {
-    if (search && !`${v.code} ${v.name} ${v.type}`.toLowerCase().includes(search.toLowerCase()))
-      return false
-    if (typeFilter && v.type !== typeFilter) return false
-    if (statusFilter && v.status !== statusFilter) return false
-    // Le filtre s'appuie sur la provenance enregistrée. Il testait auparavant
-    // un champ « external » que le serveur n'a jamais renseigné : il ne
-    // sélectionnait donc jamais rien.
-    if (ownerFilter === 'externe' && v.ownership !== 'EXTERNE') return false
-    if (ownerFilter === 'interne' && v.ownership !== 'INTERNE') return false
-    return true
-  })
+  /**
+   * Le filtrage se fait en deux temps : d'abord tout sauf le statut, ce qui
+   * donne l'assiette sur laquelle compter les pastilles ; puis le statut.
+   * Sans cela, les compteurs afficheraient des totaux que le filtre courant
+   * rend inatteignables.
+   */
+  const beforeStatus = useMemo(
+    () =>
+      vehicles.filter((v) => {
+        if (
+          search &&
+          !`${v.code} ${v.name} ${v.type}`.toLowerCase().includes(search.toLowerCase())
+        )
+          return false
+        if (typeFilter && v.type !== typeFilter) return false
+        // Le filtre s'appuie sur la provenance enregistrée. Il testait auparavant
+        // un champ « external » que le serveur n'a jamais renseigné : il ne
+        // sélectionnait donc jamais rien.
+        if (ownerFilter === 'externe' && v.ownership !== 'EXTERNE') return false
+        if (ownerFilter === 'interne' && v.ownership !== 'INTERNE') return false
+        return true
+      }),
+    [vehicles, search, typeFilter, ownerFilter],
+  )
+
+  const filtered = useMemo(
+    () => beforeStatus.filter((v) => !statusFilter || v.status === statusFilter),
+    [beforeStatus, statusFilter],
+  )
+
+  const statusOptions = useMemo<ChipOption<StatusFilter>[]>(() => {
+    const counts = new Map<string, number>()
+    for (const v of beforeStatus) counts.set(v.status, (counts.get(v.status) ?? 0) + 1)
+    return [
+      { value: '' as StatusFilter, label: 'Tous', count: beforeStatus.length },
+      ...(Object.keys(VEHICLE_STATUS_LABELS) as VehicleStatus[]).map((s) => ({
+        value: s as StatusFilter,
+        label: VEHICLE_STATUS_LABELS[s],
+        count: counts.get(s) ?? 0,
+      })),
+    ]
+  }, [beforeStatus])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -56,100 +112,117 @@ export function Flotte() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Flotte</h1>
-          <p className="page-subtitle">{vehicles.length} engins</p>
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1>Flotte</h1>
+          <div className="page-head-sub">
+            {vehicles.length} engin{vehicles.length > 1 ? 's' : ''} au parc
+          </div>
         </div>
-        <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-          + Ajouter un engin
-        </button>
+        <div className="page-head-actions">
+          <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+            <Plus size={16} />
+            Ajouter un engin
+          </button>
+        </div>
       </div>
 
-      <div className="filters">
-        <input
-          placeholder="Rechercher..."
+      <Toolbar>
+        <SearchField
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
+          label="Rechercher un engin"
+          placeholder="Code, désignation, type…"
         />
-        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-          <option value="">Type</option>
+        <SelectField value={typeFilter} onChange={setTypeFilter} label="Filtrer par type">
+          <option value="">Tous les types</option>
           {types.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
+            <option key={t} value={t}>{t}</option>
           ))}
-        </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="">Statut</option>
-          <option value="disponible">Disponible</option>
-          <option value="reserve">Réservé</option>
-          <option value="en_mission">En mission</option>
-          <option value="controle">Contrôle</option>
-          <option value="maintenance">Maintenance</option>
-          <option value="hors_service">Hors service</option>
-        </select>
-        <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)}>
-          <option value="">Interne / Externe</option>
+        </SelectField>
+        <SelectField value={ownerFilter} onChange={setOwnerFilter} label="Filtrer par provenance">
+          <option value="">Interne et externe</option>
           <option value="interne">Interne</option>
           <option value="externe">Externe</option>
-        </select>
-      </div>
+        </SelectField>
+        <ToolbarSpacer />
+      </Toolbar>
 
-      <div className="card table-wrap" style={{ padding: 0 }}>
+      <Toolbar>
+        <Chips
+          options={statusOptions}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          label="Filtrer par statut"
+        />
+      </Toolbar>
+
+      <Panel
+        flush
+        footer={
+          filtered.length > 0 ? (
+            <span>
+              {filtered.length} engin{filtered.length > 1 ? 's' : ''} affiché
+              {filtered.length > 1 ? 's' : ''}
+              {filtered.length !== vehicles.length && ` sur ${vehicles.length}`}
+            </span>
+          ) : undefined
+        }
+      >
         {filtered.length === 0 ? (
-          <EmptyState
-            title="Aucun engin"
-            message={
+          <Blank
+            Icon={Truck}
+            title={vehicles.length === 0 ? 'La flotte est vide' : 'Aucun engin ne correspond'}
+            text={
               vehicles.length === 0
-                ? "La flotte est vide. Ajoutez un premier engin pour commencer."
-                : 'Aucun engin ne correspond à vos filtres.'
+                ? 'Ajoutez un premier engin pour commencer à suivre votre parc.'
+                : 'Élargissez la recherche ou retirez un filtre.'
+            }
+            action={
+              vehicles.length === 0 ? (
+                <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+                  <Plus size={16} />
+                  Ajouter un engin
+                </button>
+              ) : (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSearch('')
+                    setTypeFilter('')
+                    setOwnerFilter('')
+                    setStatusFilter('')
+                  }}
+                >
+                  Réinitialiser les filtres
+                </button>
+              )
             }
           />
         ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Type</th>
-              <th>Chantier</th>
-              <th>Statut</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
+          <ListTable columns={COLUMNS}>
             {filtered.map((v) => (
-              <tr key={v.id} className="clickable" onClick={() => navigate(`/flotte/${v.id}`)}>
-                <td className="strong">{v.code}</td>
-                <td>
+              <Row key={v.id} onClick={() => navigate(`/flotte/${v.id}`)}>
+                <Cell label="Engin">
+                  <Identity title={v.code} meta={v.name} initial={v.code.charAt(0)} />
+                </Cell>
+                <Cell label="Type">
                   {v.type}
                   {v.ownership === 'EXTERNE' && (
-                    <span className="muted small">
-                      {' '}(externe{v.ownerCompany ? ` — ${v.ownerCompany}` : ''})
+                    <span className="cell-identity-meta">
+                      Externe{v.ownerCompany ? ` — ${v.ownerCompany}` : ''}
                     </span>
                   )}
-                </td>
-                <td>{v.site ?? '—'}</td>
-                <td>
+                </Cell>
+                <Cell label="Chantier">{v.site ?? '—'}</Cell>
+                <Cell label="Statut">
                   <StatusBadge status={v.status} />
-                </td>
-                <td>
-                  <button
-                    className="link-btn"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      navigate(`/flotte/${v.id}`)
-                    }}
-                  >
-                    Voir →
-                  </button>
-                </td>
-              </tr>
+                </Cell>
+              </Row>
             ))}
-          </tbody>
-        </table>
+          </ListTable>
         )}
-      </div>
+      </Panel>
 
       <Drawer
         open={addOpen}

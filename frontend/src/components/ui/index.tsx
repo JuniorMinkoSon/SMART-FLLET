@@ -1,5 +1,7 @@
 import { ReactNode } from 'react'
-import { X, Inbox, AlertTriangle } from 'lucide-react'
+import { X, AlertTriangle } from 'lucide-react'
+import { Blank, Pill, Tile } from './system'
+import type { PillTone } from './system'
 import {
   VehicleStatus,
   MissionStatus,
@@ -13,25 +15,36 @@ import {
 /*  conducteurs. Toujours tolérante à une valeur inconnue.                    */
 /* -------------------------------------------------------------------------- */
 
-function Badge({ statusKey, label }: { statusKey: string; label: string }) {
-  return (
-    <span className={`badge badge-${statusKey}`}>
-      <span className="dot" />
-      {label}
-    </span>
-  )
+/**
+ * Un statut se lit par sa couleur avant son texte. Le code de couleur est donc
+ * sémantique et partagé par les trois familles : vert = rien à faire,
+ * orange = en cours, jaune = demande une action, rouge = bloque, gris = inactif.
+ * Un statut inconnu retombe sur le gris plutôt que de disparaître.
+ */
+const VEHICLE_TONES: Record<VehicleStatus, PillTone> = {
+  disponible: 'success',
+  reserve: 'info',
+  en_mission: 'accent',
+  controle: 'warning',
+  maintenance: 'danger',
+  hors_service: 'neutral',
+}
+
+const MISSION_TONES: Record<MissionStatus, PillTone> = {
+  affectee: 'info',
+  en_cours: 'accent',
+  controle: 'warning',
+  cloturee: 'success',
 }
 
 export function StatusBadge({ status }: { status: VehicleStatus | string }) {
   const label = VEHICLE_STATUS_LABELS[status as VehicleStatus] ?? String(status)
-  const key = VEHICLE_STATUS_LABELS[status as VehicleStatus] ? status : 'neutral'
-  return <Badge statusKey={key} label={label} />
+  return <Pill tone={VEHICLE_TONES[status as VehicleStatus] ?? 'neutral'}>{label}</Pill>
 }
 
 export function MissionBadge({ status }: { status: MissionStatus | string }) {
   const label = MISSION_STATUS_LABELS[status as MissionStatus] ?? String(status)
-  const key = MISSION_STATUS_LABELS[status as MissionStatus] ? status : 'neutral'
-  return <Badge statusKey={key} label={label} />
+  return <Pill tone={MISSION_TONES[status as MissionStatus] ?? 'neutral'}>{label}</Pill>
 }
 
 const DRIVER_STATUS_LABELS: Record<Driver['status'], string> = {
@@ -41,10 +54,16 @@ const DRIVER_STATUS_LABELS: Record<Driver['status'], string> = {
   indisponible: 'Indisponible',
 }
 
+const DRIVER_TONES: Record<Driver['status'], PillTone> = {
+  disponible: 'success',
+  reserve: 'info',
+  en_mission: 'accent',
+  indisponible: 'neutral',
+}
+
 export function DriverBadge({ status }: { status: Driver['status'] | string }) {
   const label = DRIVER_STATUS_LABELS[status as Driver['status']] ?? String(status)
-  const key = DRIVER_STATUS_LABELS[status as Driver['status']] ? status : 'neutral'
-  return <Badge statusKey={key} label={label} />
+  return <Pill tone={DRIVER_TONES[status as Driver['status']] ?? 'neutral'}>{label}</Pill>
 }
 
 /* -------------------------------------------------------------------------- */
@@ -60,13 +79,7 @@ export function KPICard({
   label: string
   hint?: string
 }) {
-  return (
-    <div className="card">
-      <div className="kpi-value">{value}</div>
-      <div className="kpi-label">{label}</div>
-      {hint && <div className="small muted" style={{ marginTop: 6 }}>{hint}</div>}
-    </div>
-  )
+  return <Tile value={value} label={label} hint={hint} />
 }
 
 /* -------------------------------------------------------------------------- */
@@ -130,6 +143,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
 /*  États : vide / chargement / erreur                                        */
 /* -------------------------------------------------------------------------- */
 
+/** Conservé pour les écrans déjà écrits ; rend le même bloc que Blank. */
 export function EmptyState({
   message,
   title,
@@ -139,16 +153,7 @@ export function EmptyState({
   title?: string
   action?: ReactNode
 }) {
-  return (
-    <div className="empty-state">
-      <div className="empty-state-icon">
-        <Inbox size={32} />
-      </div>
-      {title && <div className="empty-state-title">{title}</div>}
-      <div className="empty-state-text">{message}</div>
-      {action && <div style={{ marginTop: 16 }}>{action}</div>}
-    </div>
-  )
+  return <Blank title={title ?? 'Aucun résultat'} text={message} action={action} />
 }
 
 export function Loader({ label = 'Chargement…' }: { label?: string }) {
@@ -179,3 +184,9 @@ export function ErrorState({
     </div>
   )
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Ré-export : les écrans importent tout depuis '@/components/ui'.           */
+/* -------------------------------------------------------------------------- */
+
+export * from './system'

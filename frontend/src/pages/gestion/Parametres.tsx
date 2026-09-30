@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/store/authStore'
-import { VEHICLE_STATUS_LABELS, VehicleStatus } from '@/types'
+import { VehicleStatus } from '@/types'
+import { StatusBadge } from '@/components/ui'
 
 const STATUS_ORDER: VehicleStatus[] = [
   'disponible',
@@ -48,10 +49,7 @@ export function Parametres() {
         <div className="card-title">Statuts des engins</div>
         {STATUS_ORDER.map((s) => (
           <div className="stat-row" key={s}>
-            <span className={`badge badge-${s}`}>
-              <span className="dot" />
-              {VEHICLE_STATUS_LABELS[s]}
-            </span>
+            <StatusBadge status={s} />
             <span className="muted small">
               {
                 {

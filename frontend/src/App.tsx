@@ -24,6 +24,7 @@ import { DriverHome } from '@/pages/conducteur/DriverHome'
 import { DriverMission } from '@/pages/conducteur/DriverMission'
 import { DriverEngin } from '@/pages/conducteur/DriverEngin'
 import { DriverProfil } from '@/pages/conducteur/DriverProfil'
+import { DriverHistorique } from '@/pages/conducteur/DriverHistorique'
 import { CounterForm } from '@/pages/conducteur/CounterForm'
 import { UserRole } from '@/types'
 
@@ -89,6 +90,7 @@ export function App() {
         <Route path="/conducteur/engin" element={<DriverOnly><DriverEngin /></DriverOnly>} />
         <Route path="/conducteur/depart" element={<DriverOnly><CounterForm mode="depart" /></DriverOnly>} />
         <Route path="/conducteur/retour" element={<DriverOnly><CounterForm mode="retour" /></DriverOnly>} />
+        <Route path="/conducteur/historique" element={<DriverOnly><DriverHistorique /></DriverOnly>} />
         <Route path="/conducteur/profil" element={<DriverOnly><DriverProfil /></DriverOnly>} />
 
         <Route

@@ -105,6 +105,29 @@ export const authApi = {
   logout: () => api.post<void>('/auth/logout'),
 }
 
+/**
+ * Journal d'activite.
+ *
+ * `/audit/me` ne rend que les actions de l'appelant : le conducteur peut donc
+ * l'interroger sans voir celles de ses collegues.
+ */
+export interface ApiAuditEvent {
+  id: string
+  eventType: string
+  /** Libelle deja traduit par le serveur. */
+  label: string
+  entityType: string
+  entityId: string | null
+  missionId: string | null
+  details: string | null
+  createdAt: string
+}
+
+export const auditApi = {
+  mine: (limit?: number) =>
+    api.get<ApiAuditEvent[]>(`/audit/me${limit ? `?limit=${limit}` : ''}`),
+}
+
 export const vehiclesApi = {
   list: () => api.get<ApiVehicle[]>('/vehicles'),
   get: (id: string) => api.get<ApiVehicle>(`/vehicles/${id}`),

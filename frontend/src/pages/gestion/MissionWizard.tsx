@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
 import { StatusBadge } from '@/components/ui'
-import { formatFCFA } from '@/utils/format'
+import { formatFCFA, formatPeriod } from '@/utils/format'
 import { Check } from 'lucide-react'
 
 const STEPS = ['Mission', 'Engin', 'Opérateur', 'Validation']
@@ -232,7 +232,7 @@ export function MissionWizard() {
             <div className="stat-row">
               <span className="muted">Période</span>
               <strong>
-                {startDate} → {endDate}
+                {formatPeriod(startDate, endDate)}
               </strong>
             </div>
             <div className="stat-row">

@@ -87,8 +87,40 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated()
             )
+            /*
+             * 401 quand on n'est pas authentifie, 403 quand on l'est sans avoir
+             * le droit. Sans point d'entree explicite, Spring repondait 403 dans
+             * les deux cas : le client, qui ne redirige que sur 401, laissait
+             * alors l'utilisateur devant « vous n'avez pas les droits » au lieu
+             * de le ramener a l'ecran de connexion — y compris apres une simple
+             * expiration de jeton.
+             */
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) ->
+                    writeError(response, 401, "UNAUTHENTICATED",
+                        "Session expiree ou absente, veuillez vous reconnecter."))
+                .accessDeniedHandler((request, response, deniedException) ->
+                    writeError(response, 403, "FORBIDDEN",
+                        "Vous n'avez pas les droits necessaires pour cette action."))
+            )
             .addFilterBefore(tokenAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * Corps d'erreur au meme format que celui du GlobalExceptionHandler : le
+     * client lit `code` et `message`, il ne doit pas avoir a distinguer les
+     * erreurs levees par la securite de celles levees par les controleurs.
+     */
+    private static void writeError(jakarta.servlet.http.HttpServletResponse response,
+                                   int status, String code, String message) throws java.io.IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write(
+            "{\"code\":\"" + code + "\","
+                + "\"message\":\"" + message + "\","
+                + "\"status\":" + status + "}"
+        );
     }
 }

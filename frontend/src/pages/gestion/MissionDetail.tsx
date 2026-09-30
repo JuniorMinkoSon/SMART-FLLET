@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { MissionBadge } from '@/components/ui'
-import { formatFCFA, formatNumber } from '@/utils/format'
+import { formatFCFA, formatNumber, formatPeriod } from '@/utils/format'
 import { AlertTriangle, CheckCircle2, Circle, CircleDot } from 'lucide-react'
 
 const FLOW_STEPS = [
@@ -155,7 +155,7 @@ export function MissionDetail() {
             <div className="stat-row">
               <span className="muted">Période</span>
               <span className="small">
-                {mission.startDate} → {mission.endDate}
+                {formatPeriod(mission.startDate, mission.endDate)}
               </span>
             </div>
             {mission.client && (

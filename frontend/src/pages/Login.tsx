@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { useApiStore } from '@/store/apiStore'
 import type { UserRole } from '@/types'
-import { AlertCircle, CheckCircle, Eye, EyeOff } from 'lucide-react'
+import { AlertCircle, CheckCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -102,6 +102,12 @@ export function Login() {
   return (
     <div className="login-page">
       <div className={`login-card ${success ? 'login-success' : ''}`}>
+        {/* Sortie de secours : sans elle, connexion et inscription ne se
+            renvoient que l'une a l'autre — on ne peut plus revenir au site. */}
+        <Link to="/" className="back-home">
+          <ArrowLeft size={15} />
+          Retour au site
+        </Link>
         <div className="login-logo">
           <img src="/logo-smartfleet.png" alt="Smart Fleet" />
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApiStore } from '@/store/apiStore'
-import { Loader, EmptyState, ErrorState } from '@/components/ui'
+import { Loader, EmptyState, ErrorState, Pill } from '@/components/ui'
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrateur',
@@ -71,9 +71,9 @@ export function Utilisateurs() {
                   <td className="strong">{u.name}</td>
                   <td>{u.email}</td>
                   <td>
-                    <span className="badge badge-affecte">
+                    <Pill tone="info">
                       {ROLE_LABELS[u.role?.toLowerCase()] ?? u.role}
-                    </span>
+                    </Pill>
                   </td>
                 </tr>
               ))}

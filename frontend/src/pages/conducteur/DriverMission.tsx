@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { DriverLayout } from './DriverLayout'
 import { useDriverData } from './useDriverData'
 import { MissionBadge } from '@/components/ui'
-import { formatNumber } from '@/utils/format'
+import { formatDateTime, formatNumber, formatPeriod } from '@/utils/format'
 
 export function DriverMission() {
   const { mission, vehicle } = useDriverData()
@@ -30,7 +30,7 @@ export function DriverMission() {
             <div className="stat-row">
               <span className="muted">Période</span>
               <span>
-                {mission.startDate} → {mission.endDate}
+                {formatPeriod(mission.startDate, mission.endDate)}
               </span>
             </div>
           </div>
@@ -41,7 +41,7 @@ export function DriverMission() {
               {mission.timeline.map((e, i) => (
                 <li className="done" key={i}>
                   <div className="strong">{e.label}</div>
-                  <div className="muted small">{e.time}</div>
+                  <div className="muted small">{formatDateTime(e.time)}</div>
                 </li>
               ))}
             </ul>

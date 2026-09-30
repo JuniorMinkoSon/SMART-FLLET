@@ -135,7 +135,17 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     const code = payload?.code ?? `HTTP_${response.status}`
     const message = payload?.message ?? defaultMessage(response.status)
 
-    if (response.status === 401 && !skipAuthRedirect) {
+    /*
+     * Un 403 sans jeton en main n'est pas un refus de droits : c'est une
+     * session absente ou expirée. Le traiter comme tel évite de laisser
+     * l'utilisateur devant « vous n'avez pas les droits » sur un écran qu'il
+     * a pourtant le droit de voir, sans pouvoir se reconnecter.
+     * Avec un jeton, le 403 reste un vrai refus et n'entraîne pas de purge.
+     */
+    const sessionLost =
+      response.status === 401 || (response.status === 403 && !token)
+
+    if (sessionLost && !skipAuthRedirect) {
       clearSession()
       onSessionExpired?.()
     }

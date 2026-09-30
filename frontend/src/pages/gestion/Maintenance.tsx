@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
-import { EmptyState, Modal } from '@/components/ui'
-import { formatNumber } from '@/utils/format'
+import { EmptyState, Modal, Pill } from '@/components/ui'
+import type { PillTone } from '@/components/ui'
+import { formatDate, formatNumber } from '@/utils/format'
 import type { Maintenance as MaintenanceRecord, MaintenanceStatus, MaintenanceType } from '@/types'
 import { Plus, AlertTriangle } from 'lucide-react'
 
@@ -26,11 +27,12 @@ const TYPE_LABELS: Record<MaintenanceType, string> = {
   REGLEMENTAIRE: 'Contrôle réglementaire',
 }
 
-const STATUS_CLASS: Record<MaintenanceStatus, string> = {
-  PLANIFIEE: 'badge-affecte',
-  EN_COURS: 'badge-encours',
-  TERMINEE: 'badge-cloture',
-  ANNULEE: 'badge-neutre',
+/** Meme correction qu'aux controles : trois de ces classes n'existaient pas. */
+const STATUS_TONE: Record<MaintenanceStatus, PillTone> = {
+  PLANIFIEE: 'info',
+  EN_COURS: 'accent',
+  TERMINEE: 'success',
+  ANNULEE: 'neutral',
 }
 
 export function Maintenance() {
@@ -88,12 +90,12 @@ export function Maintenance() {
                   {m.vehicleCode} — {TYPE_LABELS[m.type]}
                 </div>
                 <div className="muted">
-                  {m.scheduledDate ? `Prévue le ${m.scheduledDate}` : 'Sans date planifiée'}
+                  {m.scheduledDate ? `Prévue le ${formatDate(m.scheduledDate)}` : 'Sans date planifiée'}
                   {m.provider ? ` · ${m.provider}` : ''}
                   {m.kmReading ? ` · ${formatNumber(m.kmReading)} km` : ''}
                 </div>
               </div>
-              <span className={`badge ${STATUS_CLASS[m.status]}`}>{STATUS_LABELS[m.status]}</span>
+              <Pill tone={STATUS_TONE[m.status]}>{STATUS_LABELS[m.status]}</Pill>
             </div>
 
             <p style={{ margin: '8px 0 12px' }}>{m.description}</p>
@@ -182,9 +184,9 @@ export function Maintenance() {
                     <td>{m.completedDate ?? '—'}</td>
                     <td>{m.cost != null ? `${formatNumber(m.cost)} FCFA` : '—'}</td>
                     <td>
-                      <span className={`badge ${STATUS_CLASS[m.status]}`}>
+                      <Pill tone={STATUS_TONE[m.status]}>
                         {STATUS_LABELS[m.status]}
-                      </span>
+                      </Pill>
                     </td>
                   </tr>
                 ))}

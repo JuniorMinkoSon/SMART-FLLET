@@ -6,6 +6,7 @@ import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
 import { formatNumber } from '@/utils/format'
 import { ChecklistState } from '@/types'
 import { CheckCircle2 } from 'lucide-react'
+import { Pill } from '@/components/ui'
 
 const CHECK_ITEMS: { key: keyof ChecklistState; label: string }[] = [
   { key: 'pneus', label: 'Pneus' },
@@ -90,10 +91,7 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
           </div>
           <div className="stat-row">
             <span className="muted">Statut</span>
-            <span className="badge badge-controle">
-              <span className="dot" />
-              EN CONTRÔLE
-            </span>
+            <Pill tone="warning">En contrôle</Pill>
           </div>
           <button className="btn btn-primary btn-block btn-lg" style={{ marginTop: 16 }} onClick={() => navigate('/conducteur')}>
             Terminer

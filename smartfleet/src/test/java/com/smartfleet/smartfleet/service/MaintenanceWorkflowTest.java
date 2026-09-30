@@ -34,6 +34,8 @@ class MaintenanceWorkflowTest {
     private MaintenanceRepository maintenances;
     private VehicleRepository vehicles;
     private MissionRepository missions;
+    /** Le journal est simule : ces tests portent sur l'immobilisation, pas sur l'audit. */
+    private AuditService audit;
 
     private InspectionService inspectionService;
     private MaintenanceService maintenanceService;
@@ -46,6 +48,7 @@ class MaintenanceWorkflowTest {
         maintenances = Mockito.mock(MaintenanceRepository.class);
         vehicles = Mockito.mock(VehicleRepository.class);
         missions = Mockito.mock(MissionRepository.class);
+        audit = Mockito.mock(AuditService.class);
 
         vehicle = new Vehicle();
         vehicle.setId("v1");
@@ -68,14 +71,14 @@ class MaintenanceWorkflowTest {
         });
         when(maintenances.findByVehicle_IdAndStatusIn(any(), any())).thenReturn(List.of());
 
-        inspectionService = new InspectionService(inspections, maintenances, vehicles, missions);
+        inspectionService = new InspectionService(inspections, maintenances, vehicles, missions, audit);
         maintenanceService = new MaintenanceService(maintenances, vehicles);
     }
 
     private Inspection inspect(boolean tyres, boolean brakes, boolean lights, boolean body,
                                InspectionResult declared) {
         return inspectionService.record("v1", null, InspectionType.APRES_MISSION,
-            tyres, brakes, lights, body, declared, null, 52400, null);
+            tyres, brakes, lights, body, declared, null, 52400, null, "u-test");
     }
 
     @Nested
@@ -325,7 +328,7 @@ class MaintenanceWorkflowTest {
 
         var e = assertThrows(BusinessException.class, () ->
             inspectionService.record("absent", null, InspectionType.QUOTIDIEN,
-                true, true, true, true, null, null, null, null));
+                true, true, true, true, null, null, null, null, "u-test"));
         assertEquals("VEHICLE_NOT_FOUND", e.getCode());
     }
 }

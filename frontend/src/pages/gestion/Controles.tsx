@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
-import { EmptyState, MissionBadge, Modal } from '@/components/ui'
+import { EmptyState, MissionBadge, Modal, Pill } from '@/components/ui'
+import type { PillTone } from '@/components/ui'
 import { formatNumber } from '@/utils/format'
 import { Mission } from '@/types'
 import { Check, AlertTriangle } from 'lucide-react'
@@ -19,10 +20,16 @@ const RESULT_LABELS: Record<string, string> = {
   CRITIQUE: 'Bloquant',
 }
 
-const RESULT_CLASS: Record<string, string> = {
-  OK: 'badge-cloture',
-  ATTENTION: 'badge-encours',
-  CRITIQUE: 'badge-danger',
+/**
+ * Ton du verdict. Typé plutôt qu'écrit en chaîne : les trois classes utilisées
+ * ici — badge-cloture, badge-encours, badge-neutre — n'existaient dans aucune
+ * feuille, et les contrôles s'affichaient donc sans couleur. Une valeur hors
+ * de PillTone est maintenant refusée à la compilation.
+ */
+const RESULT_TONE: Record<string, PillTone> = {
+  OK: 'success',
+  ATTENTION: 'warning',
+  CRITIQUE: 'danger',
 }
 
 export function Controles() {
@@ -205,9 +212,9 @@ export function Controles() {
                           : faults.join(', ')}
                       </td>
                       <td>
-                        <span className={`badge ${RESULT_CLASS[i.result] ?? 'badge-neutre'}`}>
+                        <Pill tone={RESULT_TONE[i.result] ?? 'neutral'}>
                           {RESULT_LABELS[i.result] ?? i.result}
-                        </span>
+                        </Pill>
                       </td>
                       <td>{i.anomaly || '—'}</td>
                       <td>{i.inspectorName || 'Système'}</td>

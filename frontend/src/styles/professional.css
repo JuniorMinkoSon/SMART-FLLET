@@ -99,7 +99,7 @@
 .logo-badge {
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, var(--blue), var(--blue-dark));
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
   color: white;
   border-radius: var(--radius-md);
   display: flex;
@@ -172,9 +172,9 @@
 }
 
 .nav-item.active {
-  background: var(--blue-light);
-  color: var(--blue);
-  border-left-color: var(--blue);
+  background: var(--accent-light);
+  color: var(--accent);
+  border-left-color: var(--accent);
 }
 
 .nav-icon {
@@ -380,7 +380,7 @@
 .avatar {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, var(--blue), var(--blue-dark));
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
   color: white;
   border-radius: 50%;
   display: flex;
@@ -538,95 +538,39 @@
 }
 
 /* BUTTONS */
-.btn {
-  padding: 10px 16px;
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 
-.btn-primary {
-  background: var(--blue);
-  color: white;
-}
 
-.btn-primary:hover {
-  background: var(--blue-dark);
-}
+/* Variante discrète des écrans d'exploitation : une action réelle, mais
+   secondaire — « Réinitialiser », « Voir ». Elle porte une bordure, sans quoi
+   rien ne signale qu'on peut cliquer. La variante du même nom définie pour la
+   couverture est réservée à son fond sombre. */
 
-.btn-secondary {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-}
 
-.btn-secondary:hover {
-  background: var(--bg-tertiary);
-}
+/* ---- Comportement commun ------------------------------------------------ */
 
-.btn-success {
-  background: var(--green);
-  color: white;
-}
+/* Les boutons pleins reposaient à plat sur la page : rien ne les distinguait
+   d'une étiquette colorée. Une ombre courte leur donne une surface, et
+   l'enfoncement au clic confirme l'action — sur mobile, c'est souvent le seul
+   retour avant que le serveur réponde. */
 
-.btn-success:hover {
-  background: var(--green-dark);
-}
 
-.btn-danger {
-  background: var(--red);
-  color: white;
-}
+/* Le contour de focus doit rester visible : la navigation au clavier est le
+   seul moyen d'atteindre ces actions sans souris, dans une cabine ou avec des
+   gants. */
 
-.btn-danger:hover {
-  background: var(--red-dark);
-}
 
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 12px;
-}
+/* Regroupement d'actions : aligne et espace sans que chaque écran réinvente
+   sa propre marge. */
 
-.btn-lg {
-  padding: 12px 20px;
-  font-size: 16px;
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:hover,
+  .btn:active:not(:disabled) { transform: none; }
 }
 
 /* BADGES & STATUS */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-}
 
-.badge-info {
-  background: var(--blue-light);
-  color: var(--blue);
-}
-
-.badge-success {
-  background: var(--green-light);
-  color: var(--green);
-}
-
-.badge-warning {
-  background: var(--orange-light);
-  color: var(--orange);
-}
-
-.badge-danger {
-  background: var(--red-light);
-  color: var(--red);
-}
 
 /* TABLE */
 .table-container {
@@ -694,8 +638,8 @@ tr:last-child td {
 
 .form-input:focus, .form-select:focus, .form-textarea:focus {
   outline: none;
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-light);
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 
 .form-textarea {
@@ -704,29 +648,7 @@ tr:last-child td {
 }
 
 /* EMPTY STATE */
-.empty-state {
-  text-align: center;
-  padding: 48px 24px;
-  color: var(--text-secondary);
-}
 
-.empty-state-icon {
-  font-size: 48px;
-  margin-bottom: 16px;
-  opacity: 0.5;
-}
-
-.empty-state-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 8px;
-}
-
-.empty-state-text {
-  font-size: 14px;
-  margin-bottom: 24px;
-}
 
 /* LOADING */
 .spinner {
@@ -734,7 +656,7 @@ tr:last-child td {
   width: 16px;
   height: 16px;
   border: 2px solid var(--border);
-  border-top-color: var(--blue);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

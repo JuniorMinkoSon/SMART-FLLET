@@ -2,67 +2,134 @@
    Smart Fleet — Design tokens (source de vérité unique)
    Chargé avant global.css / professional.css. Aucune autre feuille ne doit
    redéfinir :root — uniquement consommer ces variables.
+
+   Deux familles de couleur, volontairement distinctes :
+     --accent  l'action. Ce sur quoi on clique, ce qu'on doit voir en premier.
+     --blue    l'information. Un statut « réservé » n'est pas un bouton.
+   Les confondre était la cause du bruit visuel : tout avait le même poids.
    ============================================================================= */
 
 :root {
-  /* ---- Couleur de marque / primaire -------------------------------------- */
+  /* ---- Accent : l'ocre de chantier. Réservé à l'action et à l'actif. ----- */
+  --accent: #cc4703;
+  --accent-dark: #a83803;
+  --accent-darker: #832c02;
+  --accent-light: #fff1e7;
+  --accent-border: #fdd9bf;
+  /* Alias de marque — tout ce qui était « primaire » pointe ici. */
+  --brand: var(--accent);
+  --brand-dark: var(--accent-dark);
+  --primary: var(--accent);
+
+  /* ---- Marine : structure, sidebar, texte fort. -------------------------- */
+  --navy: #0f2742;
+  --navy-light: #1b3a5c;
+  --navy-dark: #081a2e;
+
+  /* ---- Bleu : information seulement (statuts, liens, sélection). --------- */
   --blue: #2563eb;
   --blue-dark: #1d4ed8;
   --blue-light: #eff4ff;
-  /* Alias historiques (global.css, login) — même valeur que --blue */
-  --brand: var(--blue);
-  --brand-dark: var(--blue-dark);
-  --primary: var(--blue);
 
-  /* ---- Surfaces --------------------------------------------------------- */
-  --bg: #f4f6fa;
+  /* ---- Surfaces ---------------------------------------------------------- */
+  --bg: #f7f8fa;
   --bg-primary: #ffffff;
-  --bg-secondary: #f6f8fc;
-  --bg-tertiary: #eef1f6;
+  --bg-secondary: #f7f8fa;
+  --bg-tertiary: #eef1f5;
   --surface: var(--bg-primary);
-  --border: #e3e8f0;
-  --border-strong: #cdd5e3;
+  --surface-hover: #fafbfc;
+  --border: #e8ebf0;
+  --border-strong: #d4dae3;
 
-  /* ---- Texte ---------------------------------------------------------------- */
-  --text-primary: #1a1d29;
-  --text-secondary: #5b6b85;
-  --text-tertiary: #8d99b0;
+  /* ---- Texte ------------------------------------------------------------- */
+  --text-primary: #0f2742;
+  --text-secondary: #4a5a6f;
+  --text-tertiary: #657382;
+  --text-inverse: #ffffff;
   /* Alias historiques (global.css) */
   --text: var(--text-primary);
   --text-2: var(--text-secondary);
   --text-3: var(--text-tertiary);
 
-  /* ---- Sémantique : succès / avertissement / erreur / info ------------- */
+  /* ---- Sémantique : succès / avertissement / erreur ---------------------- */
   --green: #16a34a;
-  --green-light: #dcfce7;
+  --green-light: #e7f7ed;
   --green-dark: #15803d;
 
   --orange: #ea580c;
-  --orange-light: #ffedd5;
+  --orange-light: #fff1e7;
   --orange-dark: #c2410c;
 
   --yellow: #ca8a04;
-  --yellow-light: #fef9c3;
+  --yellow-light: #fef7e0;
+  --yellow-dark: #a16207;
 
   --red: #dc2626;
-  --red-light: #fee2e2;
+  --red-light: #fdecec;
   --red-dark: #b91c1c;
 
-  /* ---- Rayons ------------------------------------------------------------ */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+  --neutral-light: #f0f2f6;
+  --neutral-dark: #56657c;
+
+  /* ---- Alias historiques « palette chantier » ---------------------------- */
+  --crew-ocre: var(--accent);
+  --crew-ocre-dark: var(--accent-dark);
+  --crew-slate: var(--navy);
+
+  /* ---- Espacement : une seule échelle, multiples de 4. ------------------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* ---- Typographie ------------------------------------------------------- */
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 30px;
+
+  /* ---- Rayons : généreux, comme sur les maquettes. ----------------------- */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
   --radius: var(--radius-lg);
 
-  /* ---- Ombres ---------------------------------------------------------------- */
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
-  --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.16);
+  /* ---- Ombres : discrètes. La bordure porte la séparation, pas l'ombre. -- */
+  --shadow-sm: 0 1px 2px rgba(15, 39, 66, 0.04);
+  --shadow-md: 0 2px 8px rgba(15, 39, 66, 0.06);
+  --shadow-lg: 0 12px 32px rgba(15, 39, 66, 0.12);
+  --shadow-xl: 0 20px 48px rgba(15, 39, 66, 0.16);
   --shadow: var(--shadow-sm);
 
-  /* ---- Divers ---------------------------------------------------------------- */
-  --sidebar-width: 260px;
+  /* ---- Gabarit ----------------------------------------------------------- */
+  --sidebar-width: 256px;
+  --sidebar-width-collapsed: 72px;
   --topbar-height: 64px;
-  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.35);
+  --page-max: 1440px;
+  --focus-ring: 0 0 0 3px rgba(204, 71, 3, 0.30);
+
+  /* ---- Mouvement --------------------------------------------------------- */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --t-fast: 120ms var(--ease);
+  --t-base: 200ms var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 1ms linear;
+    --t-base: 1ms linear;
+  }
 }

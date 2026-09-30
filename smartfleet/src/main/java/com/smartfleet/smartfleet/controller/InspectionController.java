@@ -27,6 +27,7 @@ import java.util.List;
 public class InspectionController {
 
     private final InspectionService inspectionService;
+    private final com.smartfleet.smartfleet.security.SecurityUtil securityUtil;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR')")
@@ -44,7 +45,8 @@ public class InspectionController {
             request.getResult(),
             request.getAnomaly(),
             request.getKmReading(),
-            null
+            null,
+            securityUtil.getCurrentUserId()
         );
         return new ResponseEntity<>(InspectionDtos.Response.from(saved), HttpStatus.CREATED);
     }
