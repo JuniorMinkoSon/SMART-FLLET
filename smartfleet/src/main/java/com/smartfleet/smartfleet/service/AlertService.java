@@ -57,6 +57,13 @@ public class AlertService {
     /** Fenêtre de préavis : le temps qu'il faut pour organiser un renouvellement. */
     static final int LICENSE_WARNING_DAYS = 30;
 
+    /**
+     * Préavis avant la fin d'une location d'engin externe : le temps de
+     * négocier une prolongation ou de planifier la restitution sans qu'une
+     * mission ne reste en plan.
+     */
+    static final int CONTRACT_WARNING_DAYS = 15;
+
     private final VehicleRepository vehicleRepository;
     private final MissionRepository missionRepository;
     private final DriverRepository driverRepository;
@@ -71,10 +78,11 @@ public class AlertService {
         List<FleetAlertResponse> alerts = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
 
-        for (Vehicle vehicle : vehicleRepository.findAll()) {
+        for (Vehicle vehicle : vehicleRepository.findByArchivedAtIsNull()) {
             addFuelAlert(alerts, vehicle, now);
             addAvailabilityAlert(alerts, vehicle, now);
             addConditionAlert(alerts, vehicle, now);
+            addRentalContractAlert(alerts, vehicle, now);
         }
 
         for (Mission mission : missionRepository.findAll()) {
@@ -106,7 +114,7 @@ public class AlertService {
 
         // Le véhicule affecté concerne directement son conducteur : un plein à
         // prévoir est son affaire avant d'être celle du gestionnaire.
-        for (Vehicle vehicle : vehicleRepository.findAll()) {
+        for (Vehicle vehicle : vehicleRepository.findByArchivedAtIsNull()) {
             Driver assigned = vehicle.getAssignedDriver();
             if (assigned != null && driverId.equals(assigned.getId())) {
                 addFuelAlert(alerts, vehicle, now);
@@ -194,6 +202,51 @@ public class AlertService {
             .resourceId(v.getId())
             .rule("VEHICLE_CONDITION_BAD")
             .build());
+    }
+
+    /**
+     * Location d'un engin externe arrivée ou arrivant à échéance.
+     *
+     * Échue, la location continue de courir chez le prestataire, souvent à un
+     * tarif majoré, et l'engin ne devrait plus être affecté : c'est urgent. Dans
+     * la fenêtre de préavis, il reste le temps de décider.
+     */
+    private void addRentalContractAlert(List<FleetAlertResponse> alerts, Vehicle v, LocalDateTime now) {
+        if (v.getOwnership() != VehicleOwnership.EXTERNE || v.getContractEndDate() == null) {
+            return;
+        }
+        long daysLeft = ChronoUnit.DAYS.between(now.toLocalDate(), v.getContractEndDate());
+        if (daysLeft > CONTRACT_WARNING_DAYS) {
+            return;
+        }
+
+        String provider = v.getOwnerCompany() == null ? "le prestataire" : v.getOwnerCompany();
+        String detail;
+        if (daysLeft < 0) {
+            detail = "La location de " + label(v) + " auprès de " + provider + " a pris fin il y a "
+                + days(-daysLeft) + " : restituer l'engin ou prolonger le contrat.";
+        } else if (daysLeft == 0) {
+            detail = "La location de " + label(v) + " auprès de " + provider + " prend fin aujourd'hui.";
+        } else {
+            detail = "La location de " + label(v) + " auprès de " + provider + " prend fin dans "
+                + days(daysLeft) + ".";
+        }
+
+        alerts.add(FleetAlertResponse.builder()
+            .id("rental-contract:" + v.getId())
+            .severity(daysLeft < 0 ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
+            .title(daysLeft < 0 ? "Location échue" : "Fin de location proche")
+            .detail(detail)
+            .time(iso(now))
+            .read(false)
+            .resourceType("VEHICLE")
+            .resourceId(v.getId())
+            .rule("VEHICLE_RENTAL_CONTRACT_END")
+            .build());
+    }
+
+    private static String days(long n) {
+        return n + (n > 1 ? " jours" : " jour");
     }
 
     private void addOverdueMissionAlert(List<FleetAlertResponse> alerts, Mission m, LocalDateTime now) {

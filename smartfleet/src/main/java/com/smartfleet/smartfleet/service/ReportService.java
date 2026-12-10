@@ -40,7 +40,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public FleetReportResponse buildReport() {
-        List<Vehicle> vehicles = vehicleRepository.findAll();
+        List<Vehicle> vehicles = vehicleRepository.findByArchivedAtIsNull();
         List<Mission> missions = missionRepository.findAll();
         List<Driver> drivers = driverRepository.findAll();
         List<FuelEntry> fuelEntries = fuelEntryRepository.findAll();

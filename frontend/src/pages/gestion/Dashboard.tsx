@@ -4,6 +4,7 @@ import { useFleetStore } from '@/store/fleetStore'
 import { KPICard, MissionBadge } from '@/components/ui'
 import { FleetChart } from '@/components/FleetChart'
 import { formatFCFA } from '@/utils/format'
+import { isRentalEndingSoon } from '@/utils/contracts'
 import { VEHICLE_STATUS_LABELS, VehicleStatus } from '@/types'
 import { AlertCircle, Wrench, Clock } from 'lucide-react'
 
@@ -17,7 +18,9 @@ export function Dashboard() {
   const maintenance = count('maintenance') + count('hors_service')
   const retoursAControler = missions.filter((m) => m.status === 'controle').length
   const enginsAction = count('maintenance') + count('hors_service') + count('controle')
-  const contratsExpirant = vehicles.filter((v) => v.external).length
+  // Le décompte testait un champ que le serveur ne renseignait jamais : il
+  // affichait toujours zéro, y compris avec des locations échues.
+  const contratsExpirant = vehicles.filter((v) => isRentalEndingSoon(v)).length
 
   const fuelCost = fuelEntries.reduce((s, f) => s + f.amount, 0)
   const otherExpenses = expenses.filter((e) => e.category !== 'Carburant').reduce((s, e) => s + e.amount, 0)

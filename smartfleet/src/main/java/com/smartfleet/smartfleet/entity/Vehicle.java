@@ -38,6 +38,18 @@ public class Vehicle {
     @Column(name = "name")
     private String name;
 
+    /** Marque du constructeur (Caterpillar, Komatsu, Renault Trucks…). */
+    @Column(name = "brand", length = 100)
+    private String brand;
+
+    /** Modèle constructeur (336E, D6R…). */
+    @Column(name = "model", length = 100)
+    private String model;
+
+    /** Année de mise en circulation ou de fabrication. */
+    @Column(name = "manufacture_year")
+    private Integer manufactureYear;
+
     /**
      * État général de l'engin, indépendant de sa disponibilité du moment.
      *
@@ -80,6 +92,58 @@ public class Vehicle {
     @Column(name = "contract_end_date")
     private LocalDate contractEndDate;
 
+    /** Référence du contrat de location, telle qu'elle figure chez le prestataire. */
+    @Column(name = "contract_reference", length = 100)
+    private String contractReference;
+
+    /** Début de mise à disposition d'un engin externe. */
+    @Column(name = "contract_start_date")
+    private LocalDate contractStartDate;
+
+    /** Tarif de location en F CFA, dans l'unité donnée par {@link #rentalRateUnit}. */
+    @Column(name = "rental_rate")
+    private Long rentalRate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rental_rate_unit", length = 10)
+    private RentalRateUnit rentalRateUnit;
+
+    /** Qui paie le carburant d'un engin externe. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fuel_paid_by", length = 20)
+    private ChargeBearer fuelPaidBy;
+
+    /** Qui paie l'entretien d'un engin externe. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "maintenance_paid_by", length = 20)
+    private ChargeBearer maintenancePaidBy;
+
+    /**
+     * Compteurs relevés à la sortie du parc.
+     *
+     * Pour un engin loué, ce sont les compteurs « au retour » chez le
+     * prestataire : avec {@link #initialKm} et {@link #initialEngineHours}, ils
+     * bornent l'usage facturable de toute la période de location.
+     */
+    @Column(name = "exit_km")
+    private Integer exitKm;
+
+    @Column(name = "exit_engine_hours")
+    private Integer exitEngineHours;
+
+    /**
+     * Date de retrait du parc. Nulle tant que l'engin en fait partie.
+     *
+     * Un engin qui a roulé ne se supprime pas : ses missions, contrôles et
+     * dépenses restent rattachés à lui et doivent rester lisibles. Le retrait
+     * le sort des listes et des affectations sans effacer cette histoire.
+     */
+    @Column(name = "archived_at")
+    private LocalDateTime archivedAt;
+
+    @Column(name = "archive_reason", length = 255)
+    private String archiveReason;
+
     /**
      * Conducteur affecté au véhicule.
      *
@@ -103,6 +167,14 @@ public class Vehicle {
     @Column(nullable = false)
     @Builder.Default
     private Integer initialKm = 0;
+
+    /**
+     * Heures moteur à l'entrée dans le parc, pendant de {@link #initialKm}.
+     *
+     * Nullable : les engins enregistrés avant l'ajout du champ n'en ont pas.
+     */
+    @Column(name = "initial_engine_hours")
+    private Integer initialEngineHours;
 
     @Column(nullable = false)
     @Builder.Default
@@ -137,5 +209,10 @@ public class Vehicle {
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    /** Vrai une fois l'engin retiré du parc. */
+    public boolean isArchived() {
+        return archivedAt != null;
     }
 }

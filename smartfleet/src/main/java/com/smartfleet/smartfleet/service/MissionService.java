@@ -80,7 +80,7 @@ public class MissionService {
             .map(Vehicle::getType).orElse(null);
         List<String> busy = missionRepository.findBusyVehicleIds(start, end);
 
-        return vehicleRepository.findAll().stream()
+        return vehicleRepository.findByArchivedAtIsNull().stream()
             .filter(v -> !v.getId().equals(excludedVehicleId))
             .filter(v -> !busy.contains(v.getId()))
             .filter(v -> v.getStatus() == VehicleStatus.DISPONIBLE)
@@ -99,7 +99,7 @@ public class MissionService {
     @Transactional(readOnly = true)
     public List<Vehicle> getAvailableVehicles(LocalDateTime start, LocalDateTime end) {
         List<String> busy = missionRepository.findBusyVehicleIds(start, end);
-        return vehicleRepository.findAll().stream()
+        return vehicleRepository.findByArchivedAtIsNull().stream()
             .filter(v -> !busy.contains(v.getId()))
             .filter(v -> v.getStatus() != VehicleStatus.MAINTENANCE
                       && v.getStatus() != VehicleStatus.HORS_SERVICE)
@@ -134,6 +134,10 @@ public class MissionService {
         Driver driver = driverRepository.findById(driverId)
             .orElseThrow(() -> new BusinessException("DRIVER_NOT_FOUND", "Conducteur non trouve", 404));
 
+        if (vehicle.isArchived()) {
+            throw new BusinessException("VEHICLE_ARCHIVED",
+                "L'engin " + vehicle.getCode() + " est retire du parc et ne peut plus etre affecte", 409);
+        }
         if (vehicle.getStatus() == VehicleStatus.MAINTENANCE
             || vehicle.getStatus() == VehicleStatus.HORS_SERVICE) {
             throw new BusinessException("VEHICLE_UNAVAILABLE",

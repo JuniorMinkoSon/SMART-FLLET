@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { useApiStore } from './apiStore'
 import { useAuthStore } from './authStore'
-import { toVehicle, toDriver, toMission, toAlert, toFuelEntry } from '@/services/adapters'
+import { toVehicle, toDriver, toMission, toAlert, toFuelEntry, toVehiclePayload } from '@/services/adapters'
 import type {
   Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, CounterReading,
   Inspection, Maintenance, InspectionType, InspectionResult,
-  MaintenanceType, VehicleCondition,
+  MaintenanceType, VehicleCondition, VehicleInput, ArchiveVehicleInput,
 } from '@/types'
 
 /**
@@ -24,7 +24,10 @@ import type {
  */
 
 interface FleetState {
+  /** Parc courant : les engins retirés n'y figurent pas. */
   vehicles: Vehicle[]
+  /** Engins retirés du parc, chargés à la demande. */
+  archivedVehicles: Vehicle[]
   drivers: Driver[]
   missions: Mission[]
   fuelEntries: FuelEntry[]
@@ -45,7 +48,22 @@ interface FleetState {
   /** Recharge sans repasser par l'état de chargement initial. */
   refresh: () => Promise<void>
 
-  addVehicle: (v: Omit<Vehicle, 'id'>) => Promise<void>
+  /*
+   * Écritures sur le parc. Elles lèvent l'erreur du serveur au lieu de la
+   * ranger dans `error` : celle-ci est affichée en tête de page comme une
+   * panne de chargement, alors qu'un code en double ou une mission en cours
+   * se corrige dans le formulaire qui l'a provoqué.
+   */
+
+  /** Ajoute un engin et retourne sa fiche. */
+  addVehicle: (input: VehicleInput) => Promise<Vehicle>
+  updateVehicle: (id: string, input: VehicleInput) => Promise<Vehicle>
+  /** Retire l'engin du parc ; son historique reste consultable. */
+  archiveVehicle: (id: string, input: ArchiveVehicleInput) => Promise<void>
+  restoreVehicle: (id: string) => Promise<void>
+  /** Suppression définitive, refusée par le serveur si l'engin a un historique. */
+  deleteVehicle: (id: string) => Promise<void>
+  loadArchivedVehicles: () => Promise<void>
   /**
    * Crée un conducteur et son compte d'accès.
    *
@@ -125,6 +143,7 @@ function toDateOnly(value: string): string {
 
 export const useFleetStore = create<FleetState>((set, get) => ({
   vehicles: [],
+  archivedVehicles: [],
   drivers: [],
   missions: [],
   fuelEntries: [],
@@ -200,25 +219,57 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     }
   },
 
-  addVehicle: async (v) => {
+  addVehicle: async (input) => {
     const api = useApiStore.getState()
-    try {
-      await api.fetch('/vehicles', {
-        method: 'POST',
-        body: JSON.stringify({
-          code: v.code,
-          type: v.type,
-          licensePlate: v.plate,
-          initialKm: v.km,
-          currentKm: v.km,
-          engineHours: v.engineHours,
-          fuelLevel: v.fuelLevel,
-        }),
-      })
-      await get().refresh()
-    } catch (err) {
-      set({ error: describe(err) })
-    }
+    // Le formulaire envoyait auparavant un sous-ensemble de la fiche : la
+    // désignation, la provenance et le prestataire saisis étaient perdus.
+    const created = await api.fetch<unknown>('/vehicles', {
+      method: 'POST',
+      body: JSON.stringify(toVehiclePayload(input, 'create')),
+    })
+    await get().refresh()
+    return toVehicle(created as never)
+  },
+
+  updateVehicle: async (id, input) => {
+    const api = useApiStore.getState()
+    const updated = await api.fetch<unknown>(`/vehicles/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(toVehiclePayload(input, 'update')),
+    })
+    await get().refresh()
+    return toVehicle(updated as never)
+  },
+
+  archiveVehicle: async (id, input) => {
+    const api = useApiStore.getState()
+    await api.fetch(`/vehicles/${encodeURIComponent(id)}/archive`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+    await Promise.all([get().refresh(), get().loadArchivedVehicles()])
+  },
+
+  restoreVehicle: async (id) => {
+    const api = useApiStore.getState()
+    await api.fetch(`/vehicles/${encodeURIComponent(id)}/restore`, { method: 'POST' })
+    await Promise.all([get().refresh(), get().loadArchivedVehicles()])
+  },
+
+  deleteVehicle: async (id) => {
+    const api = useApiStore.getState()
+    await api.fetch(`/vehicles/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    await Promise.all([get().refresh(), get().loadArchivedVehicles()])
+  },
+
+  loadArchivedVehicles: async () => {
+    const api = useApiStore.getState()
+    const rows = await api.fetch<unknown[]>('/vehicles?includeArchived=true')
+    set({
+      archivedVehicles: (rows ?? [])
+        .map((v) => toVehicle(v as never))
+        .filter((v) => v.archived),
+    })
   },
 
   addDriver: async (d) => {

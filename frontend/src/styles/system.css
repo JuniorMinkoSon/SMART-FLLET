@@ -1124,3 +1124,73 @@
   outline: none;
   box-shadow: var(--focus-ring);
 }
+
+/* -----------------------------------------------------------------------------
+   Formulaires en sections
+   Une fiche longue (engin interne ou loué) se lit par blocs : identification,
+   compteurs, provenance. Les champs courts vont par deux ou trois sur une
+   ligne, et repassent en colonne sur mobile pour rester saisissables au doigt.
+   -------------------------------------------------------------------------- */
+
+.form-section {
+  border: 0;
+  margin: 0 0 var(--sp-5);
+  padding: 0;
+  min-width: 0;
+}
+
+.form-section-title {
+  display: block;
+  width: 100%;
+  padding-bottom: var(--sp-2);
+  margin-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--sp-4);
+}
+
+.form-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: var(--sp-5);
+}
+
+@media (max-width: 560px) {
+  .form-row,
+  .form-row-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Fiche d'information : libellé à gauche, valeur à droite. */
+.info-list {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.info-list dt {
+  color: var(--text-secondary);
+}
+
+.info-list dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}

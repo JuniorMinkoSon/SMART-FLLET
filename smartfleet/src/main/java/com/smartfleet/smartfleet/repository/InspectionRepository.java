@@ -14,4 +14,7 @@ public interface InspectionRepository extends JpaRepository<Inspection, String> 
 
     /** Contrôles bloquants, pour le tableau de bord et les alertes. */
     List<Inspection> findByResultOrderByCreatedAtDesc(InspectionResult result);
+
+    /** Nombre de contrôles d'un engin : un seul suffit à interdire sa suppression. */
+    long countByVehicle_Id(String vehicleId);
 }
