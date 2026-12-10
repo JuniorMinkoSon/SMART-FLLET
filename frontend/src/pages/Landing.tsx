@@ -32,7 +32,7 @@ const PILLARS = [
   {
     Icon: FileCheck2,
     title: 'Contrôles & rapports',
-    text: 'Rapports journaliers signés par les opérateurs, validés par le gestionnaire.',
+    text: 'Rapports journaliers signés par les opérateurs, validés par le chef de projet.',
   },
   {
     Icon: ShieldCheck,
@@ -44,7 +44,7 @@ const PILLARS = [
 const WORKFLOW = [
   {
     Icon: CalendarClock,
-    role: 'Gestionnaire',
+    role: 'Chef de projet',
     title: 'Planifie et affecte',
     text: "Crée le chantier, choisit l'engin et l'opérateur. Le moteur anti-overbooking refuse toute double affectation.",
   },
@@ -56,7 +56,7 @@ const WORKFLOW = [
   },
   {
     Icon: FileCheck2,
-    role: 'Gestionnaire',
+    role: 'Chef de projet',
     title: 'Contrôle et valide',
     text: 'Compare départ et retour, valide le rapport ou envoie l’engin en maintenance.',
   },

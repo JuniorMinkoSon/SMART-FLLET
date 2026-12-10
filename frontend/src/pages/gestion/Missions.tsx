@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useNavigate } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
@@ -32,6 +33,7 @@ const COLUMNS = [
 type StatusFilter = '' | MissionStatus
 
 export function Missions() {
+  const canAct = useCanManage()
   const { vehicles, drivers } = useFleetStore()
   const { getVisibleMissions } = useMissionWorkflow()
   const navigate = useNavigate()
@@ -83,12 +85,14 @@ export function Missions() {
             {missions.length} mission{missions.length > 1 ? 's' : ''} au total
           </div>
         </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
-            <Plus size={16} />
-            Créer une mission
-          </button>
-        </div>
+        {canAct && (
+          <div className="page-head-actions">
+            <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
+              <Plus size={16} />
+              Créer une mission
+            </button>
+          </div>
+        )}
       </div>
 
       <Toolbar>
@@ -132,10 +136,12 @@ export function Missions() {
             }
             action={
               missions.length === 0 ? (
+                canAct ? (
                 <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
                   <Plus size={16} />
                   Créer une mission
                 </button>
+                ) : undefined
               ) : (
                 <button
                   className="btn btn-secondary"

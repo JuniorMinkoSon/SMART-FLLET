@@ -20,7 +20,7 @@ export interface InspectionFormValue {
   kmReading?: number
 }
 
-/** Contrôle quotidien ou périodique d'un engin, saisi par le gestionnaire. */
+/** Contrôle quotidien ou périodique d'un engin, saisi par le chef de projet. */
 export function InspectionForm({
   vehicles,
   onSubmit,

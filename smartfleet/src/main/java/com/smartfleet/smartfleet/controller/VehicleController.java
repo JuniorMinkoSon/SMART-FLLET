@@ -43,7 +43,7 @@ public class VehicleController {
      * pour consulter leur historique.
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR', 'DG')")
     public ResponseEntity<List<VehicleResponse>> getAllVehicles(
         @RequestParam(defaultValue = "false") boolean includeArchived
     ) {
@@ -51,13 +51,13 @@ public class VehicleController {
     }
 
     @GetMapping("/available")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR', 'DG')")
     public ResponseEntity<List<VehicleResponse>> getAvailableVehicles() {
         return ResponseEntity.ok(vehicleService.getAvailableVehicles());
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR', 'DG')")
     public ResponseEntity<VehicleResponse> getVehicle(@PathVariable String id) {
         return ResponseEntity.ok(vehicleService.getVehicle(id));
     }

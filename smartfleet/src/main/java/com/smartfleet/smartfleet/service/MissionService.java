@@ -309,7 +309,7 @@ public class MissionService {
         if (v.getStatus() == VehicleStatus.MAINTENANCE || v.getStatus() == VehicleStatus.HORS_SERVICE) {
             throw new BusinessException("VEHICLE_UNAVAILABLE",
                 "L'engin " + v.getCode() + " est immobilisé (" + v.getStatus()
-                    + ") : le départ n'est pas possible. Prévenez votre gestionnaire.", 409);
+                    + ") : le départ n'est pas possible. Prévenez votre chef de projet.", 409);
         }
         requireNotBelow("Le kilométrage", reading.getKm(), v.getCurrentKm(), "le dernier relevé de l'engin", "km");
         requireNotBelow("Les heures moteur", reading.getEngineHours(), v.getEngineHours(),
@@ -323,7 +323,7 @@ public class MissionService {
             return new DepartureResult(mission, check, true,
                 "Contrôle avant départ bloquant (" + faultsOf(check) + ") : l'engin " + v.getCode()
                     + " est immobilisé et une intervention est ouverte. Le départ n'est pas enregistré ;"
-                    + " prévenez votre gestionnaire.");
+                    + " prévenez votre chef de projet.");
         }
 
         mission.setStatus(MissionStatus.EN_COURS);

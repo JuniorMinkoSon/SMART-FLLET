@@ -71,7 +71,7 @@ public class FuelEntryController {
 
     /** Pleins de la flotte, du plus récent au plus ancien. */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<FuelEntryResponse>> list(
         @RequestParam(required = false) String missionId
     ) {

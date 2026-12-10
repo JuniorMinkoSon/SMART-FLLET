@@ -5,11 +5,20 @@ import { KPICard, MissionBadge } from '@/components/ui'
 import { FleetChart } from '@/components/FleetChart'
 import { formatFCFA } from '@/utils/format'
 import { isRentalEndingSoon } from '@/utils/contracts'
-import { VEHICLE_STATUS_LABELS, VehicleStatus } from '@/types'
+import { UserRole, VEHICLE_STATUS_LABELS, VehicleStatus } from '@/types'
+import { useCanManage } from '@/hooks/useCanManage'
 import { AlertCircle, Wrench, Clock } from 'lucide-react'
+
+const DASHBOARD_VIEW: Record<UserRole, string> = {
+  admin: 'Vue administrateur',
+  gestionnaire: 'Vue chef de projet',
+  dg: 'Vue direction générale',
+  conducteur: 'Vue opérateur',
+}
 
 export function Dashboard() {
   const user = useAuthStore((s) => s.user)
+  const canAct = useCanManage()
   const { vehicles, missions, expenses, fuelEntries } = useFleetStore()
 
   const count = (status: VehicleStatus) => vehicles.filter((v) => v.status === status).length
@@ -38,7 +47,7 @@ export function Dashboard() {
         <div>
           <h1 className="page-title">Bonjour, {user?.name}</h1>
           <p className="page-subtitle">
-            {user?.role === 'admin' ? 'Vue administrateur' : 'Vue gestionnaire'} · état de la flotte
+            {DASHBOARD_VIEW[user?.role ?? 'gestionnaire']} · état de la flotte
             au {today}
           </p>
         </div>
@@ -57,9 +66,11 @@ export function Dashboard() {
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <AlertCircle size={20} color="var(--red)" /> <strong>{retoursAControler}</strong> retour(s) à contrôler
           </span>
-          <Link to="/controles" className="link-btn">
-            Traiter
-          </Link>
+          {canAct && (
+            <Link to="/controles" className="link-btn">
+              Traiter
+            </Link>
+          )}
         </div>
         <div className="stat-row">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

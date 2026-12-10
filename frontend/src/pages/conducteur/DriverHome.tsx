@@ -35,7 +35,7 @@ export function DriverHome() {
               </button>
             )}
             {mission.status === 'controle' && (
-              <p className="muted">Retour enregistré — en attente de contrôle par le gestionnaire.</p>
+              <p className="muted">Retour enregistré — en attente de contrôle par le chef de projet.</p>
             )}
           </>
         ) : (

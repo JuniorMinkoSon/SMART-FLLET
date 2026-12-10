@@ -3,13 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { useApiStore } from '@/store/apiStore'
 import type { UserRole } from '@/types'
+import { homeFor } from '@/utils/roles'
 import { AlertCircle, CheckCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function landingFor(role: UserRole) {
-  return role === 'conducteur' ? '/conducteur' : '/dashboard'
-}
 
 /**
  * Raccourcis de saisie vers les comptes du jeu de démonstration.
@@ -19,8 +17,9 @@ function landingFor(role: UserRole) {
  */
 const DEMO_ACCOUNTS = [
   { id: 'admin', name: 'Administrateur', email: 'admin@smartfleet.com', password: 'admin123' },
-  { id: 'gestion', name: 'Gestionnaire', email: 'gestion@smartfleet.com', password: 'gestion123' },
-  { id: 'conducteur', name: 'Conducteur', email: 'conducteur@smartfleet.com', password: 'conduct123' },
+  { id: 'gestion', name: 'Chef de projet', email: 'gestion@smartfleet.com', password: 'gestion123' },
+  { id: 'conducteur', name: 'Opérateur', email: 'conducteur@smartfleet.com', password: 'conduct123' },
+  { id: 'dg', name: 'Direction générale', email: 'dg@smartfleet.com', password: 'direction123' },
 ]
 
 export function Login() {
@@ -49,7 +48,7 @@ export function Login() {
   }) => {
     setSuccess(true)
     setUser(user)
-    setTimeout(() => navigate(landingFor(user.role)), 400)
+    setTimeout(() => navigate(homeFor(user.role)), 400)
   }
 
   const submit = async (e: FormEvent) => {

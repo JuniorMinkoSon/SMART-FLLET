@@ -1,4 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useFleetStore } from '@/store/fleetStore'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
 import {
@@ -31,6 +32,7 @@ const COLUMNS = [
 const MACHINE_TYPES = ['Pelle', 'Bulldozer', 'Grue', 'Compacteur', 'Niveleuse']
 
 export function Carburant() {
+  const canAct = useCanManage()
   const { fuelEntries, vehicles, missions } = useFleetStore()
   const { recordFuel } = useMissionWorkflow()
   const [error, setError] = useState('')
@@ -105,12 +107,14 @@ export function Carburant() {
           <h1>Carburant</h1>
           <div className="page-head-sub">Suivi des ravitaillements du mois</div>
         </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-            <Plus size={16} />
-            Ravitaillement
-          </button>
-        </div>
+        {canAct && (
+          <div className="page-head-actions">
+            <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+              <Plus size={16} />
+              Ravitaillement
+            </button>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -172,10 +176,12 @@ export function Carburant() {
             }
             action={
               fuelEntries.length === 0 ? (
-                <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-                  <Plus size={16} />
-                  Ravitaillement
-                </button>
+                canAct ? (
+                  <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+                    <Plus size={16} />
+                    Ravitaillement
+                  </button>
+                ) : undefined
               ) : (
                 <button className="btn btn-secondary" onClick={() => setSearch('')}>
                   Effacer la recherche

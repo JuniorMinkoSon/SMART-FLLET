@@ -1,4 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useFleetStore } from '@/store/fleetStore'
 import {
   Blank,
@@ -32,6 +33,7 @@ const COLUMNS = [
 type CategoryFilter = '' | ExpenseCategory
 
 export function Depenses() {
+  const canAct = useCanManage()
   const { expenses, vehicles, missions, addExpense } = useFleetStore()
   const [addOpen, setAddOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -105,12 +107,14 @@ export function Depenses() {
           <h1>Dépenses</h1>
           <div className="page-head-sub">Ce mois : {formatFCFA(total)}</div>
         </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-            <Plus size={16} />
-            Ajouter une dépense
-          </button>
-        </div>
+        {canAct && (
+          <div className="page-head-actions">
+            <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+              <Plus size={16} />
+              Ajouter une dépense
+            </button>
+          </div>
+        )}
       </div>
 
       {total > 0 && (
@@ -185,10 +189,12 @@ export function Depenses() {
             }
             action={
               expenses.length === 0 ? (
-                <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-                  <Plus size={16} />
-                  Ajouter une dépense
-                </button>
+                canAct ? (
+                  <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+                    <Plus size={16} />
+                    Ajouter une dépense
+                  </button>
+                ) : undefined
               ) : (
                 <button
                   className="btn btn-secondary"

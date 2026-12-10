@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, Archive, Pencil, RotateCcw, Trash2 } from 'lucide-react'
@@ -160,6 +161,7 @@ export function FicheEngin() {
     loadArchivedVehicles,
   } = useFleetStore()
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin')
+  const canAct = useCanManage()
 
   const [tab, setTab] = useState<Tab>('general')
   const [editOpen, setEditOpen] = useState(false)
@@ -248,7 +250,7 @@ export function FicheEngin() {
               Voir mission
             </button>
           )}
-          {!vehicle.archived && (
+          {canAct && !vehicle.archived && (
             <>
               <button className="btn btn-secondary" onClick={() => setEditOpen(true)}>
                 <Pencil size={16} /> Modifier
@@ -263,7 +265,7 @@ export function FicheEngin() {
               </button>
             </>
           )}
-          {vehicle.archived && (
+          {canAct && vehicle.archived && (
             <button
               className="btn btn-secondary"
               disabled={busy}

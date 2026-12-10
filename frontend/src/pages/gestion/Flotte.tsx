@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useNavigate } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { Plus, Truck } from 'lucide-react'
@@ -37,6 +38,7 @@ type StatusFilter = '' | VehicleStatus
 type View = 'parc' | 'retires'
 
 export function Flotte() {
+  const canAct = useCanManage()
   const { vehicles: current, archivedVehicles, addVehicle, loadArchivedVehicles } = useFleetStore()
   const navigate = useNavigate()
   const [view, setView] = useState<View>('parc')
@@ -116,12 +118,14 @@ export function Flotte() {
             {current.length} engin{current.length > 1 ? 's' : ''} au parc
           </div>
         </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-            <Plus size={16} />
-            Ajouter un engin
-          </button>
-        </div>
+        {canAct && (
+          <div className="page-head-actions">
+            <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+              <Plus size={16} />
+              Ajouter un engin
+            </button>
+          </div>
+        )}
       </div>
 
       <Toolbar>
@@ -194,7 +198,7 @@ export function Flotte() {
                   : 'Ajoutez un premier engin pour commencer à suivre votre parc.'
             }
             action={
-              vehicles.length === 0 && view === 'retires' ? undefined : vehicles.length === 0 ? (
+              vehicles.length === 0 && (view === 'retires' || !canAct) ? undefined : vehicles.length === 0 ? (
                 <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
                   <Plus size={16} />
                   Ajouter un engin
