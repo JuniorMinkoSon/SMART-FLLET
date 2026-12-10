@@ -2,6 +2,7 @@ import type {
   Vehicle, Driver, Mission, FleetAlert, FuelEntry,
   VehicleStatus, MissionStatus, CounterReading, TimelineEvent, ChecklistState,
   ChargeBearer, VehicleInput, Inspection, ReadingInput,
+  Expense, ExpenseCategory, ExpenseInput,
 } from '@/types'
 
 /**
@@ -412,6 +413,57 @@ export function toFuelEntry(dto: FuelEntryDto): FuelEntry {
     // deux vocabulaires.
     amount: dto.cost ?? 0,
     station: dto.station ?? undefined,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dépenses (CDC §5.5)
+// ---------------------------------------------------------------------------
+
+export interface ExpenseDto {
+  id: string
+  vehicleId: string
+  vehicleCode?: string | null
+  missionId?: string | null
+  missionCode?: string | null
+  category: string
+  label: string
+  amount: number
+  date: string
+  reference?: string | null
+  createdByName?: string | null
+}
+
+export function toExpense(dto: ExpenseDto): Expense {
+  return {
+    id: dto.id,
+    vehicleId: dto.vehicleId,
+    vehicleCode: dto.vehicleCode ?? undefined,
+    missionId: dto.missionId ?? undefined,
+    missionCode: dto.missionCode ?? undefined,
+    category: dto.category as ExpenseCategory,
+    label: dto.label,
+    amount: dto.amount,
+    date: dto.date,
+    reference: dto.reference ?? undefined,
+    createdByName: dto.createdByName ?? undefined,
+  }
+}
+
+/**
+ * Corps de requête d'une dépense. Une dépense de mission n'envoie pas l'engin :
+ * le serveur prend celui de la mission.
+ */
+export function toExpensePayload(input: ExpenseInput): Record<string, unknown> {
+  const missionId = input.missionId || null
+  return {
+    vehicleId: missionId ? null : input.vehicleId,
+    missionId,
+    category: input.category,
+    label: input.label.trim(),
+    amount: Number(input.amount),
+    date: input.date,
+    reference: input.reference.trim() || null,
   }
 }
 

@@ -3,11 +3,14 @@ import { useApiStore } from './apiStore'
 import { useAuthStore } from './authStore'
 import {
   toVehicle, toDriver, toMission, toAlert, toFuelEntry, toVehiclePayload, toReadingPayload, attachChecks,
+  toExpense, toExpensePayload,
 } from '@/services/adapters'
+import type { ExpenseDto } from '@/services/adapters'
+import { insertByDate } from '@/utils/expenses'
 import type {
   Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, ReadingInput,
   Inspection, Maintenance, InspectionType, InspectionResult,
-  MaintenanceType, VehicleCondition, VehicleInput, ArchiveVehicleInput,
+  MaintenanceType, VehicleCondition, VehicleInput, ArchiveVehicleInput, ExpenseInput,
 } from '@/types'
 
 /**
@@ -101,7 +104,10 @@ interface FleetState {
   addFuelEntry: (f: Omit<FuelEntry, 'id'>) => Promise<void>
   /** Charge les pleins. Réservé aux rôles de gestion. */
   loadFuelEntries: () => Promise<void>
-  addExpense: (e: Omit<Expense, 'id'>) => Promise<void>
+  /** Enregistre une dépense. Lève le message du serveur en cas de refus. */
+  addExpense: (input: ExpenseInput) => Promise<Expense>
+  /** Supprime une saisie erronée. Lève le message du serveur en cas de refus. */
+  deleteExpense: (id: string) => Promise<void>
   /** Enregistre un contrôle. Un verdict critique immobilise le véhicule côté serveur. */
   recordInspection: (input: {
     vehicleId: string
@@ -196,7 +202,7 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     try {
       // Les lectures partent ensemble : elles sont indépendantes, et les
       // enchaîner multiplierait le temps d'affichage du tableau de bord.
-      const [vehicles, drivers, missions, alerts, fuel, inspections, maintenances] =
+      const [vehicles, drivers, missions, alerts, fuel, inspections, maintenances, expenses] =
         await Promise.all([
         api.fetch<unknown[]>('/vehicles'),
         isDriver
@@ -209,13 +215,14 @@ export const useFleetStore = create<FleetState>((set, get) => ({
         isDriver
           ? api.fetch<unknown[]>('/missions/me')
           : api.fetch<unknown[]>('/missions'),
-        // Alertes, pleins, contrôles et atelier ne sont lisibles que par les
+        // Alertes, pleins, contrôles, atelier et dépenses ne sont lisibles que par les
         // rôles de gestion : un conducteur ne les demande pas (quatre refus
         // 403 à chaque chargement), et un refus ne doit pas vider la flotte.
         managed('/alerts'),
         managed('/fuel-entries'),
         managed('/inspections'),
         managed('/maintenances'),
+        managed('/expenses'),
       ])
 
       set({
@@ -233,6 +240,7 @@ export const useFleetStore = create<FleetState>((set, get) => ({
         // les expose avec le vocabulaire de l'interface.
         inspections: (inspections ?? []) as Inspection[],
         maintenances: (maintenances ?? []) as Maintenance[],
+        expenses: (expenses ?? []).map((e) => toExpense(e as ExpenseDto)),
         error: null,
       })
     } catch (err) {
@@ -436,10 +444,19 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     }
   },
 
-  addExpense: async () => {
-    // Les dépenses n'ont ni entité ni endpoint : annoncer un enregistrement
-    // serait mentir sur ce que fait le bouton.
-    set({ error: "L'enregistrement des dépenses n'est pas encore disponible." })
+  addExpense: async (input) => {
+    const dto = await useApiStore.getState().fetch<ExpenseDto>('/expenses', {
+      method: 'POST',
+      body: JSON.stringify(toExpensePayload(input)),
+    })
+    const expense = toExpense(dto)
+    set({ expenses: insertByDate(get().expenses, expense) })
+    return expense
+  },
+
+  deleteExpense: async (id) => {
+    await useApiStore.getState().fetch(`/expenses/${id}`, { method: 'DELETE' })
+    set({ expenses: get().expenses.filter((e) => e.id !== id) })
   },
 
   recordInspection: async (input) => {

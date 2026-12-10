@@ -4,6 +4,7 @@ import { useFleetStore } from '@/store/fleetStore'
 import { KPICard, MissionBadge } from '@/components/ui'
 import { FleetChart } from '@/components/FleetChart'
 import { formatFCFA } from '@/utils/format'
+import { monthKey, monthLabel, periodCosts, todayIso } from '@/utils/expenses'
 import { isRentalEndingSoon } from '@/utils/contracts'
 import { UserRole, VEHICLE_STATUS_LABELS, VehicleStatus } from '@/types'
 import { useCanManage } from '@/hooks/useCanManage'
@@ -19,7 +20,7 @@ const DASHBOARD_VIEW: Record<UserRole, string> = {
 export function Dashboard() {
   const user = useAuthStore((s) => s.user)
   const canAct = useCanManage()
-  const { vehicles, missions, expenses, fuelEntries } = useFleetStore()
+  const { vehicles, missions, expenses, fuelEntries, maintenances } = useFleetStore()
 
   const count = (status: VehicleStatus) => vehicles.filter((v) => v.status === status).length
   const disponibles = count('disponible')
@@ -31,10 +32,11 @@ export function Dashboard() {
   // affichait toujours zéro, y compris avec des locations échues.
   const contratsExpirant = vehicles.filter((v) => isRentalEndingSoon(v)).length
 
-  const fuelCost = fuelEntries.reduce((s, f) => s + f.amount, 0)
-  const otherExpenses = expenses.filter((e) => e.category !== 'Carburant').reduce((s, e) => s + e.amount, 0)
-  const missionBudget = missions.reduce((s, m) => s + m.budget, 0)
-  const costPerVehicle = vehicles.length ? Math.round((fuelCost + otherExpenses) / vehicles.length) : 0
+  // Coûts du mois en cours : pleins, dépenses saisies et clôtures d'atelier.
+  // Le bloc additionnait auparavant tous les pleins depuis l'origine sous
+  // l'étiquette du mois, et présentait la somme des budgets comme un coût.
+  const month = monthKey(todayIso())
+  const monthCosts = periodCosts({ expenses, fuelEntries, maintenances }, month)
 
   const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
   const activeMissions = missions.filter((m) => m.status !== 'cloturee').slice(0, 5)
@@ -125,24 +127,29 @@ export function Dashboard() {
       </div>
 
       <div className="card">
-        <div className="card-title">Coûts</div>
+        <div className="card-title">Coûts — {monthLabel(month)}</div>
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
           <div>
-            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(fuelCost)}</div>
+            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(monthCosts.fuel)}</div>
             <div className="kpi-label">Carburant</div>
           </div>
           <div>
-            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(otherExpenses)}</div>
+            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(monthCosts.expenses)}</div>
             <div className="kpi-label">Dépenses</div>
           </div>
           <div>
-            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(missionBudget)}</div>
-            <div className="kpi-label">Missions</div>
+            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(monthCosts.workshop)}</div>
+            <div className="kpi-label">Atelier</div>
           </div>
           <div>
-            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(costPerVehicle)}</div>
-            <div className="kpi-label">Coût / engin</div>
+            <div className="kpi-value" style={{ fontSize: 20 }}>{formatFCFA(monthCosts.total)}</div>
+            <div className="kpi-label">Coût d’exploitation</div>
           </div>
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <Link to="/depenses" className="link-btn">
+            Détail des coûts →
+          </Link>
         </div>
       </div>
     </div>

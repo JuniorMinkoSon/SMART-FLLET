@@ -23,12 +23,22 @@ public class AuditService {
 
     public AuditEvent log(String actorId, AuditEventType type,
                           String entityType, String entityId, String details) {
+        return log(actorId, type, entityType, entityId,
+            "Mission".equals(entityType) ? entityId : null, details);
+    }
+
+    /**
+     * Événement sur un objet rattaché à une mission (une dépense, par exemple) :
+     * il apparaît aussi dans l'historique de la mission.
+     */
+    public AuditEvent log(String actorId, AuditEventType type, String entityType,
+                          String entityId, String missionId, String details) {
         AuditEvent event = AuditEvent.builder()
             .actorId(actorId == null ? "SYSTEM" : actorId)
             .eventType(type)
             .entityType(entityType)
             .entityId(entityId)
-            .missionId("Mission".equals(entityType) ? entityId : null)
+            .missionId(missionId)
             .details(details)
             .build();
         return auditEventRepository.save(event);

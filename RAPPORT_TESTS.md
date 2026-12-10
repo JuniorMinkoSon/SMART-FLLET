@@ -18,7 +18,7 @@ LocaConnecté* (désigné ci-dessous « CDC »).
 | Docker | **non installé sur le poste** : le déploiement Docker n'a pas pu être vérifié |
 
 Comptes utilisés : comptes de démonstration du jeu d'essai (administrateur,
-gestionnaire, conducteur).
+chef de projet, opérateur, et direction générale à partir du module 3).
 
 ---
 
@@ -370,3 +370,135 @@ Serveur démarré avec le jar sur une base vide :
 | O10 | Le compte de démonstration DG n'est créé que sur une base vide (et pas par la migration MySQL) | Sur une base existante, l'administrateur le crée depuis Utilisateurs |
 | O11 | Aucun écran pour désactiver ou supprimer un compte ; l'API laisse supprimer son propre compte ou le dernier administrateur | À traiter avec l'administration des comptes |
 | O12 | La page d'accueil publique annonce des photos et des rapports journaliers signés, absents de l'application | À aligner avant la remise au client |
+
+---
+
+## Module 4 — Dépenses (branche `feat/depenses`)
+
+Branche construite sur celle du module Rôles (PR #3).
+
+CDC §5.5 : chaque dépense (péage, lavage, réparation, pièces, location d'engin
+externe) est saisie et rattachée à l'engin et à la mission, pour comparer les
+dépenses réelles au budget de la mission. CDC §5.6 : la direction suit les
+coûts cumulés par engin, par chantier et par période.
+
+### Ce qui a été livré
+
+- Côté serveur, les dépenses n'existaient pas. Ajout de la table `expenses`
+  (migration `V007`) et de l'API `/api/expenses` : saisie, consultation
+  filtrée par engin, mission et période, suppression. Saisie et suppression
+  sont inscrites au journal.
+- Écran Dépenses branché sur l'API : choix du mois (mois en cours par défaut),
+  filtre par engin, recherche, filtre par type, répartition par type, liste,
+  suppression avec confirmation.
+- Coût d'exploitation : dépenses saisies, carburant (les pleins) et atelier
+  (coût des interventions clôturées), additionnés sans double saisie.
+- Détail mission : budget prévu, carburant, autres dépenses, coût réel en
+  pourcentage du budget, alerte de dépassement, liste des dépenses.
+- Fiche engin, onglet Dépenses : coût cumulé de l'engin (carburant, dépenses,
+  atelier) et ses dépenses.
+- Tableau de bord : coûts du mois en cours.
+
+### Règles métier vérifiées
+
+| Règle | Résultat |
+|---|---|
+| Une dépense est toujours rattachée à un engin | Sans engin ni mission : 400 `VEHICLE_REQUIRED` |
+| Une dépense de mission prend l'engin de la mission | Engin déduit ; engin différent de celui de la mission : 400 `VEHICLE_MISMATCH` |
+| Montant entier et positif, libellé et type obligatoires | 400 sinon ; type inconnu (dont l'ancien « Carburant ») : 400 `MALFORMED_REQUEST` |
+| Pas de date dans le futur | 400 `FUTURE_DATE` |
+| Période incohérente (début après fin) | 400 `INVALID_PERIOD` |
+| Date mal écrite dans l'adresse | 400 `INVALID_PARAMETER` (500 auparavant) |
+| Un engin qui a des dépenses ne peut pas être supprimé | 409 `VEHICLE_HAS_HISTORY`, le message compte les dépenses ; retrait du parc toujours possible |
+| Le carburant et l'atelier ne se saisissent pas en dépense | Types réservés aux dépenses ; l'écran le rappelle quand on choisit « Réparation » |
+
+### Droits par rôle (API)
+
+`RoleMatrixApiTest` couvre maintenant **46 routes**, dont les trois de
+`/api/expenses`.
+
+| Action | Admin | Chef de projet | Opérateur | DG |
+|---|---|---|---|---|
+| Consulter les dépenses | ✅ | ✅ | 403 | ✅ |
+| Saisir, supprimer une dépense | ✅ | ✅ | 403 | 403 |
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend (`mvnw test`) | 175 | 185 | 185 réussis, 0 échec |
+| Frontend (`vitest run`) | 59 | 73 | 73 réussis, 0 échec |
+| Typage, build | OK | OK | aucune erreur |
+| Lint | 1 avertissement | 1 avertissement | inchangé, hors module |
+
+Nouveaux tests :
+
+- `ExpenseApiTest` (7) : dépense de mission, rattachement engin et mission,
+  contrôles de saisie, filtres par engin, mission et période, suppression
+  journalisée, engin à historique non supprimable, engin porté par un plein.
+- `RoleMatrixApiTest` : trois routes de plus, et les dépenses dans le
+  chargement complet de la vue DG.
+- `expenses.test.ts` (14) : contrôle du formulaire, conversion vers et depuis
+  l'API, mois et périodes, coût d'une période et d'un engin, coût réel d'une
+  mission face à son budget, montant exact, ordre de la liste.
+
+### Recette manuelle
+
+Serveur démarré avec le jar sur une base vide. Jeu d'essai : une mission
+MS-0001 (ENG-001, budget 150 000 FCFA) avec deux pleins (84 000 FCFA), une
+intervention d'atelier clôturée sur ENG-002 (85 000 FCFA).
+
+1. Chef de projet, écran Dépenses : carburant 84 000, atelier 85 000, coût
+   d'exploitation 169 000 FCFA pour décembre.
+2. Envoi du formulaire vide : « Choisissez l'engin concerné, ou la mission. »
+   Le formulaire reste ouvert.
+3. Péage de 3 500 FCFA sur MS-0001 : l'engin ENG-001 se remplit seul, le
+   montant tapé « 3 500 » est accepté. Dépense enregistrée, total à 173 000.
+4. Lavage hors mission sur ENG-002 daté du 25 décembre : refusé (date future).
+   Daté du 20 novembre : enregistré, le message indique qu'il est rangé en
+   novembre ; les chiffres de décembre ne bougent pas.
+5. « Toutes les périodes », filtre ENG-002, recherche « MS-0001 » : listes et
+   totaux justes.
+6. Détail MS-0001 : coût réel 87 500 FCFA (58 % du budget). Après une location
+   de 80 000 FCFA : 167 500 FCFA (112 %), « Budget dépassé de 17 500 FCFA ».
+7. Suppression de cette location depuis l'écran Dépenses : confirmation, puis
+   retour à 173 000.
+8. DG : coûts du mois sur le tableau de bord, écran Dépenses sans bouton
+   d'ajout ni de suppression, fiche engin consultable.
+9. Fiche ENG-001 : carburant à 0. Cause : l'API des pleins n'envoyait pas
+   l'engin (anomalie D7). Corrigé, puis vérifié : 84 000 FCFA de carburant,
+   et la page Carburant affiche enfin l'engin de chaque plein.
+
+Les défauts trouvés sur le nouvel écran pendant la recette (note mal mise en
+page, erreur restée affichée après correction, montants arrondis au millier,
+dépense saisie après coup placée en tête) ont été corrigés avant livraison.
+
+Migrations : la base a aussi été créée par Flyway avec validation du schéma
+(réglage du `docker-compose` MySQL), sur H2 en mode MySQL. La table
+`expenses` de `V007` correspond au code. Le reste du schéma, non (point O14).
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| D1 | « Ajouter » n'enregistrait rien : le formulaire se fermait et la saisie était perdue (ni table ni API dépenses) | Table et API ; l'erreur du serveur s'affiche dans le formulaire, qui reste ouvert |
+| D2 | Impossible de rattacher une dépense à une mission, et date forcée au jour de saisie | Champ mission (il fixe l'engin), date saisie |
+| D3 | En-tête « Ce mois » qui additionnait toutes les dépenses depuis l'origine | Choix du mois, mois en cours par défaut |
+| D4 | Types « Carburant » et « Maintenance » : les pleins et l'atelier étaient à ressaisir, donc comptés deux fois | Types du CDC §5.5 ; carburant et atelier repris de leur saisie d'origine |
+| D5 | Détail mission : « dépenses réelles » sans le carburant, premier poste d'un chantier | Coût réel = pleins + dépenses, pourcentage du budget, alerte de dépassement |
+| D6 | Tableau de bord : bloc Coûts sur tous les pleins depuis l'origine, et somme des budgets de missions affichée comme un coût | Coûts du mois : carburant, dépenses, atelier, total |
+| D7 | Un plein ne portait pas son engin dans l'API : colonne Engin vide sur la page Carburant, carburant imputé à aucun engin | Engin de la mission ajouté à la réponse ; trouvée pendant la recette |
+| D8 | Un engin ayant des dépenses pouvait être supprimé | Dépenses comptées dans l'historique qui bloque la suppression |
+| D9 | Date mal écrite dans une adresse de l'API : erreur 500 | 400 `INVALID_PARAMETER` |
+
+Le point O5 du module 1 (dépenses absentes côté serveur, règle de suppression
+d'un engin) est levé.
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O13 | L'opérateur ne peut pas saisir de dépense (un péage payé sur le terrain passe par le chef de projet) | À arbitrer avec la mission « interface mobile » |
+| O14 | **Les migrations ne correspondent pas au code.** Table `drivers` sans `user_id`, `license_type`, `vehicle_categories` ; `skills` en JSON au lieu de texte. Avec Flyway et la validation du schéma (configuration MySQL du `docker-compose`), le serveur ne démarre pas. Préexistant ; vérifié sur H2 en mode MySQL, pas sur un vrai MySQL | Migration de rattrapage dans la mission « déploiement », testée sur MySQL |
+| O15 | Les coûts par engin, mission et période sont calculés dans le navigateur à partir des listes complètes ; pas d'API de synthèse (CDC §5.6) | Module Rapports |
+| O16 | Page Carburant : « Volume ce mois » et « Coût ce mois » additionnent tous les pleins depuis l'origine (même défaut que D3) | Module Rapports |

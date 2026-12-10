@@ -100,6 +100,21 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
+    /**
+     * Paramètre d'adresse au mauvais format (« ?from=demain » au lieu d'une
+     * date) : erreur du client, à corriger, et non panne du serveur.
+     */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex
+    ) {
+        ErrorResponse error = new ErrorResponse(
+            "INVALID_PARAMETER",
+            "Paramètre « " + ex.getName() + " » invalide.",
+            400, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         // Trace cote serveur, message generique cote client (pas de fuite d'info).

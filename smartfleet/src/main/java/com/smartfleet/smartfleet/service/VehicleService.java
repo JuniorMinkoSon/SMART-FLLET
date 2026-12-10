@@ -12,6 +12,7 @@ import com.smartfleet.smartfleet.entity.VehicleCondition;
 import com.smartfleet.smartfleet.entity.VehicleOwnership;
 import com.smartfleet.smartfleet.entity.VehicleStatus;
 import com.smartfleet.smartfleet.exception.BusinessException;
+import com.smartfleet.smartfleet.repository.ExpenseRepository;
 import com.smartfleet.smartfleet.repository.InspectionRepository;
 import com.smartfleet.smartfleet.repository.MaintenanceRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
@@ -54,6 +55,7 @@ public class VehicleService {
     private final MissionRepository missionRepository;
     private final InspectionRepository inspectionRepository;
     private final MaintenanceRepository maintenanceRepository;
+    private final ExpenseRepository expenseRepository;
     private final AuditService auditService;
 
     /* ================================================================== */
@@ -222,12 +224,14 @@ public class VehicleService {
         long missions = missionRepository.countByVehicle_Id(id);
         long inspections = inspectionRepository.countByVehicle_Id(id);
         long maintenances = maintenanceRepository.countByVehicle_Id(id);
+        long expenses = expenseRepository.countByVehicle_Id(id);
 
-        if (missions + inspections + maintenances > 0) {
+        if (missions + inspections + maintenances + expenses > 0) {
             List<String> parts = new ArrayList<>();
             if (missions > 0) parts.add(plural(missions, "mission", "missions"));
             if (inspections > 0) parts.add(plural(inspections, "contrôle", "contrôles"));
             if (maintenances > 0) parts.add(plural(maintenances, "intervention", "interventions"));
+            if (expenses > 0) parts.add(plural(expenses, "dépense", "dépenses"));
             throw new BusinessException("VEHICLE_HAS_HISTORY",
                 "L'engin " + vehicle.getCode() + " a un historique (" + String.join(", ", parts)
                     + ") : retirez-le du parc pour le conserver dans les rapports.",

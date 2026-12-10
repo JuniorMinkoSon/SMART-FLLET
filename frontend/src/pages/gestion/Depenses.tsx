@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useCanManage } from '@/hooks/useCanManage'
 import { useFleetStore } from '@/store/fleetStore'
 import {
@@ -8,70 +8,81 @@ import {
   Drawer,
   Identity,
   ListTable,
+  Modal,
   Panel,
   Row,
   SearchField,
   SelectField,
+  Tile,
+  TileGrid,
   Toolbar,
 } from '@/components/ui'
 import type { ChipOption } from '@/components/ui'
-import { formatDate, formatFCFA } from '@/utils/format'
-import { ExpenseCategory } from '@/types'
-import { Plus, Receipt } from 'lucide-react'
-
-const CATEGORIES: ExpenseCategory[] = ['Carburant', 'Maintenance', 'Péages', 'Pièces', 'Location', 'Autres']
-
-const COLUMNS = [
-  { key: 'label', label: 'Dépense' },
-  { key: 'vehicle', label: 'Engin' },
-  { key: 'mission', label: 'Mission' },
-  { key: 'category', label: 'Type' },
-  { key: 'amount', label: 'Montant', numeric: true },
-]
+import { ExpenseForm } from '@/components/fleet/ExpenseForm'
+import { formatAmount, formatDate, formatFCFA } from '@/utils/format'
+import { inPeriod, monthKey, monthLabel, periodCosts, periodOptions, todayIso } from '@/utils/expenses'
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@/types'
+import type { Expense, ExpenseCategory, ExpenseInput } from '@/types'
+import { Fuel, Plus, Receipt, Trash2, Wallet, Wrench } from 'lucide-react'
 
 /** '' = toutes les catégories. */
 type CategoryFilter = '' | ExpenseCategory
 
 export function Depenses() {
   const canAct = useCanManage()
-  const { expenses, vehicles, missions, addExpense } = useFleetStore()
-  const [addOpen, setAddOpen] = useState(false)
+  const { expenses, vehicles, missions, fuelEntries, maintenances, addExpense, deleteExpense } =
+    useFleetStore()
+  const today = todayIso()
+
+  const [period, setPeriod] = useState(monthKey(today))
   const [search, setSearch] = useState('')
   const [vehicleFilter, setVehicleFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('')
-  const [form, setForm] = useState({
-    vehicleId: '',
-    category: 'Autres' as ExpenseCategory,
-    label: '',
-    amount: '',
-  })
+  const [addOpen, setAddOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [toDelete, setToDelete] = useState<Expense | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const total = expenses.reduce((s, e) => s + e.amount, 0)
+  const periods = useMemo(() => periodOptions(expenses.map((e) => e.date), today), [expenses, today])
+  const periodName = period ? monthLabel(period) : 'toutes périodes'
+
+  const costs = useMemo(
+    () => periodCosts({ expenses, fuelEntries, maintenances }, period, vehicleFilter),
+    [expenses, fuelEntries, maintenances, period, vehicleFilter],
+  )
+
+  // Période et engin : le périmètre des chiffres comme de la liste.
+  const inScope = useMemo(
+    () =>
+      expenses.filter(
+        (e) => inPeriod(e.date, period) && (!vehicleFilter || e.vehicleId === vehicleFilter),
+      ),
+    [expenses, period, vehicleFilter],
+  )
 
   const byCategory = useMemo(() => {
-    const rows = CATEGORIES.map((c) => ({
+    const rows = EXPENSE_CATEGORIES.map((c) => ({
       category: c,
-      amount: expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
-    }))
+      amount: inScope.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
+    })).filter((r) => r.amount > 0)
     // Le poste le plus lourd en tête : c'est celui sur lequel on agit.
     return rows.sort((a, b) => b.amount - a.amount)
-  }, [expenses])
+  }, [inScope])
 
-  const beforeCategory = useMemo(
-    () =>
-      expenses.filter((e) => {
-        if (vehicleFilter && e.vehicleId !== vehicleFilter) return false
-        if (search && !e.label.toLowerCase().includes(search.toLowerCase())) return false
-        return true
-      }),
-    [expenses, vehicleFilter, search],
-  )
+  const beforeCategory = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return inScope
+    return inScope.filter((e) =>
+      [e.label, e.reference, e.vehicleCode, e.missionCode]
+        .some((field) => field?.toLowerCase().includes(q)),
+    )
+  }, [inScope, search])
 
   const filtered = useMemo(
     () => beforeCategory.filter((e) => !categoryFilter || e.category === categoryFilter),
     [beforeCategory, categoryFilter],
   )
-
   const filteredTotal = filtered.reduce((s, e) => s + e.amount, 0)
 
   const categoryOptions = useMemo<ChipOption<CategoryFilter>[]>(() => {
@@ -79,25 +90,52 @@ export function Depenses() {
     for (const e of beforeCategory) counts.set(e.category, (counts.get(e.category) ?? 0) + 1)
     return [
       { value: '' as CategoryFilter, label: 'Toutes', count: beforeCategory.length },
-      ...CATEGORIES.map((c) => ({
+      ...EXPENSE_CATEGORIES.map((c) => ({
         value: c as CategoryFilter,
-        label: c,
+        label: EXPENSE_CATEGORY_LABELS[c],
         count: counts.get(c) ?? 0,
       })),
     ]
   }, [beforeCategory])
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    addExpense({
-      vehicleId: form.vehicleId || undefined,
-      category: form.category,
-      label: form.label,
-      amount: Number(form.amount),
-      date: new Date().toISOString().slice(0, 10),
-    })
+  const columns = [
+    { key: 'label', label: 'Dépense' },
+    { key: 'vehicle', label: 'Engin' },
+    { key: 'mission', label: 'Mission' },
+    { key: 'category', label: 'Type' },
+    { key: 'amount', label: 'Montant', numeric: true },
+    ...(canAct ? [{ key: 'actions', label: '' }] : []),
+  ]
+
+  const resetFilters = () => {
+    setSearch('')
+    setVehicleFilter('')
+    setCategoryFilter('')
+  }
+
+  const record = async (input: ExpenseInput) => {
+    const created = await addExpense(input)
     setAddOpen(false)
-    setForm({ vehicleId: '', category: 'Autres', label: '', amount: '' })
+    setNotice(
+      `Dépense enregistrée : ${created.label}, ${formatAmount(created.amount)}.` +
+        (inPeriod(created.date, period) ? '' : ` Elle est rangée en ${monthLabel(monthKey(created.date))}.`),
+    )
+    return created
+  }
+
+  const confirmDelete = async () => {
+    if (!toDelete) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteExpense(toDelete.id)
+      setNotice(`Dépense supprimée : ${toDelete.label}, ${formatAmount(toDelete.amount)}.`)
+      setToDelete(null)
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Suppression impossible.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -105,11 +143,19 @@ export function Depenses() {
       <div className="page-head">
         <div className="page-head-text">
           <h1>Dépenses</h1>
-          <div className="page-head-sub">Ce mois : {formatFCFA(total)}</div>
+          <div className="page-head-sub">
+            Péages, lavages, pièces, locations — {periodName}
+          </div>
         </div>
         {canAct && (
           <div className="page-head-actions">
-            <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setNotice(null)
+                setAddOpen(true)
+              }}
+            >
               <Plus size={16} />
               Ajouter une dépense
             </button>
@@ -117,23 +163,66 @@ export function Depenses() {
         )}
       </div>
 
-      {total > 0 && (
+      {notice && (
+        <div className="notice is-success" role="status" style={{ marginBottom: 'var(--sp-4)' }}>
+          {notice}
+        </div>
+      )}
+
+      <Toolbar>
+        <SelectField value={period} onChange={setPeriod} label="Période">
+          {periods.map((p) => (
+            <option key={p} value={p}>
+              {monthLabel(p)}
+            </option>
+          ))}
+          <option value="">Toutes les périodes</option>
+        </SelectField>
+        <SelectField value={vehicleFilter} onChange={setVehicleFilter} label="Filtrer par engin">
+          <option value="">Tous les engins</option>
+          {vehicles.map((v) => (
+            <option key={v.id} value={v.id}>{v.code}</option>
+          ))}
+        </SelectField>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          label="Rechercher une dépense"
+          placeholder="Libellé, n° de facture, mission…"
+        />
+      </Toolbar>
+
+      {/* Coût d'exploitation de la période : chaque coût n'est saisi qu'à un
+          endroit (pleins, dépenses, clôture d'atelier) et additionné ici. */}
+      <div style={{ marginBottom: 'var(--sp-5)' }}>
+        <TileGrid>
+          <Tile Icon={Receipt} value={formatFCFA(costs.expenses)} label="Dépenses saisies" />
+          <Tile Icon={Fuel} tone="warning" value={formatFCFA(costs.fuel)} label="Carburant" hint="Pleins" />
+          <Tile
+            Icon={Wrench}
+            tone="info"
+            value={formatFCFA(costs.workshop)}
+            label="Atelier"
+            hint="Interventions clôturées"
+          />
+          <Tile Icon={Wallet} tone="success" value={formatFCFA(costs.total)} label="Coût d’exploitation" />
+        </TileGrid>
+      </div>
+
+      {byCategory.length > 0 && (
         <div style={{ marginBottom: 'var(--sp-5)' }}>
-          <Panel title="Répartition par catégorie">
+          <Panel title="Dépenses par type">
             {byCategory.map((c) => (
               <div className="meter-row" key={c.category}>
-                <span className="meter-label">{c.category}</span>
+                <span className="meter-label">{EXPENSE_CATEGORY_LABELS[c.category]}</span>
                 <div
                   className="meter-track"
                   role="img"
-                  aria-label={`${c.category} : ${Math.round((c.amount / total) * 100)}% du total`}
+                  aria-label={`${EXPENSE_CATEGORY_LABELS[c.category]} : ${Math.round((c.amount / costs.expenses) * 100)} % des dépenses`}
                 >
-                  <div
-                    className="meter-fill"
-                    style={{ width: `${total > 0 ? (c.amount / total) * 100 : 0}%` }}
-                  />
+                  <div className="meter-fill" style={{ width: `${(c.amount / costs.expenses) * 100}%` }} />
                 </div>
-                <span className="meter-value">{formatFCFA(c.amount)}</span>
+                <span className="meter-value">{formatAmount(c.amount)}</span>
               </div>
             ))}
           </Panel>
@@ -141,26 +230,11 @@ export function Depenses() {
       )}
 
       <Toolbar>
-        <SearchField
-          value={search}
-          onChange={setSearch}
-          label="Rechercher une dépense"
-          placeholder="Libellé…"
-        />
-        <SelectField value={vehicleFilter} onChange={setVehicleFilter} label="Filtrer par engin">
-          <option value="">Tous les engins</option>
-          {vehicles.map((v) => (
-            <option key={v.id} value={v.id}>{v.code}</option>
-          ))}
-        </SelectField>
-      </Toolbar>
-
-      <Toolbar>
         <Chips
           options={categoryOptions}
           value={categoryFilter}
           onChange={setCategoryFilter}
-          label="Filtrer par catégorie"
+          label="Filtrer par type"
         />
       </Toolbar>
 
@@ -171,9 +245,9 @@ export function Depenses() {
             <>
               <span>
                 {filtered.length} dépense{filtered.length > 1 ? 's' : ''}
-                {filtered.length !== expenses.length && ` sur ${expenses.length}`}
+                {filtered.length !== inScope.length && ` sur ${inScope.length}`}
               </span>
-              <strong style={{ color: 'var(--text-primary)' }}>{formatFCFA(filteredTotal)}</strong>
+              <strong style={{ color: 'var(--text-primary)' }}>{formatAmount(filteredTotal)}</strong>
             </>
           ) : undefined
         }
@@ -181,14 +255,14 @@ export function Depenses() {
         {filtered.length === 0 ? (
           <Blank
             Icon={Receipt}
-            title={expenses.length === 0 ? 'Aucune dépense' : 'Aucune dépense ne correspond'}
+            title={inScope.length === 0 ? `Aucune dépense — ${periodName}` : 'Aucune dépense ne correspond'}
             text={
-              expenses.length === 0
-                ? 'Ajoutez une dépense pour suivre le budget.'
+              inScope.length === 0
+                ? 'Les péages, lavages, pièces et locations saisis apparaîtront ici.'
                 : 'Élargissez la recherche ou retirez un filtre.'
             }
             action={
-              expenses.length === 0 ? (
+              inScope.length === 0 ? (
                 canAct ? (
                   <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
                     <Plus size={16} />
@@ -196,33 +270,43 @@ export function Depenses() {
                   </button>
                 ) : undefined
               ) : (
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setSearch('')
-                    setVehicleFilter('')
-                    setCategoryFilter('')
-                  }}
-                >
+                <button className="btn btn-secondary" onClick={resetFilters}>
                   Réinitialiser les filtres
                 </button>
               )
             }
           />
         ) : (
-          <ListTable columns={COLUMNS}>
+          <ListTable columns={columns}>
             {filtered.map((e) => {
-              const v = vehicles.find((x) => x.id === e.vehicleId)
-              const m = missions.find((x) => x.id === e.missionId)
+              const vehicleCode = e.vehicleCode ?? vehicles.find((x) => x.id === e.vehicleId)?.code
+              const missionCode = e.missionCode ?? missions.find((x) => x.id === e.missionId)?.code
+              const meta = [formatDate(e.date), e.reference && `n° ${e.reference}`, e.createdByName]
+                .filter(Boolean)
+                .join(' · ')
               return (
                 <Row key={e.id}>
                   <Cell label="Dépense">
-                    <Identity title={e.label} meta={formatDate(e.date)} />
+                    <Identity title={e.label} meta={meta} />
                   </Cell>
-                  <Cell label="Engin">{v?.code ?? '—'}</Cell>
-                  <Cell label="Mission">{m?.code ?? '—'}</Cell>
-                  <Cell label="Type">{e.category}</Cell>
-                  <Cell label="Montant" numeric primary>{formatFCFA(e.amount)}</Cell>
+                  <Cell label="Engin"><span className="nowrap">{vehicleCode ?? '—'}</span></Cell>
+                  <Cell label="Mission"><span className="nowrap">{missionCode ?? 'Hors mission'}</span></Cell>
+                  <Cell label="Type">{EXPENSE_CATEGORY_LABELS[e.category] ?? e.category}</Cell>
+                  <Cell label="Montant" numeric primary>{formatAmount(e.amount)}</Cell>
+                  {canAct && (
+                    <Cell label="Actions">
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        aria-label={`Supprimer la dépense ${e.label}`}
+                        onClick={() => {
+                          setDeleteError(null)
+                          setToDelete(e)
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </Cell>
+                  )}
                 </Row>
               )
             })}
@@ -231,64 +315,41 @@ export function Depenses() {
       </Panel>
 
       <Drawer open={addOpen} title="Ajouter une dépense" onClose={() => setAddOpen(false)}>
-        <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="exp-label">Libellé</label>
-            <input
-              id="exp-label"
-              value={form.label}
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="exp-category">Type</label>
-            <select
-              id="exp-category"
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value as ExpenseCategory })}
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="exp-vehicle">Engin (optionnel)</label>
-            <select
-              id="exp-vehicle"
-              value={form.vehicleId}
-              onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
-            >
-              <option value="">Aucun</option>
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.code} — {v.type}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="exp-amount">Montant (FCFA)</label>
-            <input
-              id="exp-amount"
-              type="number"
-              min="0"
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value })}
-              required
-            />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setAddOpen(false)}>
+        <ExpenseForm
+          vehicles={vehicles}
+          missions={missions}
+          onSubmit={record}
+          onCancel={() => setAddOpen(false)}
+        />
+      </Drawer>
+
+      <Modal
+        open={Boolean(toDelete)}
+        title="Supprimer cette dépense ?"
+        onClose={() => setToDelete(null)}
+        footer={
+          <>
+            <button className="btn btn-secondary" onClick={() => setToDelete(null)} disabled={deleting}>
               Annuler
             </button>
-            <button type="submit" className="btn btn-primary">
-              Enregistrer
+            <button className="btn btn-danger" onClick={confirmDelete} disabled={deleting}>
+              {deleting ? 'Suppression…' : 'Supprimer'}
             </button>
+          </>
+        }
+      >
+        {toDelete && (
+          <p>
+            {toDelete.label} — <strong>{formatAmount(toDelete.amount)}</strong>, le {formatDate(toDelete.date)}.
+            La suppression est inscrite au journal.
+          </p>
+        )}
+        {deleteError && (
+          <div className="form-feedback is-error" role="alert">
+            <span>{deleteError}</span>
           </div>
-        </form>
-      </Drawer>
+        )}
+      </Modal>
     </div>
   )
 }

@@ -96,6 +96,8 @@ public class FuelEntryController {
         FuelEntryResponse r = new FuelEntryResponse();
         r.setId(e.getId());
         r.setMissionId(mission != null ? mission.getId() : null);
+        r.setVehicleId(mission != null && mission.getVehicle() != null
+            ? mission.getVehicle().getId() : null);
         r.setDriverId(mission != null && mission.getDriver() != null
             ? mission.getDriver().getId() : null);
         r.setQuantity(e.getQuantity());

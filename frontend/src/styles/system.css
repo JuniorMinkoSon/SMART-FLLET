@@ -328,6 +328,13 @@
 .list-table .cell-num {
   font-variant-numeric: tabular-nums;
   text-align: right;
+  /* « 3 500 FCFA » sur une ligne : un montant coupé se lit mal. */
+  white-space: nowrap;
+}
+
+/* Codes d'engin ou de mission : « ENG-001 » ne se coupe pas au tiret. */
+.list-table .nowrap {
+  white-space: nowrap;
 }
 
 .list-table th.cell-num {
