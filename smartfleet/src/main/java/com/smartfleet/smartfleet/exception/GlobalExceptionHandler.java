@@ -80,6 +80,26 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
+    /**
+     * Corps de requête illisible : JSON mal formé, valeur hors énumération
+     * (« ownership »: « LOUE »), date au mauvais format, encodage invalide.
+     *
+     * C'est une erreur du client, pas du serveur : sans ce traitement elle
+     * tombait dans le cas général et répondait 500, ce qui la faisait passer
+     * pour une panne et masquait la saisie à corriger.
+     */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(
+        org.springframework.http.converter.HttpMessageNotReadableException ex
+    ) {
+        log.debug("Corps de requete illisible", ex);
+        ErrorResponse error = new ErrorResponse(
+            "MALFORMED_REQUEST",
+            "Requête illisible : un champ a un format ou une valeur non reconnus.",
+            400, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         // Trace cote serveur, message generique cote client (pas de fuite d'info).

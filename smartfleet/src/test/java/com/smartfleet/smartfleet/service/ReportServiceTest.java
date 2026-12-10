@@ -38,7 +38,7 @@ class ReportServiceTest {
         drivers = Mockito.mock(DriverRepository.class);
         fuelEntries = Mockito.mock(FuelEntryRepository.class);
 
-        when(vehicles.findAll()).thenReturn(List.of());
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of());
         when(missions.findAll()).thenReturn(List.of());
         when(drivers.findAll()).thenReturn(List.of());
         when(fuelEntries.findAll()).thenReturn(List.of());
@@ -73,7 +73,7 @@ class ReportServiceTest {
     @Test
     @DisplayName("Le taux de disponibilité reflète les véhicules affectables")
     void tauxDeDisponibilite() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle("v1", VehicleStatus.DISPONIBLE, 1000, 80, "Abidjan"),
             vehicle("v2", VehicleStatus.DISPONIBLE, 2000, 80, "Abidjan"),
             vehicle("v3", VehicleStatus.EN_MISSION, 3000, 80, "Bouaké"),
@@ -89,7 +89,7 @@ class ReportServiceTest {
     @Test
     @DisplayName("Maintenance et hors service comptent tous deux comme immobilisation")
     void immobilisations() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle("v1", VehicleStatus.MAINTENANCE, 0, 80, "Abidjan"),
             vehicle("v2", VehicleStatus.HORS_SERVICE, 0, 80, "Abidjan"),
             vehicle("v3", VehicleStatus.DISPONIBLE, 0, 80, "Abidjan")));
@@ -100,7 +100,7 @@ class ReportServiceTest {
     @Test
     @DisplayName("Les kilométrages et heures moteur sont cumulés")
     void cumuls() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle("v1", VehicleStatus.DISPONIBLE, 12000, 80, "Abidjan"),
             vehicle("v2", VehicleStatus.DISPONIBLE, 8000, 80, "Abidjan")));
 
@@ -112,7 +112,7 @@ class ReportServiceTest {
     @Test
     @DisplayName("Les véhicules sans site sont regroupés plutôt qu'ignorés")
     void vehiculesSansSite() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle("v1", VehicleStatus.DISPONIBLE, 0, 80, null),
             vehicle("v2", VehicleStatus.DISPONIBLE, 0, 80, "  "),
             vehicle("v3", VehicleStatus.DISPONIBLE, 0, 80, "Abidjan")));
@@ -132,7 +132,7 @@ class ReportServiceTest {
         Vehicle assigned = vehicle("v1", VehicleStatus.DISPONIBLE, 0, 80, "Abidjan");
         assigned.setAssignedDriver(d);
 
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             assigned,
             vehicle("v2", VehicleStatus.DISPONIBLE, 0, 80, "Abidjan")));
 
@@ -212,7 +212,7 @@ class ReportServiceTest {
         e2.setStation("Total Abidjan Port");
 
         when(fuelEntries.findAll()).thenReturn(List.of(e1, e2));
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle("v1", VehicleStatus.DISPONIBLE, 0, 60, "Abidjan"),
             vehicle("v2", VehicleStatus.DISPONIBLE, 0, 20, "Abidjan")));
 
@@ -228,7 +228,7 @@ class ReportServiceTest {
     @Test
     @DisplayName("Le décompte d'alertes suit les mêmes règles que l'écran d'alertes")
     void alertesCoherentes() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle("v1", VehicleStatus.HORS_SERVICE, 0, 80, "Abidjan"),
             vehicle("v2", VehicleStatus.MAINTENANCE, 0, 80, "Abidjan")));
 

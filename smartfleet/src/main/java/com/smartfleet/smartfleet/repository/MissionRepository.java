@@ -15,6 +15,17 @@ public interface MissionRepository extends JpaRepository<Mission, String> {
 
     List<Mission> findByStatus(MissionStatus status);
 
+    /** Nombre de missions d'un engin, clôturées comprises. */
+    long countByVehicle_Id(String vehicleId);
+
+    /**
+     * Vrai si l'engin porte une mission qui n'est pas clôturée.
+     *
+     * Une telle mission engage l'engin (réservé, sur le terrain ou en attente de
+     * contrôle) : on ne peut ni le retirer du parc ni changer son type.
+     */
+    boolean existsByVehicle_IdAndStatusNot(String vehicleId, MissionStatus status);
+
     /**
      * ANTI-OVERBOOKING — missions d'un engin qui chevauchent la période [start, end].
      * Deux périodes se chevauchent si  start <= autreFin  ET  end >= autreDébut.

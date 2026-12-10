@@ -64,6 +64,10 @@ public class AuditEventResponse {
             case USER_CREATED -> "Compte cree";
             case USER_DELETED -> "Compte supprime";
             case VEHICLE_CREATED -> "Engin ajoute";
+            case VEHICLE_UPDATED -> "Fiche engin modifiee";
+            case VEHICLE_ARCHIVED -> "Engin retire du parc";
+            case VEHICLE_RESTORED -> "Engin remis au parc";
+            case VEHICLE_DELETED -> "Engin supprime";
             case DRIVER_CREATED -> "Conducteur ajoute";
             case LOGIN_SUCCESS -> "Connexion";
             case LOGIN_FAILED -> "Echec de connexion";

@@ -25,15 +25,24 @@ export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
   hors_service: 'Hors service',
 }
 
-export interface ExternalContract {
-  provider: string
-  start: string
-  end: string
-  dailyRate: number
-}
-
 /** À qui appartient l'engin : au parc propre, ou à un prestataire. */
 export type VehicleOwnership = 'INTERNE' | 'EXTERNE'
+
+/** Unité du tarif de location : un tarif sans unité ne se compare à rien. */
+export type RentalRateUnit = 'JOUR' | 'HEURE'
+
+/** Qui paie une charge d'un engin loué. */
+export type ChargeBearer = 'ENTREPRISE' | 'PRESTATAIRE'
+
+export const CHARGE_BEARER_LABELS: Record<ChargeBearer, string> = {
+  ENTREPRISE: "À notre charge",
+  PRESTATAIRE: 'À la charge du prestataire',
+}
+
+export const RENTAL_RATE_UNIT_LABELS: Record<RentalRateUnit, string> = {
+  JOUR: 'par jour',
+  HEURE: 'par heure',
+}
 
 export interface Vehicle {
   id: string
@@ -48,13 +57,67 @@ export interface Vehicle {
   condition: 'Bon' | 'Moyen' | 'Mauvais'
   site?: string
   driverId?: string
+  brand?: string
+  model?: string
+  manufactureYear?: number
+  /** Compteurs relevés à l'entrée dans le parc. */
+  initialKm: number
+  initialEngineHours?: number
   /** Provenance. Un engin sans provenance déclarée appartient au parc propre. */
   ownership: VehicleOwnership
   /** Prestataire propriétaire, pour un engin externe. */
   ownerCompany?: string
+  contractReference?: string
+  contractStartDate?: string
   /** Fin de mise à disposition d'un engin externe. */
   contractEndDate?: string
-  external?: ExternalContract
+  rentalRate?: number
+  rentalRateUnit?: RentalRateUnit
+  fuelPaidBy?: ChargeBearer
+  maintenancePaidBy?: ChargeBearer
+  /** Vrai une fois l'engin retiré du parc ; son historique reste consultable. */
+  archived: boolean
+  archivedAt?: string
+  archiveReason?: string
+  /** Compteurs relevés à la sortie du parc (retour chez le prestataire). */
+  exitKm?: number
+  exitEngineHours?: number
+}
+
+/**
+ * Fiche saisie par le gestionnaire.
+ *
+ * Les compteurs d'entrée ne servent qu'à la création : ensuite, ils
+ * n'avancent que par les relevés de mission.
+ */
+export interface VehicleInput {
+  code: string
+  type: string
+  name: string
+  plate: string
+  brand: string
+  model: string
+  manufactureYear: string
+  condition: 'BON' | 'MOYEN' | 'MAUVAIS'
+  site: string
+  ownership: VehicleOwnership
+  ownerCompany: string
+  contractReference: string
+  contractStartDate: string
+  contractEndDate: string
+  rentalRate: string
+  rentalRateUnit: RentalRateUnit
+  fuelPaidBy: ChargeBearer | ''
+  maintenancePaidBy: ChargeBearer | ''
+  initialKm: string
+  initialEngineHours: string
+  fuelLevel: string
+}
+
+export interface ArchiveVehicleInput {
+  reason?: string
+  exitKm?: number
+  exitEngineHours?: number
 }
 
 export type MissionStatus = 'affectee' | 'en_cours' | 'controle' | 'cloturee'

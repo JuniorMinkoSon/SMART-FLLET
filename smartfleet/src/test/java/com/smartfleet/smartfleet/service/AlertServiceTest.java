@@ -38,7 +38,7 @@ class AlertServiceTest {
         missions = Mockito.mock(MissionRepository.class);
         drivers = Mockito.mock(DriverRepository.class);
 
-        when(vehicles.findAll()).thenReturn(List.of());
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of());
         when(missions.findAll()).thenReturn(List.of());
         when(drivers.findAll()).thenReturn(List.of());
 
@@ -75,7 +75,7 @@ class AlertServiceTest {
     @Test
     @DisplayName("Une flotte saine ne produit aucune alerte")
     void flotteSaine() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle(80, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
 
         assertTrue(service.currentAlerts().isEmpty());
@@ -88,7 +88,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("Au-dessus du seuil, aucune alerte")
         void auDessusDuSeuil() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(AlertService.FUEL_LOW + 1, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
 
             assertFalse(hasRule(service.currentAlerts(), "FUEL_LOW"));
@@ -97,7 +97,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("Sous le seuil bas, alerte d'attention")
         void seuilBas() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(AlertService.FUEL_LOW, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
 
             var alert = byRule(service.currentAlerts(), "FUEL_LOW");
@@ -107,7 +107,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("Sous le seuil critique, l'alerte devient urgente")
         void seuilCritique() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(AlertService.FUEL_CRITICAL, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
 
             var alert = byRule(service.currentAlerts(), "FUEL_LOW");
@@ -120,11 +120,11 @@ class AlertServiceTest {
         void niveauInconnu() {
             // Une donnée absente n'est pas un niveau de zéro : alerter ici
             // ferait remonter tous les véhicules mal renseignés en urgence.
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(0, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
             var v = vehicle(0, VehicleStatus.DISPONIBLE, VehicleCondition.BON);
             v.setFuelLevel(null);
-            when(vehicles.findAll()).thenReturn(List.of(v));
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(v));
 
             assertFalse(hasRule(service.currentAlerts(), "FUEL_LOW"));
         }
@@ -137,7 +137,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("Un véhicule hors service est une urgence")
         void horsService() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(80, VehicleStatus.HORS_SERVICE, VehicleCondition.BON)));
 
             var alert = byRule(service.currentAlerts(), "VEHICLE_OUT_OF_SERVICE");
@@ -147,7 +147,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("Une maintenance est signalée sans être urgente")
         void maintenance() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(80, VehicleStatus.MAINTENANCE, VehicleCondition.BON)));
 
             var alert = byRule(service.currentAlerts(), "VEHICLE_MAINTENANCE");
@@ -157,7 +157,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("Un véhicule en mauvais état encore affectable est une urgence")
         void mauvaisEtatAffectable() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(80, VehicleStatus.DISPONIBLE, VehicleCondition.MAUVAIS)));
 
             // C'est le cas qui compte : il peut partir en mission alors qu'il ne
@@ -169,7 +169,7 @@ class AlertServiceTest {
         @Test
         @DisplayName("En mauvais état mais déjà immobilisé, l'alerte redescend")
         void mauvaisEtatImmobilise() {
-            when(vehicles.findAll()).thenReturn(List.of(
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
                 vehicle(80, VehicleStatus.MAINTENANCE, VehicleCondition.MAUVAIS)));
 
             var alert = byRule(service.currentAlerts(), "VEHICLE_CONDITION_BAD");
@@ -304,7 +304,7 @@ class AlertServiceTest {
     @Test
     @DisplayName("Les urgences remontent en tête")
     void triParGravite() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle(80, VehicleStatus.MAINTENANCE, VehicleCondition.BON),
             vehicle(5, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
         when(drivers.findAll()).thenReturn(List.of(driver(DriverStatus.INDISPONIBLE)));
@@ -317,7 +317,7 @@ class AlertServiceTest {
     @Test
     @DisplayName("L'identifiant d'une alerte reste stable tant que la cause dure")
     void identifiantStable() {
-        when(vehicles.findAll()).thenReturn(List.of(
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
             vehicle(10, VehicleStatus.DISPONIBLE, VehicleCondition.BON)));
 
         // Deux lectures successives de la même situation doivent produire la
@@ -326,6 +326,60 @@ class AlertServiceTest {
         assertEquals(
             byRule(service.currentAlerts(), "FUEL_LOW").getId(),
             byRule(service.currentAlerts(), "FUEL_LOW").getId());
+    }
+
+    @Nested
+    @DisplayName("Fin de location d'un engin externe")
+    class FinDeLocation {
+
+        private Vehicle rented(LocalDate contractEnd) {
+            Vehicle v = vehicle(80, VehicleStatus.DISPONIBLE, VehicleCondition.BON);
+            v.setOwnership(VehicleOwnership.EXTERNE);
+            v.setOwnerCompany("Loxam CI");
+            v.setContractEndDate(contractEnd);
+            return v;
+        }
+
+        @Test
+        @DisplayName("Au-delà du préavis, aucune alerte")
+        void horsPreavis() {
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
+                rented(LocalDate.now().plusDays(AlertService.CONTRACT_WARNING_DAYS + 1))));
+
+            assertFalse(hasRule(service.currentAlerts(), "VEHICLE_RENTAL_CONTRACT_END"));
+        }
+
+        @Test
+        @DisplayName("Dans le préavis : attention, avec le prestataire nommé")
+        void dansLePreavis() {
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
+                rented(LocalDate.now().plusDays(5))));
+
+            FleetAlertResponse alert = byRule(service.currentAlerts(), "VEHICLE_RENTAL_CONTRACT_END");
+            assertEquals(FleetAlertResponse.ATTENTION, alert.getSeverity());
+            assertTrue(alert.getDetail().contains("Loxam CI"));
+            assertTrue(alert.getDetail().contains("5 jours"));
+        }
+
+        @Test
+        @DisplayName("Location échue : urgent")
+        void echue() {
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(
+                rented(LocalDate.now().minusDays(2))));
+
+            assertEquals(FleetAlertResponse.URGENT,
+                byRule(service.currentAlerts(), "VEHICLE_RENTAL_CONTRACT_END").getSeverity());
+        }
+
+        @Test
+        @DisplayName("Un engin interne n'a pas de contrat à surveiller")
+        void interne() {
+            Vehicle own = rented(LocalDate.now().minusDays(2));
+            own.setOwnership(VehicleOwnership.INTERNE);
+            when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(own));
+
+            assertFalse(hasRule(service.currentAlerts(), "VEHICLE_RENTAL_CONTRACT_END"));
+        }
     }
 
     @Test
@@ -344,7 +398,7 @@ class AlertServiceTest {
         otherVehicle.setId("veh-other");
         otherVehicle.setAssignedDriver(other);
 
-        when(vehicles.findAll()).thenReturn(List.of(myVehicle, otherVehicle));
+        when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of(myVehicle, otherVehicle));
 
         var alerts = service.alertsForDriver(mine.getId());
         assertEquals(1, alerts.size());

@@ -1,6 +1,7 @@
 import type {
   Vehicle, Driver, Mission, FleetAlert, FuelEntry,
   VehicleStatus, MissionStatus, CounterReading, TimelineEvent, ChecklistState,
+  ChargeBearer, VehicleInput,
 } from '@/types'
 
 /**
@@ -71,6 +72,21 @@ interface VehicleDto {
   contractEndDate?: string | null
   driverId?: string | null
   driverName?: string | null
+  brand?: string | null
+  model?: string | null
+  manufactureYear?: number | null
+  initialEngineHours?: number | null
+  contractReference?: string | null
+  contractStartDate?: string | null
+  rentalRate?: number | null
+  rentalRateUnit?: string | null
+  fuelPaidBy?: string | null
+  maintenancePaidBy?: string | null
+  exitKm?: number | null
+  exitEngineHours?: number | null
+  archived?: boolean | null
+  archivedAt?: string | null
+  archiveReason?: string | null
 }
 
 export function toVehicle(dto: VehicleDto): Vehicle {
@@ -94,7 +110,117 @@ export function toVehicle(dto: VehicleDto): Vehicle {
     ownerCompany: dto.ownerCompany ?? undefined,
     contractEndDate: dto.contractEndDate ?? undefined,
     driverId: dto.driverId ?? undefined,
+    brand: dto.brand ?? undefined,
+    model: dto.model ?? undefined,
+    manufactureYear: dto.manufactureYear ?? undefined,
+    initialKm: dto.initialKm ?? 0,
+    initialEngineHours: dto.initialEngineHours ?? undefined,
+    contractReference: dto.contractReference ?? undefined,
+    contractStartDate: dto.contractStartDate ?? undefined,
+    rentalRate: dto.rentalRate ?? undefined,
+    rentalRateUnit: dto.rentalRateUnit === 'HEURE' ? 'HEURE' : dto.rentalRateUnit === 'JOUR' ? 'JOUR' : undefined,
+    fuelPaidBy: toChargeBearer(dto.fuelPaidBy),
+    maintenancePaidBy: toChargeBearer(dto.maintenancePaidBy),
+    archived: dto.archived === true,
+    archivedAt: dto.archivedAt ?? undefined,
+    archiveReason: dto.archiveReason ?? undefined,
+    exitKm: dto.exitKm ?? undefined,
+    exitEngineHours: dto.exitEngineHours ?? undefined,
   }
+}
+
+function toChargeBearer(value?: string | null): ChargeBearer | undefined {
+  return value === 'ENTREPRISE' || value === 'PRESTATAIRE' ? value : undefined
+}
+
+/** Fiche vierge, pour le formulaire de création. */
+export function emptyVehicleInput(): VehicleInput {
+  return {
+    code: '', type: 'Pelle', name: '', plate: '',
+    brand: '', model: '', manufactureYear: '', condition: 'BON', site: '',
+    ownership: 'INTERNE', ownerCompany: '', contractReference: '',
+    contractStartDate: '', contractEndDate: '',
+    rentalRate: '', rentalRateUnit: 'JOUR', fuelPaidBy: '', maintenancePaidBy: '',
+    initialKm: '0', initialEngineHours: '0', fuelLevel: '100',
+  }
+}
+
+/** Fiche existante remise sous forme de formulaire, pour l'édition. */
+export function vehicleToInput(v: Vehicle): VehicleInput {
+  return {
+    code: v.code,
+    type: v.type,
+    // Le nom affiché retombe sur le code quand il manque : ne pas le
+    // renvoyer tel quel, sinon l'édition inventerait une désignation.
+    name: v.name === v.code ? '' : v.name,
+    plate: v.plate,
+    brand: v.brand ?? '',
+    model: v.model ?? '',
+    manufactureYear: v.manufactureYear != null ? String(v.manufactureYear) : '',
+    condition: v.condition === 'Mauvais' ? 'MAUVAIS' : v.condition === 'Moyen' ? 'MOYEN' : 'BON',
+    site: v.site ?? '',
+    ownership: v.ownership,
+    ownerCompany: v.ownerCompany ?? '',
+    contractReference: v.contractReference ?? '',
+    contractStartDate: v.contractStartDate ?? '',
+    contractEndDate: v.contractEndDate ?? '',
+    rentalRate: v.rentalRate != null ? String(v.rentalRate) : '',
+    rentalRateUnit: v.rentalRateUnit ?? 'JOUR',
+    fuelPaidBy: v.fuelPaidBy ?? '',
+    maintenancePaidBy: v.maintenancePaidBy ?? '',
+    initialKm: String(v.initialKm),
+    initialEngineHours: String(v.initialEngineHours ?? 0),
+    fuelLevel: String(v.fuelLevel),
+  }
+}
+
+/** Champ texte vide -> absent : le serveur distingue « non renseigné » de « vide ». */
+function text(value: string): string | null {
+  const t = value.trim()
+  return t === '' ? null : t
+}
+
+function num(value: string): number | null {
+  if (value.trim() === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+/**
+ * Corps envoyé au serveur.
+ *
+ * Les champs de location ne partent que pour un engin externe : le serveur
+ * les effacerait de toute façon, mais les envoyer laisserait croire qu'ils
+ * comptent. Les compteurs d'entrée ne partent qu'à la création.
+ */
+export function toVehiclePayload(input: VehicleInput, mode: 'create' | 'update'): Record<string, unknown> {
+  const external = input.ownership === 'EXTERNE'
+  const payload: Record<string, unknown> = {
+    code: input.code.trim(),
+    type: input.type,
+    licensePlate: input.plate.trim(),
+    name: text(input.name),
+    brand: text(input.brand),
+    model: text(input.model),
+    manufactureYear: num(input.manufactureYear),
+    condition: input.condition,
+    site: text(input.site),
+    ownership: input.ownership,
+    ownerCompany: external ? text(input.ownerCompany) : null,
+    contractReference: external ? text(input.contractReference) : null,
+    contractStartDate: external ? text(input.contractStartDate) : null,
+    contractEndDate: external ? text(input.contractEndDate) : null,
+    rentalRate: external ? num(input.rentalRate) : null,
+    rentalRateUnit: external && num(input.rentalRate) != null ? input.rentalRateUnit : null,
+    fuelPaidBy: external && input.fuelPaidBy ? input.fuelPaidBy : null,
+    maintenancePaidBy: external && input.maintenancePaidBy ? input.maintenancePaidBy : null,
+  }
+  if (mode === 'create') {
+    payload.initialKm = num(input.initialKm) ?? 0
+    payload.initialEngineHours = num(input.initialEngineHours) ?? 0
+    payload.fuelLevel = num(input.fuelLevel) ?? 100
+  }
+  return payload
 }
 
 function toCondition(value?: string | null): Vehicle['condition'] {
