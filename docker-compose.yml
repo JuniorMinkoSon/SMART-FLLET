@@ -1,50 +1,96 @@
+# SmartFleet — déploiement Docker (serveur, ou poste de recette)
+#
+#   cp .env.example .env          puis renseigner POSTGRES_PASSWORD
+#   docker compose up -d --build
+#   → http://localhost:8081
+#
+# Trois services : la base PostgreSQL, l'API Spring Boot et l'interface servie
+# par nginx, qui relaie /api vers l'API. Même moteur de base que la production
+# en ligne (Neon, voir DEPLOIEMENT.md) : ce qui est vérifié ici vaut là-bas.
+# Sauvegarde et restauration de la base : DEPLOIEMENT.md, partie Docker.
+
+name: smartfleet
+
 services:
   # ---------------------------------------------------------------------------
-  # Backend Spring Boot. Ecoute sur 9090 (voir smartfleet/application.yml) :
-  # l'ancien compose mappait 8080 et sondait 8080/actuator/health, donc le
-  # service etait injoignable et le healthcheck toujours KO.
+  # Base de données. Aucun port publié : seule l'API s'y connecte, par le
+  # réseau interne du compose. Les données vivent dans le volume smartfleet-db
+  # et survivent à `docker compose down` (pas à `down -v`).
+  # ---------------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smartfleet}
+      POSTGRES_USER: ${POSTGRES_USER:-smartfleet}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant - copier .env.example en .env et le renseigner}
+    volumes:
+      - smartfleet-db:/var/lib/postgresql/data
+    networks:
+      - smartfleet-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---------------------------------------------------------------------------
+  # API Spring Boot, sur le profil postgres (application-postgres.yml), comme
+  # sur Render. Le schéma est construit par Hibernate au premier démarrage.
   # ---------------------------------------------------------------------------
   backend:
     build:
       context: ./smartfleet
-      dockerfile: Dockerfile
-    container_name: smartfleet-backend
+    restart: unless-stopped
+    # Sans plafond, la JVM se réserve les trois quarts de la mémoire du
+    # serveur. Mesuré en recette : environ 450 Mo en service.
+    mem_limit: 1g
     environment:
-      SERVER_PORT: 9090
-      # Base fichier persistee dans un volume : les donnees survivent au
-      # redemarrage du conteneur.
-      SPRING_DATASOURCE_URL: jdbc:h2:file:/data/smartfleet;MODE=MySQL;AUTO_SERVER=TRUE
-      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-sa}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-}
-      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.h2.Driver
+      SPRING_PROFILES_ACTIVE: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-smartfleet}
+      POSTGRES_USER: ${POSTGRES_USER:-smartfleet}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant - copier .env.example en .env et le renseigner}
+      DB_POOL_SIZE: "10"
       JPA_DDL_AUTO: update
-      # Origine du navigateur autorisee a appeler l'API.
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:5173}
+      LOG_LEVEL_APP: INFO
+      H2_CONSOLE_ENABLED: "false"
+      # Comptes de démonstration créés sur une base vide. Leurs mots de passe
+      # sont dans le dépôt : false pour une mise en service réelle.
+      SEED_ENABLED: ${SEED_ENABLED:-true}
+      # Le navigateur passe par nginx (même origine) : cette liste ne sert
+      # qu'à un appel direct de l'API depuis une autre adresse.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+    depends_on:
+      db:
+        condition: service_healthy
+    # Publiée sur la machine seulement, pour le diagnostic (/actuator/health).
+    # Les utilisateurs passent par l'interface.
     ports:
-      - "${BACKEND_PORT:-9090}:9090"
-    volumes:
-      - smartfleet-data:/data
+      - "127.0.0.1:${BACKEND_PORT:-9090}:9090"
     networks:
       - smartfleet-net
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:9090/actuator/health | grep -q UP"]
+      # 127.0.0.1 et non localhost : dans ces images, localhost désigne d'abord
+      # l'adresse IPv6 ::1, sur laquelle rien n'écoute.
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:9090/actuator/health | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 90s
 
   # ---------------------------------------------------------------------------
-  # Frontend : build Vite servi par nginx, qui relaie /api vers le backend.
-  # Le navigateur ne parle donc qu'a une seule origine (pas de CORS).
+  # Interface : build Vite servi par nginx, qui relaie /api vers l'API. Le
+  # navigateur ne parle qu'à une seule origine.
   # ---------------------------------------------------------------------------
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
       args:
-        # URL relative : nginx proxifie /api vers le service backend.
+        # URL relative : nginx relaie /api vers le service backend.
         VITE_API_URL: ""
-    container_name: smartfleet-frontend
+    restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-8081}:80"
     depends_on:
@@ -53,7 +99,8 @@ services:
     networks:
       - smartfleet-net
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost/ >/dev/null || exit 1"]
+      # 127.0.0.1 : nginx n'écoute qu'en IPv4 (voir le service backend).
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1/ >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -63,4 +110,4 @@ networks:
     driver: bridge
 
 volumes:
-  smartfleet-data:
+  smartfleet-db:

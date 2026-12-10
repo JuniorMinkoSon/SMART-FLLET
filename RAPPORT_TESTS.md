@@ -15,7 +15,8 @@ LocaConnecté* (désigné ci-dessous « CDC »).
 | Backend | Java 21.0.11, Spring Boot 4.1, H2 en mode MySQL |
 | Frontend | Node 24.14, npm 11.9, Vite 5, Vitest 1.6 |
 | Base de recette | base H2 jetable, créée pour la recette puis supprimée |
-| Docker | **non installé sur le poste** : le déploiement Docker n'a pas pu être vérifié |
+| Docker | absent jusqu'au module 6 ; Docker Desktop 4.102 (moteur 29.10) à partir du module 7 |
+| PostgreSQL | 16, en conteneur jetable, à partir du module 7 |
 
 Comptes utilisés : comptes de démonstration du jeu d'essai (administrateur,
 chef de projet, opérateur, et direction générale à partir du module 3).
@@ -800,3 +801,156 @@ Le point O8 du module 2 est levé.
 
 La saisie hors connexion sur mobile est hors du périmètre de la phase 1
 (CDC §6) : l'interface opérateur reste une page web adaptée au téléphone.
+
+---
+
+## Module 7 — Déploiement Docker (branche `feat/deploiement`)
+
+Branche construite sur celle du module 6 (PR #6).
+
+Fiche de mission : « vérifier le déploiement Docker ». CDC §7 : hébergement
+avec sauvegardes régulières, connexions chiffrées.
+
+### Point de départ
+
+Docker Desktop est maintenant installé sur le poste (Docker 29.10, 8
+processeurs, 8 Go) : le déploiement peut enfin être vérifié (point O1).
+
+Le dépôt contenait trois chemins de déploiement :
+
+| Chemin | Base | État constaté |
+|---|---|---|
+| `docker-compose.yml` | H2 (fichier) | L'image de l'API ne se construit pas sur ce poste (D3) ; l'interface n'est jamais « healthy » (D4) ; la base n'est pas celle de la production |
+| `docker-compose-mysql.yml` | MySQL | Inutilisable (D1) |
+| Render + Neon + Vercel (`render.yaml`, `vercel.json`) | PostgreSQL | Décrit dans DEPLOIEMENT.md, mais le code n'avait jamais tourné sur PostgreSQL |
+
+### Ce qui a été livré
+
+- **`docker-compose.yml` refait** :
+  - PostgreSQL 16, comme Neon en production ;
+  - l'API sur le profil `postgres`, comme sur Render ;
+  - l'interface servie par nginx ;
+  - une seule commande pour tout lancer.
+  - Le mot de passe de la base est obligatoire.
+  - Les services redémarrent seuls.
+  - L'API est plafonnée à 1 Go et n'est publiée que sur la machine elle-même ; la base n'est pas publiée du tout.
+- **Image de l'API** :
+  - dépendances dans une couche à part, téléchargées avec trois essais ;
+  - utilisateur sans privilège ;
+  - mémoire de la JVM réglée sur le conteneur ;
+  - `.dockerignore`.
+- **Image de l'interface** :
+  - Node 24 et nginx stable ;
+  - en-têtes de sécurité et politique de sécurité du contenu (CSP) ;
+  - `index.html` jamais mis en cache.
+- **Documentation** :
+  - DEPLOIEMENT.md, partie 6 « serveur avec Docker » : installation, vérification, sauvegarde et restauration, mise à jour, HTTPS ;
+  - README du dépôt ;
+  - `.env.example` à jour.
+- `docker-compose-mysql.yml` et le profil `dev`, inutilisables, sont retirés.
+
+### Règles vérifiées
+
+| Règle | Résultat |
+|---|---|
+| Compose lancé sans `POSTGRES_PASSWORD` | Refusé, avec le message « copier .env.example en .env et le renseigner » |
+| Base de données | Non publiée hors du réseau Docker |
+| API | Publiée sur 127.0.0.1 seulement ; utilisateur `smartfleet` (uid 100), pas root |
+| Mémoire de l'API | Plafond 1 Go, tas Java 768 Mo ; 330 à 450 Mo mesurés en service |
+| Arrêt brutal de l'API | Redémarrée par Docker, de nouveau « healthy » |
+| `docker compose down` puis `up` | Données conservées (volume) |
+| Mise à jour (`up -d --build`) | 80 s, dépendances non retéléchargées (première construction : 9 min 33) |
+| Image de l'API seule, sans base, port imposé (`PORT=10000`, comme Render) | Démarre sur H2, santé UP |
+| Fuseau horaire | Conteneurs en UTC, l'heure d'Abidjan : aucun décalage sur « aujourd'hui » |
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend sur H2 (`mvnw test`) | 206 | 206 | 206 réussis, 0 échec |
+| Backend sur **PostgreSQL 16** | jamais exécuté | 206 | 206 réussis, 0 échec |
+| Frontend (`vitest run`) | 98 | 99 | 99 réussis, 0 échec |
+| Vérifications HTTP de la pile déployée | — | 23 | 23 réussies |
+| Typage, build | OK | OK | aucune erreur |
+| Lint | 1 avertissement | 1 avertissement | inchangé, hors module |
+
+- **Suite backend sur PostgreSQL** : la suite complète a tourné sur un conteneur PostgreSQL 16 jetable. La base a bien reçu le trafic (2 412 lignes écrites). Les deux tests de concurrence y passent : les verrous fonctionnent sur le moteur de production (point O22).
+- **`reports.test.ts`** (+1) : le script de la page imprimable doit correspondre au hash autorisé par nginx. Contre-épreuve : avec un hash faux, le test échoue.
+
+### Recette de la pile Docker
+
+Sur ce poste, avec un mot de passe généré pour l'occasion :
+
+1. **Construction** :
+   - l'image d'origine de l'API échoue : téléchargement Maven coupé en route (D3) ;
+   - la nouvelle se construit en 9 min 33, dont 8 min 46 de dépendances, obtenues au premier essai.
+2. **Démarrage** : l'interface reste « unhealthy » alors que le site répond (D4). Corrigé, puis les trois services sont « healthy ».
+3. **23 vérifications HTTP à travers nginx** :
+   - page d'accueil et liens directs (`/planning`, `/conducteur/depart`) ;
+   - en-têtes de sécurité sur les pages, les fichiers et l'API ;
+   - cache d'un an sur les fichiers JS compressés, aucun cache sur `index.html` ;
+   - 404 sur une image absente ;
+   - connexion acceptée, mauvais mot de passe refusé ;
+   - 8 engins, 5 opérateurs, disponibilités ;
+   - **8 créations simultanées sur PostgreSQL : 1 mission, 7 refus 409, aucune erreur serveur**.
+4. **Dans les conteneurs** :
+   - profil `postgres` actif ;
+   - 9 tables créées par Hibernate dans PostgreSQL ;
+   - aucune exception dans le journal.
+   - Le tas Java atteignait 6 Go sans plafond (D6) : corrigé, puis vérifié.
+5. **Chef de projet, navigateur** :
+   - 13 écrans parcourus sous la politique de sécurité : aucune violation ;
+   - le script d'impression des rapports est autorisé ; tout autre script en ligne est bloqué.
+6. **Parcours complet sur la pile déployée** :
+   - mission MS-0002 créée avec l'assistant ;
+   - départ puis retour par l'opérateur sur téléphone (375 × 812) ;
+   - validation par le chef de projet ;
+   - mission clôturée, engin de nouveau disponible.
+7. **Page d'accueil publique, déconnecté** : 9 images chargées, aucune violation.
+8. **Sauvegarde et restauration** :
+   - sauvegarde, modification d'un engin et suppression de lignes du journal, restauration : état d'avant retrouvé ;
+   - rejouées ensuite sous PowerShell avec les commandes de DEPLOIEMENT.md telles quelles.
+9. **Résistance** :
+   - `down` puis `up` : missions conservées ;
+   - processus Java arrêté : redémarrage automatique.
+10. **Mise à jour** : `up -d --build` en 80 s.
+11. **Nettoyage** : pile, volume et conteneurs d'essai supprimés après la recette.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| D1 | **Compose MySQL inutilisable** : image `mysql:8.0-alpine` inexistante ; migrations jouées deux fois (montées dans la base et passées par Flyway) et décalées du code (O14) ; port 8080 au lieu de 9090 ; profil `prod` inexistant ; dialecte `MySQL8Dialect` retiré d'Hibernate ; interface sur le port 3000 alors que nginx écoute sur 80 ; secrets en clair | Retiré. Le compose principal passe sur PostgreSQL, le moteur de la production |
+| D2 | **Le code n'avait jamais tourné sur PostgreSQL**, la base de la production : tests et compose sur H2 | Compose sur PostgreSQL ; suite complète passée sur PostgreSQL 16 |
+| D3 | **Construction de l'API fragile** : un téléchargement coupé faisait tout échouer (constaté), et chaque essai retéléchargeait toutes les dépendances. Docker recevait aussi `target/` (jar de 150 Mo) et la base H2 locale | Couche de dépendances, trois essais, `.dockerignore`. Mise à jour en 80 s |
+| D4 | **L'interface n'était jamais « healthy »** : la sonde visait `localhost`, qui désigne l'adresse IPv6 `::1` dans le conteneur, où nginx n'écoute pas. Présent dans le compose d'origine | Sondes sur 127.0.0.1 |
+| D5 | API exécutée en root dans le conteneur | Utilisateur dédié ; l'image seule démarre toujours |
+| D6 | Aucun plafond de mémoire : la JVM se réservait 6 Go sur les 8 de la machine | Plafond 1 Go, tas réglé sur le conteneur |
+| D7 | `index.html` pouvait rester en cache : écran blanc après une mise à jour | `Cache-Control: no-cache` |
+| D8 | Aucun en-tête de sécurité ; version de nginx affichée ; deux en-têtes `Cache-Control` sur les fichiers | En-têtes, politique de sécurité du contenu (testée), version masquée. Un script injecté ne peut ni s'exécuter ni envoyer le jeton de session ailleurs |
+| D9 | Aucune politique de redémarrage : après une panne ou un redémarrage du serveur, l'application restait arrêtée | `restart: unless-stopped`, vérifié |
+| D10 | API publiée sur toutes les interfaces, joignable sans passer par nginx | Publiée sur 127.0.0.1 |
+| D11 | Aucune procédure de sauvegarde (CDC §7) | Procédure documentée, testée sous bash et PowerShell |
+| D12 | Node 20, plus maintenu depuis avril 2026, dans l'image de l'interface | Node 24, comme le poste de développement ; nginx stable |
+| D13 | Profil `dev` qui ne démarre pas (point O3) | Retiré : `dev` reprend la configuration par défaut, qui fonctionne |
+| D14 | Documentation fausse ou absente : README vide ; DEPLOIEMENT.md citait cinq migrations « écrites » et omettait le compte DG ; `.env.example` annonçait un compose sans fichier `.env` | Réécrite et alignée |
+
+Points levés :
+
+- **O1** : déploiement Docker vérifié.
+- **O2** : compose MySQL retiré.
+- **O3** : profil `dev` retiré.
+- **O14** : plus aucun déploiement n'utilise les migrations MySQL ; le besoin restant devient O24.
+- **O22** : verrous vérifiés sur PostgreSQL, le moteur de production.
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O24 | **Schéma non versionné** : Hibernate le complète au démarrage (`update`), sans trace ni retour arrière. Les migrations `V001`-`V007`, écrites pour MySQL, sont obsolètes | Migration de base PostgreSQL avec Flyway et validation du schéma, avant une exploitation réelle |
+| O25 | Le compose sert l'application en HTTP. Render et Vercel fournissent le HTTPS ; un serveur à soi exposé sur Internet doit passer par un proxy TLS (CDC §7) | À l'installation, selon l'hébergement retenu |
+| O26 | L'interface sur Vercel n'a ni en-têtes de sécurité ni CSP (`vercel.json`) ; non vérifiable depuis ce poste | À ajouter une fois l'adresse de l'API connue |
+| O27 | Mise en ligne (Neon, Render, Vercel) non faite : elle demande des comptes au nom de l'équipe ou du client | Suivre DEPLOIEMENT.md, parties 1 à 5 |
+| O28 | Le logo pèse 858 Ko et se charge sur chaque page (icône de l'onglet) : lourd sur une connexion mobile | Le recompresser (quelques dizaines de Ko) |
+| O29 | Le format du journal de l'API omet le niveau : impossible de filtrer les erreurs | Ajouter `%level` au format |
+| O30 | Les sauvegardes ne sont pas planifiées automatiquement (procédure documentée) | Tâche planifiée à l'installation, copie hors du serveur |
