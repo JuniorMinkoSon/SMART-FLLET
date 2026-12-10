@@ -285,6 +285,16 @@ joués nulle part et ne décrivent plus le schéma actuel : ils ne peuvent pas
 servir tels quels. Versionner le schéma PostgreSQL est le premier chantier
 avant une exploitation réelle.
 
+**Mettre à jour une base déjà en service.** Une base créée par une version
+antérieure garde les listes de valeurs permises de cette version : rôles des
+comptes, types d'événements du journal. Le mode `update` ne les modifie pas, et
+la base refusait alors le rôle DG, la modification d'un engin ou la saisie
+d'une dépense. Au démarrage, l'API complète elle-même ces listes sur PostgreSQL
+et l'écrit au journal (`Contrainte users_role_check mise a jour : …`). Avant de
+fusionner dans `main` une version qui touche au schéma, sauvegarder la base en
+ligne (`pg_dump` avec l'adresse de connexion Neon, ou une branche de sauvegarde
+dans la console Neon), puis lire le journal de Render après le redéploiement.
+
 **Le jeton d'authentification est un identifiant opaque**, pas un jeton signé :
 il est valide tant qu'il existe côté serveur et ne porte ni expiration ni
 signature vérifiable.

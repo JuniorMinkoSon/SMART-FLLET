@@ -130,14 +130,47 @@ public class GlobalExceptionHandler {
      * créées ensemble sur des engins différents reçoivent le même numéro).
      * La demande peut être refaite ; une erreur 500 laissait croire à une panne.
      */
-    @ExceptionHandler({org.springframework.dao.ConcurrencyFailureException.class,
-        org.springframework.dao.DataIntegrityViolationException.class})
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
     public ResponseEntity<ErrorResponse> handleConcurrentWrite(Exception ex) {
         log.warn("Ecriture refusee (conflit de donnees) : {}", ex.getMessage());
         ErrorResponse error = new ErrorResponse("CONCURRENT_UPDATE",
             "Un autre enregistrement a eu lieu au même moment. Rechargez la page et réessayez.",
             409, LocalDateTime.now());
         return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * Seule une valeur unique déjà prise (SQLState 23505) vient de deux
+     * enregistrements simultanés. Les autres contraintes (valeur non permise,
+     * référence absente) signalent un défaut du serveur ou de la base : les
+     * présenter comme un conflit à refaire le cachait. C'est ainsi qu'une base
+     * en retard sur le code a refusé le rôle DG en répondant « réessayez ».
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleIntegrityViolation(
+            org.springframework.dao.DataIntegrityViolationException ex) {
+        if (isUniqueViolation(ex)) {
+            return handleConcurrentWrite(ex);
+        }
+        log.error("Ecriture refusee par une contrainte de la base", ex);
+        ErrorResponse error = new ErrorResponse(
+            "INTERNAL_ERROR", "Erreur interne du serveur", 500, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    private static boolean isUniqueViolation(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.springframework.dao.DuplicateKeyException) {
+                return true;
+            }
+            if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+            if (cause == cause.getCause()) {
+                break;
+            }
+        }
+        return false;
     }
 
     @ExceptionHandler(Exception.class)

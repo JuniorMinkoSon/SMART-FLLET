@@ -867,7 +867,7 @@ Le dépôt contenait trois chemins de déploiement :
 
 | Suite | Avant | Après | Résultat |
 |---|---|---|---|
-| Backend sur H2 (`mvnw test`) | 206 | 206 | 206 réussis, 0 échec |
+| Backend sur H2 (`mvnw test`) | 206 | 212 | 212 réussis, 0 échec |
 | Backend sur **PostgreSQL 16** | jamais exécuté | 206 | 206 réussis, 0 échec |
 | Frontend (`vitest run`) | 98 | 99 | 99 réussis, 0 échec |
 | Vérifications HTTP de la pile déployée | — | 23 | 23 réussies |
@@ -876,6 +876,7 @@ Le dépôt contenait trois chemins de déploiement :
 
 - **Suite backend sur PostgreSQL** : la suite complète a tourné sur un conteneur PostgreSQL 16 jetable. La base a bien reçu le trafic (2 412 lignes écrites). Les deux tests de concurrence y passent : les verrous fonctionnent sur le moteur de production (point O22).
 - **`reports.test.ts`** (+1) : le script de la page imprimable doit correspondre au hash autorisé par nginx. Contre-épreuve : avec un hash faux, le test échoue.
+- **`EnumCheckConstraintUpgraderTest`** (+6) : lecture et mise à jour des contraintes d'énumération (I15), réponse d'erreur selon la contrainte refusée (I16). La suite sur PostgreSQL a tourné avant ces deux corrections ; les six tests ajoutés ne touchent pas la base, et le cas PostgreSQL est couvert par l'essai de mise à jour ci-dessous.
 
 ### Recette de la pile Docker
 
@@ -916,6 +917,31 @@ Sur ce poste, avec un mot de passe généré pour l'occasion :
 10. **Mise à jour** : `up -d --build` en 80 s.
 11. **Nettoyage** : pile, volume et conteneurs d'essai supprimés après la recette.
 
+### Mise à jour de la base en ligne
+
+L'API et l'interface en ligne (Render et Vercel) servent la branche `main`,
+installée en septembre : aucun des sept modules n'y est encore. Render et
+Vercel redéploient `main` à chaque fusion. La première version qui arrivera en
+ligne démarrera donc sur une base créée par l'ancien code, avec ses données.
+La suite de tests ne peut pas le voir : elle part toujours d'une base vide.
+
+Essai sur un PostgreSQL 16 jetable :
+
+1. L'API de `main` démarre sur la base vide : elle crée son schéma et le jeu
+   d'essai (7 comptes, 8 engins, 5 opérateurs).
+2. L'API de cette branche démarre sur la même base, sans erreur. Trois
+   écritures échouent pourtant (I15), avec la réponse « réessayez » (I16) :
+   - création d'un compte DG ;
+   - modification d'un engin ;
+   - saisie d'une dépense.
+3. Après correction, sur la même base (les échecs n'avaient rien écrit) :
+   - au démarrage, deux contraintes sont mises à jour : rôles des comptes et
+     types d'événements du journal ;
+   - compte DG créé, puis connecté ; engin modifié ; dépense saisie puis
+     supprimée. Les nouveaux événements figurent au journal ;
+   - second démarrage : rien à mettre à jour.
+4. Base, API et copie de `main` supprimées après l'essai.
+
 ### Anomalies corrigées
 
 | # | Anomalie | Correction |
@@ -934,6 +960,8 @@ Sur ce poste, avec un mot de passe généré pour l'occasion :
 | I12 | Node 20, plus maintenu depuis avril 2026, dans l'image de l'interface | Node 24, comme le poste de développement ; nginx stable |
 | I13 | Profil `dev` qui ne démarre pas (point O3) | Retiré : `dev` reprend la configuration par défaut, qui fonctionne |
 | I14 | Documentation fausse ou absente : README vide ; DEPLOIEMENT.md citait cinq migrations « écrites » et omettait le compte DG ; `.env.example` annonçait un compose sans fichier `.env` | Réécrite et alignée |
+| I15 | **La mise à jour de la version en ligne aurait cassé trois fonctions.** Sur une base créée par `main`, PostgreSQL n'accepte que les valeurs d'énumération connues à la création des tables : il refuse le rôle DG et les six nouveaux événements du journal (modification, retrait, remise au parc et suppression d'engin ; saisie et suppression de dépense). Le journal s'écrit dans la transaction de l'opération : l'opération entière échouait. Le mode `update` d'Hibernate ne retouche jamais ces contraintes. Trouvée pendant la revue finale | Au démarrage, sur PostgreSQL, toute contrainte d'énumération incomplète est remplacée par une contrainte à jour, dans une transaction ; les valeurs déjà permises restent permises. Essai de bout en bout, 5 tests |
+| I16 | Toute contrainte refusée par la base répondait 409 « Un autre enregistrement a eu lieu au même moment… réessayez » : I15 passait pour un incident passager, sans erreur au journal | Seule une valeur unique déjà prise (deux enregistrements simultanés) garde cette réponse ; les autres contraintes donnent une erreur 500 tracée avec sa cause. 1 test |
 
 Points levés :
 
@@ -947,10 +975,10 @@ Points levés :
 
 | # | Point | Suite prévue |
 |---|---|---|
-| O24 | **Schéma non versionné** : Hibernate le complète au démarrage (`update`), sans trace ni retour arrière. Les migrations `V001`-`V007`, écrites pour MySQL, sont obsolètes | Migration de base PostgreSQL avec Flyway et validation du schéma, avant une exploitation réelle |
+| O24 | **Schéma non versionné** : Hibernate le complète au démarrage (`update`), sans trace ni retour arrière. Les migrations `V001`-`V007`, écrites pour MySQL, sont obsolètes | Migration de base PostgreSQL avec Flyway et validation du schéma, avant une exploitation réelle. I15 montre le risque ; sa correction n'est qu'une solution d'attente |
 | O25 | Le compose sert l'application en HTTP. Render et Vercel fournissent le HTTPS ; un serveur à soi exposé sur Internet doit passer par un proxy TLS (CDC §7) | À l'installation, selon l'hébergement retenu |
 | O26 | L'interface sur Vercel n'a ni en-têtes de sécurité ni CSP (`vercel.json`) ; non vérifiable depuis ce poste | À ajouter une fois l'adresse de l'API connue |
-| O27 | Mise en ligne (Neon, Render, Vercel) non faite : elle demande des comptes au nom de l'équipe ou du client | Suivre DEPLOIEMENT.md, parties 1 à 5 |
+| O27 | Version en ligne en retard : l'API (Render) et l'interface (Vercel) servent `main` de septembre, sans les sept modules. Vercel construit un aperçu de chaque PR, réservé aux membres du projet Vercel | Fusionner les PR dans `main` ; sauvegarder la base en ligne avant, puis vérifier au premier démarrage les lignes « Contrainte … mise a jour » du journal |
 | O28 | Le logo pèse 858 Ko et se charge sur chaque page (icône de l'onglet) : lourd sur une connexion mobile | Le recompresser (quelques dizaines de Ko) |
 | O29 | Le format du journal de l'API omet le niveau : impossible de filtrer les erreurs | Ajouter `%level` au format |
 | O30 | Les sauvegardes ne sont pas planifiées automatiquement (procédure documentée) | Tâche planifiée à l'installation, copie hors du serveur |
