@@ -82,7 +82,7 @@ export function App() {
         <Route path="/missions/:id" element={<Managed title="Mission" roles={OFFICE_ROLES}><MissionDetail /></Managed>} />
         <Route path="/controles" element={<Managed title="Départs & retours"><Controles /></Managed>} />
         <Route path="/atelier" element={<Managed title="Atelier"><Maintenance /></Managed>} />
-        <Route path="/conducteurs" element={<Managed title="Conducteurs"><Conducteurs /></Managed>} />
+        <Route path="/conducteurs" element={<Managed title="Opérateurs"><Conducteurs /></Managed>} />
         <Route path="/carburant" element={<Managed title="Carburant" roles={OFFICE_ROLES}><Carburant /></Managed>} />
         <Route path="/depenses" element={<Managed title="Dépenses" roles={OFFICE_ROLES}><Depenses /></Managed>} />
         <Route path="/alertes" element={<Managed title="Alertes" roles={OFFICE_ROLES}><Alertes /></Managed>} />

@@ -49,7 +49,7 @@ public class UserService {
      * <p>Un rôle inconnu faisait échouer {@code UserRole.valueOf} en erreur 500.
      * Un opérateur n'est pas créé ici : son compte n'aurait pas de fiche
      * (habilitations, téléphone), et il ne pourrait recevoir aucune mission ni
-     * voir son écran terrain. Il passe par l'écran Conducteurs, qui crée les deux.
+     * voir son écran terrain. Il passe par l'écran Opérateurs, qui crée les deux.
      */
     static UserRole parseAccountRole(String role) {
         UserRole parsed;
@@ -61,7 +61,7 @@ public class UserService {
         }
         if (parsed == UserRole.CONDUCTEUR) {
             throw new BusinessException("OPERATOR_NEEDS_DRIVER_SHEET",
-                "Un opérateur se crée depuis l'écran Conducteurs, qui crée aussi sa fiche "
+                "Un opérateur se crée depuis l'écran Opérateurs, qui crée aussi sa fiche "
                     + "et ses habilitations.", 400);
         }
         return parsed;

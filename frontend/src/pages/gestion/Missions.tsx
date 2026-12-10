@@ -24,7 +24,7 @@ const COLUMNS = [
   { key: 'code', label: 'Mission' },
   { key: 'site', label: 'Chantier' },
   { key: 'vehicle', label: 'Engin' },
-  { key: 'driver', label: 'Conducteur' },
+  { key: 'driver', label: 'Opérateur' },
   { key: 'period', label: 'Période' },
   { key: 'status', label: 'Statut' },
 ]
@@ -167,7 +167,7 @@ export function Missions() {
                   </Cell>
                   <Cell label="Chantier">{m.site}</Cell>
                   <Cell label="Engin">{v ? `${v.code} — ${v.type}` : '—'}</Cell>
-                  <Cell label="Conducteur">{d?.name ?? 'Non affecté'}</Cell>
+                  <Cell label="Opérateur">{d?.name ?? 'Non affecté'}</Cell>
                   <Cell label="Période">{formatPeriod(m.startDate, m.endDate)}</Cell>
                   <Cell label="Statut">
                     <MissionBadge status={m.status} />

@@ -50,7 +50,7 @@ describe('Nouveau compte', () => {
     expect(validateNewAccount({ ...ok, role: '' })).toMatch(/rôle/)
   })
 
-  it("renvoie la création d'un opérateur vers l'écran Conducteurs", () => {
-    expect(validateNewAccount({ ...ok, role: 'conducteur' })).toMatch(/Conducteurs/)
+  it("renvoie la création d'un opérateur vers l'écran Opérateurs", () => {
+    expect(validateNewAccount({ ...ok, role: 'conducteur' })).toMatch(/écran Opérateurs/)
   })
 })

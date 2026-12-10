@@ -324,3 +324,63 @@ export interface Maintenance {
   notes?: string
   createdAt: string
 }
+
+// ---------------------------------------------------------------------------
+// Rapports (CDC §5.6) — réponses de /api/reports et /api/reports/costs
+// ---------------------------------------------------------------------------
+
+/** Coûts d'un engin, d'un chantier ou d'un mois : pleins, dépenses, atelier. */
+export interface CostLine {
+  key: string
+  label: string
+  detail?: string | null
+  fuel: number
+  expenses: number
+  workshop: number
+  total: number
+}
+
+/** Budget d'une mission face à son coût réel complet. */
+export interface MissionCost {
+  id: string
+  code: string
+  site?: string | null
+  client?: string | null
+  vehicleCode?: string | null
+  /** Code serveur : AFFECTEE, EN_COURS, CONTROLE, CLOTUREE. */
+  status?: string | null
+  startDate?: string | null
+  endDate?: string | null
+  budget: number
+  fuel: number
+  expenses: number
+  total: number
+  budgetRatio?: number | null
+}
+
+export interface CostReport {
+  from?: string | null
+  to?: string | null
+  generatedAt: string
+  totals: CostLine
+  expensesByCategory: Partial<Record<ExpenseCategory, number>>
+  byVehicle: CostLine[]
+  bySite: CostLine[]
+  byMonth: CostLine[]
+  missions: MissionCost[]
+}
+
+/** Synthèse de flotte : l'état du parc à l'instant de la demande. */
+export interface FleetReport {
+  generatedAt: string
+  fleet: {
+    total: number
+    available: number
+    immobilized: number
+    availabilityRate: number
+    withoutDriver: number
+  }
+  missions: { total: number; active: number; completed: number; overdue: number; totalBudget: number }
+  drivers: { total: number; available: number }
+  alerts: Record<string, number>
+}

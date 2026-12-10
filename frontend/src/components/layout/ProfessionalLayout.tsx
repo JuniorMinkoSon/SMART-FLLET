@@ -68,7 +68,7 @@ const BASE_NAV: NavSection[] = [
   {
     title: 'Ressources',
     items: [
-      { to: '/conducteurs', label: 'Conducteurs', Icon: Users },
+      { to: '/conducteurs', label: 'Opérateurs', Icon: Users },
       { to: '/carburant', label: 'Carburant', Icon: Fuel },
       { to: '/depenses', label: 'Dépenses', Icon: BarChart3 },
     ],

@@ -32,7 +32,7 @@ const VEHICLE_STATUS: Record<string, VehicleStatus> = {
   HORS_SERVICE: 'hors_service',
 }
 
-const MISSION_STATUS: Record<string, MissionStatus> = {
+export const MISSION_STATUS: Record<string, MissionStatus> = {
   AFFECTEE: 'affectee',
   EN_COURS: 'en_cours',
   CONTROLE: 'controle',
