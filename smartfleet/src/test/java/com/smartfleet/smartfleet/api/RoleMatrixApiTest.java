@@ -146,6 +146,7 @@ class RoleMatrixApiTest {
             route("GET", "/api/maintenances", null, READ),
             route("GET", "/api/reports", null, READ),
             route("GET", "/api/reports/export/csv", null, READ),
+            route("GET", "/api/reports/costs", null, READ),
             route("GET", "/api/audit", null, EnumSet.of(ADMIN)),
             route("GET", "/api/audit/me", null, ALL),
             route("GET", "/api/audit/mission/{mission}", null, READ),
@@ -250,7 +251,7 @@ class RoleMatrixApiTest {
     @DisplayName("La direction générale charge toutes les données de sa vue de synthèse")
     void vueDeSynthese() throws Exception {
         for (String path : List.of("/api/vehicles", "/api/missions", "/api/drivers", "/api/alerts",
-            "/api/fuel-entries", "/api/inspections", "/api/maintenances", "/api/reports",
+            "/api/fuel-entries", "/api/inspections", "/api/maintenances", "/api/reports", "/api/reports/costs",
             "/api/expenses")) {
             mvc.perform(get(path).header("Authorization", tokens.get(DG)))
                 .andExpect(status().isOk());
@@ -275,7 +276,7 @@ class RoleMatrixApiTest {
     }
 
     @Test
-    @DisplayName("Création de compte : opérateur renvoyé vers Conducteurs, rôle inconnu refusé")
+    @DisplayName("Création de compte : opérateur renvoyé vers Opérateurs, rôle inconnu refusé")
     void rolesDeCompte() throws Exception {
         String base = "{\"email\":\"x-" + tag().toLowerCase() + "@matrice.test\","
             + "\"password\":\"motdepasse\",\"name\":\"X\",\"role\":\"";

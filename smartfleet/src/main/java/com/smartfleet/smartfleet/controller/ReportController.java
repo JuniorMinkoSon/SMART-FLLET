@@ -1,8 +1,11 @@
 package com.smartfleet.smartfleet.controller;
 
+import com.smartfleet.smartfleet.dto.CostReportResponse;
 import com.smartfleet.smartfleet.dto.FleetReportResponse;
+import com.smartfleet.smartfleet.service.CostReportService;
 import com.smartfleet.smartfleet.service.ReportService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,12 +28,27 @@ import java.util.Map;
 public class ReportController {
 
     private final ReportService reportService;
+    private final CostReportService costReportService;
 
     /** Synthèse consolidée : flotte, missions, conducteurs, carburant, alertes. */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<FleetReportResponse> getReports() {
         return ResponseEntity.ok(reportService.buildReport());
+    }
+
+    /**
+     * Coûts d'exploitation d'une période, par engin, chantier, mois et mission
+     * (CDC §5.6). Bornes incluses, au format AAAA-MM-JJ ; sans borne, depuis
+     * l'origine.
+     */
+    @GetMapping("/costs")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
+    public ResponseEntity<CostReportResponse> getCosts(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return ResponseEntity.ok(costReportService.build(from, to));
     }
 
     /**

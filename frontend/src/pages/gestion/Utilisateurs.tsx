@@ -101,7 +101,7 @@ function NewAccountForm({
           ))}
         </select>
         <span className="muted small">
-          Un opérateur se crée depuis l’écran <Link to="/conducteurs">Conducteurs</Link>, qui enregistre
+          Un opérateur se crée depuis l’écran <Link to="/conducteurs">Opérateurs</Link>, qui enregistre
           aussi sa fiche et ses habilitations.
         </span>
       </div>

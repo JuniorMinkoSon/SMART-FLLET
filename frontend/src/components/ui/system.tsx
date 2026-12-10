@@ -221,19 +221,23 @@ export function ListTable({
   columns: { key: string; label: string; numeric?: boolean }[]
   children: ReactNode
 }) {
+  // Le panneau masque ce qui dépasse : sans ce conteneur, les dernières
+  // colonnes d'un tableau large étaient coupées, sans moyen de les voir.
   return (
-    <table className="list-table">
-      <thead>
-        <tr>
-          {columns.map((c) => (
-            <th key={c.key} className={c.numeric ? 'cell-num' : undefined} scope="col">
-              {c.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
+    <div className="list-table-scroll">
+      <table className="list-table">
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c.key} className={c.numeric ? 'cell-num' : undefined} scope="col">
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   )
 }
 

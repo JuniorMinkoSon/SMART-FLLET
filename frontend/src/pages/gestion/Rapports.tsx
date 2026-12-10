@@ -1,35 +1,52 @@
 import { useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
-import { EXPENSE_CATEGORY_LABELS } from '@/types'
-import { Download, FileText, Printer } from 'lucide-react'
+import { useCostReport, useFleetReport } from '@/hooks/useReports'
+import { Blank, Cell, ListTable, Panel, Row, SelectField, Tile, TileGrid, Toolbar } from '@/components/ui'
+import { formatDateTime, formatFCFA } from '@/utils/format'
+import { todayIso } from '@/utils/expenses'
 import {
-  MISSION_STATUS_LABELS,
-  VEHICLE_STATUS_LABELS,
-} from '@/types'
+  costTable,
+  displayCell,
+  expenseTable,
+  fleetTable,
+  fuelTable,
+  missionCostTable,
+  numericColumn,
+  printableHtml,
+  reportPeriods,
+  synthesisTable,
+  toCsv,
+} from '@/utils/reports'
+import type { ReportTable } from '@/utils/reports'
+import { Download, FileText, Fuel, Printer, Receipt, Wallet, Wrench } from 'lucide-react'
 
-type ReportType = 'global' | 'flotte' | 'missions' | 'carburant' | 'depenses'
+type ReportType =
+  | 'synthese'
+  | 'engins'
+  | 'chantiers'
+  | 'mois'
+  | 'missions'
+  | 'flotte'
+  | 'carburant'
+  | 'depenses'
 
 const REPORT_LABELS: Record<ReportType, string> = {
-  global: 'Rapport global du parc',
-  flotte: 'Rapport flotte',
-  missions: 'Rapport missions',
-  carburant: 'Rapport carburant',
-  depenses: 'Rapport dépenses',
+  synthese: 'Synthèse direction',
+  engins: 'Coûts par engin',
+  chantiers: 'Coûts par chantier',
+  mois: 'Coûts par mois',
+  missions: 'Budget et coût réel des missions',
+  flotte: 'État du parc',
+  carburant: 'Pleins',
+  depenses: 'Dépenses',
 }
 
-interface ReportTable {
-  headers: string[]
-  rows: (string | number)[][]
-}
-
-function csvEscape(value: string | number): string {
-  const s = String(value)
-  return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
+/** Rapports calculés par le serveur ; les autres reprennent les listes chargées. */
+const SERVER_REPORTS: ReportType[] = ['synthese', 'engins', 'chantiers', 'mois', 'missions']
+const COST_TILES: ReportType[] = ['synthese', 'engins', 'chantiers', 'mois']
 
 function downloadCsv(filename: string, table: ReportTable) {
-  const lines = [table.headers, ...table.rows].map((r) => r.map(csvEscape).join(';'))
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob([toCsv(table)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -38,185 +55,188 @@ function downloadCsv(filename: string, table: ReportTable) {
   URL.revokeObjectURL(url)
 }
 
-function openPrintablePdf(title: string, table: ReportTable) {
+function openPrintable(title: string, subtitle: string, table: ReportTable) {
   const win = window.open('', '_blank')
   if (!win) return
-  const logoUrl = `${window.location.origin}/logo-smartfleet.png`
-  const date = new Date().toLocaleDateString('fr-FR', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  })
-  win.document.write(`<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8" />
-<title>${title} — Smart Fleet</title>
-<style>
-  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1d29; margin: 32px; }
-  .head { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #f5a300; padding-bottom: 14px; }
-  .head img { height: 48px; }
-  .head h1 { font-size: 20px; margin: 0; }
-  .head .sub { color: #6b7280; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 12px; }
-  th { background: #101528; color: #fff; text-align: left; padding: 8px 10px; }
-  td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; }
-  tr:nth-child(even) td { background: #f8f9fb; }
-  .foot { margin-top: 24px; color: #6b7280; font-size: 11px; text-align: center; }
-</style>
-</head>
-<body>
-  <div class="head">
-    <img src="${logoUrl}" alt="Smart Fleet" />
-    <div>
-      <h1>${title}</h1>
-      <div class="sub">Smart Fleet — Génie Sélect · Généré le ${date}</div>
-    </div>
-  </div>
-  <table>
-    <thead><tr>${table.headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
-    <tbody>${table.rows
-      .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)
-      .join('')}</tbody>
-  </table>
-  <div class="foot">Document généré par Smart Fleet — gestion de flotte Génie Sélect / LocaConnecté</div>
-  <script>window.onload = function () { window.print() }</script>
-</body>
-</html>`)
+  win.document.write(
+    printableHtml({ title, subtitle, table, logoUrl: `${window.location.origin}/logo-smartfleet.png` }),
+  )
   win.document.close()
 }
 
 export function Rapports() {
-  const { vehicles, drivers, missions, fuelEntries, expenses } = useFleetStore()
-  const [type, setType] = useState<ReportType>('global')
+  const { vehicles, missions, fuelEntries, expenses } = useFleetStore()
+  const today = todayIso()
+  const periods = useMemo(() => reportPeriods(today), [today])
 
-  const table = useMemo<ReportTable>(() => {
+  const [type, setType] = useState<ReportType>('synthese')
+  const [periodKey, setPeriodKey] = useState(periods[0].key)
+  const period = periods.find((p) => p.key === periodKey) ?? periods[0]
+  const dated = type !== 'flotte'
+
+  const costs = useCostReport(period.from, period.to)
+  const fleet = useFleetReport()
+  const fromServer = SERVER_REPORTS.includes(type)
+  const loading = fromServer && (costs.loading || (type === 'synthese' && fleet.loading))
+  const error = fromServer ? costs.error ?? (type === 'synthese' ? fleet.error : null) : null
+
+  const table = useMemo<ReportTable | null>(() => {
     switch (type) {
       case 'flotte':
-        return {
-          headers: ['Code', 'Type', 'Nom', 'Immatriculation', 'Statut', 'Km', 'Heures moteur', 'Carburant (%)', 'État'],
-          rows: vehicles.map((v) => [
-            v.code,
-            v.type,
-            v.name,
-            v.plate,
-            VEHICLE_STATUS_LABELS[v.status],
-            v.km,
-            v.engineHours,
-            v.fuelLevel,
-            v.condition,
-          ]),
-        }
-      case 'missions':
-        return {
-          headers: ['Code', 'Chantier', 'Client', 'Engin', 'Conducteur', 'Début', 'Fin', 'Budget (FCFA)', 'Statut'],
-          rows: missions.map((m) => [
-            m.code,
-            m.site,
-            m.client ?? '-',
-            vehicles.find((v) => v.id === m.vehicleId)?.code ?? m.vehicleId,
-            drivers.find((d) => d.id === m.driverId)?.name ?? m.driverId,
-            m.startDate,
-            m.endDate,
-            m.budget.toLocaleString('fr-FR'),
-            MISSION_STATUS_LABELS[m.status],
-          ]),
-        }
+        return fleetTable(vehicles)
       case 'carburant':
-        return {
-          headers: ['Date', 'Engin', 'Mission', 'Litres', 'Montant (FCFA)', 'Station', 'Km'],
-          rows: fuelEntries.map((f) => [
-            f.date,
-            vehicles.find((v) => v.id === f.vehicleId)?.code ?? f.vehicleId,
-            f.missionId ?? '-',
-            f.liters,
-            f.amount.toLocaleString('fr-FR'),
-            f.station ?? '-',
-            f.km ?? '-',
-          ]),
-        }
+        return fuelTable(fuelEntries, vehicles, missions, period)
       case 'depenses':
-        return {
-          headers: ['Date', 'Catégorie', 'Libellé', 'Engin', 'Mission', 'Montant (FCFA)'],
-          rows: expenses.map((e) => [
-            e.date,
-            EXPENSE_CATEGORY_LABELS[e.category] ?? e.category,
-            e.label,
-            e.vehicleCode ?? vehicles.find((v) => v.id === e.vehicleId)?.code ?? e.vehicleId,
-            e.missionCode ?? '-',
-            e.amount.toLocaleString('fr-FR'),
-          ]),
-        }
-      default: {
-        const totalFuel = fuelEntries.reduce((s, f) => s + f.amount, 0)
-        const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0)
-        return {
-          headers: ['Indicateur', 'Valeur'],
-          rows: [
-            ['Engins total', vehicles.length],
-            ['Engins disponibles', vehicles.filter((v) => v.status === 'disponible').length],
-            ['Engins en mission', vehicles.filter((v) => v.status === 'en_mission').length],
-            ['Engins en maintenance', vehicles.filter((v) => v.status === 'maintenance').length],
-            ['Conducteurs', drivers.length],
-            ['Missions total', missions.length],
-            ['Missions en cours', missions.filter((m) => m.status === 'en_cours').length],
-            ['Missions clôturées', missions.filter((m) => m.status === 'cloturee').length],
-            ['Dépenses carburant (FCFA)', totalFuel.toLocaleString('fr-FR')],
-            ['Dépenses totales (FCFA)', totalExpenses.toLocaleString('fr-FR')],
-          ],
-        }
-      }
+        return expenseTable(expenses, vehicles, period)
     }
-  }, [type, vehicles, drivers, missions, fuelEntries, expenses])
+    const c = costs.data
+    if (!c) return null
+    switch (type) {
+      case 'engins':
+        return costTable(c.byVehicle, c.totals, 'Engin', 'Type')
+      case 'chantiers':
+        return costTable(c.bySite, c.totals, 'Chantier', 'Détail')
+      case 'mois':
+        return costTable(c.byMonth, c.totals, 'Mois')
+      case 'missions':
+        return missionCostTable(c.missions)
+      default:
+        return synthesisTable(fleet.data, c, period.label)
+    }
+  }, [type, vehicles, missions, fuelEntries, expenses, period, costs.data, fleet.data])
 
   const title = REPORT_LABELS[type]
-  const slug = `rapport-${type}-${new Date().toISOString().slice(0, 10)}`
+  const subtitle = [
+    dated ? period.label : 'État à la date du jour',
+    `Smart Fleet — Génie Sélect · Généré le ${formatDateTime(new Date().toISOString())}`,
+  ].join(' · ')
+  const slug = `rapport-${type}${dated ? `-${period.key}` : ''}-${today}`
+  const ready = !loading && !error && table !== null
 
   return (
-    <div>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div style={{ minWidth: 260 }}>
-            <label className="small strong muted" htmlFor="report-type">Type de rapport</label>
-            <select
-              id="report-type"
-              value={type}
-              onChange={(e) => setType(e.target.value as ReportType)}
-              style={{ width: '100%' }}
-            >
-              {(Object.keys(REPORT_LABELS) as ReportType[]).map((t) => (
-                <option key={t} value={t}>{REPORT_LABELS[t]}</option>
-              ))}
-            </select>
+    <div className="page">
+      <div className="page-head">
+        <div className="page-head-text">
+          <h1>Rapports</h1>
+          <div className="page-head-sub">
+            Coûts par engin, par chantier et par période ; état du parc. Export CSV ou PDF.
           </div>
-          <button className="btn btn-primary" onClick={() => downloadCsv(`${slug}.csv`, table)}>
-            <Download size={16} /> Télécharger CSV
+        </div>
+        <div className="page-head-actions">
+          <button
+            className="btn btn-primary"
+            disabled={!ready || table.rows.length === 0}
+            onClick={() => table && downloadCsv(`${slug}.csv`, table)}
+          >
+            <Download size={16} />
+            CSV
           </button>
-          <button className="btn btn-secondary" onClick={() => openPrintablePdf(title, table)}>
-            <Printer size={16} /> Exporter PDF
+          <button
+            className="btn btn-secondary"
+            disabled={!ready || table.rows.length === 0}
+            onClick={() => table && openPrintable(title, subtitle, table)}
+          >
+            <Printer size={16} />
+            Imprimer ou PDF
           </button>
         </div>
       </div>
 
-      <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <FileText size={18} />
-          <span className="strong">{title}</span>
-          <span className="muted small">{table.rows.length} lignes</span>
+      <Toolbar>
+        <SelectField value={type} onChange={(v) => setType(v as ReportType)} label="Rapport">
+          {(Object.keys(REPORT_LABELS) as ReportType[]).map((t) => (
+            <option key={t} value={t}>
+              {REPORT_LABELS[t]}
+            </option>
+          ))}
+        </SelectField>
+        {dated && (
+          <SelectField value={periodKey} onChange={setPeriodKey} label="Période">
+            {periods.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </SelectField>
+        )}
+      </Toolbar>
+
+      {COST_TILES.includes(type) && costs.data && !costs.loading && !costs.error && (
+        <div style={{ marginBottom: 'var(--sp-5)' }}>
+          <TileGrid>
+            <Tile Icon={Fuel} tone="warning" value={formatFCFA(costs.data.totals.fuel)} label="Carburant" hint="Pleins" />
+            <Tile Icon={Receipt} value={formatFCFA(costs.data.totals.expenses)} label="Dépenses saisies" />
+            <Tile
+              Icon={Wrench}
+              tone="info"
+              value={formatFCFA(costs.data.totals.workshop)}
+              label="Atelier"
+              hint="Interventions clôturées"
+            />
+            <Tile Icon={Wallet} tone="success" value={formatFCFA(costs.data.totals.total)} label="Coût d’exploitation" hint={period.label} />
+          </TileGrid>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>{table.headers.map((h) => <th key={h}>{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {table.rows.map((r, i) => (
-                <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
+      )}
+
+      {error ? (
+        <div className="notice is-danger" role="alert">
+          <span>
+            Rapport indisponible : {error}{' '}
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                costs.reload()
+                fleet.reload()
+              }}
+            >
+              Réessayer
+            </button>
+          </span>
         </div>
-      </div>
+      ) : (
+        <Panel
+          flush
+          title={title}
+          footer={
+            ready ? (
+              <span>
+                {table.rows.length} ligne{table.rows.length > 1 ? 's' : ''} · {dated ? period.label : 'à la date du jour'}
+              </span>
+            ) : undefined
+          }
+        >
+          {loading || !table ? (
+            <Blank Icon={FileText} title="Calcul du rapport…" text="Les chiffres arrivent du serveur." />
+          ) : table.rows.length === 0 ? (
+            <Blank
+              Icon={FileText}
+              title={`Rien à afficher — ${dated ? period.label : 'parc vide'}`}
+              text={dated ? 'Choisissez une période plus large.' : 'Aucun engin dans le parc.'}
+            />
+          ) : (
+            <ListTable
+              columns={table.columns.map((c, i) => ({ key: String(i), label: c.label, numeric: numericColumn(c) }))}
+            >
+              {[...table.rows, ...(table.footer ? [table.footer] : [])].map((r, i) => {
+                const isTotal = Boolean(table.footer) && i === table.rows.length
+                return (
+                  <Row key={i}>
+                    {r.map((v, j) => {
+                      const col = table.columns[j]
+                      const shown = displayCell(v, col.kind)
+                      return (
+                        <Cell key={j} label={col.label} numeric={numericColumn(col)} primary={j === 0 || isTotal}>
+                          {isTotal && shown === '—' ? '' : shown}
+                        </Cell>
+                      )
+                    })}
+                  </Row>
+                )
+              })}
+            </ListTable>
+          )}
+        </Panel>
+      )}
     </div>
   )
 }

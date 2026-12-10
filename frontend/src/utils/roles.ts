@@ -60,7 +60,7 @@ export function validateNewAccount(input: NewAccountInput): string | null {
   if (input.password.length < 8) return 'Le mot de passe provisoire doit contenir au moins 8 caractères.'
   if (!input.role) return 'Choisissez un rôle.'
   if (!ACCOUNT_ROLES.includes(input.role)) {
-    return "Un opérateur se crée depuis l'écran Conducteurs, avec sa fiche et ses habilitations."
+    return "Un opérateur se crée depuis l'écran Opérateurs, avec sa fiche et ses habilitations."
   }
   return null
 }

@@ -502,3 +502,120 @@ d'un engin) est levé.
 | O14 | **Les migrations ne correspondent pas au code.** Table `drivers` sans `user_id`, `license_type`, `vehicle_categories` ; `skills` en JSON au lieu de texte. Avec Flyway et la validation du schéma (configuration MySQL du `docker-compose`), le serveur ne démarre pas. Préexistant ; vérifié sur H2 en mode MySQL, pas sur un vrai MySQL | Migration de rattrapage dans la mission « déploiement », testée sur MySQL |
 | O15 | Les coûts par engin, mission et période sont calculés dans le navigateur à partir des listes complètes ; pas d'API de synthèse (CDC §5.6) | Module Rapports |
 | O16 | Page Carburant : « Volume ce mois » et « Coût ce mois » additionnent tous les pleins depuis l'origine (même défaut que D3) | Module Rapports |
+
+---
+
+## Module 5 — Rapports (branche `feat/rapports`)
+
+Branche construite sur celle du module Dépenses (PR #4).
+
+CDC §5.6 : une vue de synthèse pour la direction et le suivi des coûts,
+« dépenses cumulées par engin, par chantier et par période ».
+
+### Ce qui a été livré
+
+- Côté serveur, nouvelle route `GET /api/reports/costs?from=&to=` : coûts de
+  la période (carburant, dépenses, atelier) par engin, par chantier, par mois,
+  et budget face au coût réel de chaque mission active sur la période.
+  Chaque regroupement répartit exactement le total.
+- Écran Rapports refait, avec un choix de période (mois en cours, mois
+  précédent, année en cours, année précédente, depuis le début) et huit
+  rapports : synthèse direction, coûts par engin, par chantier, par mois,
+  budget et coût réel des missions, état du parc, pleins, dépenses.
+- Synthèse direction : état du parc, des missions, des opérateurs et des
+  alertes à l'instant (route `/api/reports`, jusque-là jamais appelée par
+  l'interface), puis coûts et budgets de la période.
+- Exports CSV et impression (PDF) sur les huit rapports, avec ligne de total.
+
+### Règles métier vérifiées
+
+| Règle | Résultat |
+|---|---|
+| Un plein compte à sa date de saisie, une dépense à sa date, l'atelier à la clôture | Mêmes règles que l'écran Dépenses |
+| Intervention d'atelier non clôturée ou sans coût | Non comptée |
+| Coûts sans mission (dépenses hors mission, atelier) | Regroupés sous « Hors chantier », en dernier |
+| Engin sans coût sur la période | Listé à zéro : un engin qui ne coûte rien ne travaille peut-être pas |
+| Mission qui déborde de la période | Listée avec son coût complet, celui qui se compare au budget |
+| Somme des lignes de chaque regroupement | Égale au total (vérifié par test, avec et sans période) |
+| Période incohérente, date mal écrite | 400 `INVALID_PERIOD`, 400 `INVALID_PARAMETER` |
+
+### Droits par rôle (API)
+
+`RoleMatrixApiTest` couvre maintenant **47 routes**.
+
+| Action | Admin | Chef de projet | Opérateur | DG |
+|---|---|---|---|---|
+| Coûts de la période (`/api/reports/costs`) | ✅ | ✅ | 403 | ✅ |
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend (`mvnw test`) | 185 | 190 | 190 réussis, 0 échec |
+| Frontend (`vitest run`) | 73 | 87 | 87 réussis, 0 échec |
+| Typage, build | OK | OK | aucune erreur |
+| Lint | 1 avertissement | 1 avertissement | inchangé, hors module |
+
+Nouveaux tests :
+
+- `CostReportApiTest` (4) : un mois, deux mois avec dépassement de budget,
+  cohérence des regroupements sur l'année et sans période, refus des périodes
+  invalides. Jeu d'essai daté de 2031, hors des données de démonstration.
+- `RoleMatrixApiTest` : la nouvelle route, et sa lecture par la DG.
+- `reports.test.ts` (14) : cellules CSV (nombres, formules neutralisées,
+  guillemets), fichier complet, échappement de la page imprimable, périodes
+  (janvier, février bissextile), tableaux de coûts, de missions, synthèse,
+  pleins et dépenses de la période.
+
+### Recette manuelle
+
+Serveur démarré avec le jar sur une base vide. Jeu d'essai : mission MS-0001
+(ENG-001, budget 150 000 FCFA, deux pleins pour 84 000, péage de 3 500),
+mission MS-0002 (ENG-003, budget 50 000, location de 80 000) dont le chantier
+s'appelle `<b>Cocody</b> =1+1`, une intervention clôturée sur ENG-002
+(85 000), un lavage le mois précédent (7 000).
+
+1. DG, synthèse direction de décembre : 8 engins, 88 % de disponibilité,
+   carburant 84 000, dépenses 83 500, atelier 85 000, coût d'exploitation
+   252 500 FCFA, dont péage 3 500 et location 80 000 ; 2 missions,
+   1 en dépassement. Identique à la réponse du serveur.
+2. Coûts par chantier : Yopougon 87 500, puis `<b>Cocody</b> =1+1` affiché
+   tel quel (le HTML n'est pas interprété), « Hors chantier » 85 000 en
+   dernier, total 252 500.
+3. Le tableau dépassait de son panneau : dernière colonne coupée, sans
+   défilement (anomalie P8). Corrigé, puis vérifié.
+4. Budget et coût réel : MS-0001 87 500 (58 %), MS-0002 80 000 (160 %),
+   total 167 500 pour 200 000 de budget (84 %).
+5. Coûts par mois, année 2026 : douze mois, novembre à 7 000, décembre à
+   252 500, total 259 500.
+6. État du parc : le choix de période disparaît, l'état est celui du jour.
+7. Page Carburant : « chiffres de décembre 2026 ».
+
+L'échappement de la page imprimable et la neutralisation des formules CSV
+sont vérifiés par les tests unitaires : l'impression ouvre la boîte de
+dialogue du navigateur, que la recette n'a pas pilotée.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| P1 | **Injection de code dans l'impression (PDF)** : les données (chantier, libellé, station…) étaient écrites telles quelles dans une page de la même origine que l'application. Un nom de chantier contenant du HTML y aurait exécuté un script, avec accès au jeton de session stocké dans le navigateur. Constaté à la lecture du code | Tout est échappé ; test avec un script dans le titre et dans une cellule |
+| P2 | Export CSV : un texte commençant par `=`, `+`, `-` ou `@` devenait une formule à l'ouverture dans Excel | Préfixé d'une apostrophe, qui le garde en texte |
+| P3 | Aucun coût par engin ni par chantier, aucune période (CDC §5.6) ; la route de synthèse du serveur n'était jamais appelée | Route des coûts, choix de période, synthèse serveur |
+| P4 | « Dépenses totales » ne comptait ni le carburant ni l'atelier | Coût d'exploitation complet, détail par source |
+| P5 | CSV : montants écrits avec des espaces (« 150 000 »), donc lus comme du texte par Excel ; dates des pleins au format technique, mission sous forme d'identifiant | Nombres bruts, dates AAAA-MM-JJ, codes de mission |
+| P6 | Page Carburant : « Volume ce mois » et « Coût ce mois » additionnaient tous les pleins depuis l'origine (point O16) | Mois en cours seulement, nommé dans l'en-tête |
+| P7 | « Conducteur(s) » restait dans le menu, le titre de l'écran, la liste des missions et les rapports | « Opérateur(s) », comme partout depuis le module 3 |
+| P8 | Tableaux larges coupés à droite, sans défilement, sur tous les écrans de liste ; trouvée pendant la recette | Défilement horizontal |
+
+Le point O15 du module 4 (pas d'API de synthèse des coûts) est levé. Les
+écrans Dépenses et tableau de bord gardent leur calcul dans le navigateur,
+avec les mêmes règles.
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O17 | Un plein est daté de sa saisie : saisi en retard, il compte le jour de la saisie (aucun champ date) | À arbitrer avec la mission « interface mobile » |
+| O18 | L'export CSV du serveur (`/api/reports/export/csv`) n'est utilisé par aucun écran | Conservé pour un usage externe ; à retirer si personne ne s'en sert |
+

@@ -16,6 +16,7 @@ import {
   Toolbar,
 } from '@/components/ui'
 import { formatDate, formatFCFA, formatNumber } from '@/utils/format'
+import { monthKey, monthLabel, todayIso } from '@/utils/expenses'
 import { AlertTriangle, Coins, Fuel, Gauge, Plus, Truck } from 'lucide-react'
 
 const COLUMNS = [
@@ -40,8 +41,12 @@ export function Carburant() {
   const [addOpen, setAddOpen] = useState(false)
   const [form, setForm] = useState({ vehicleId: '', liters: '', amount: '', station: '', km: '' })
 
-  const totalLiters = fuelEntries.reduce((s, f) => s + f.liters, 0)
-  const totalAmount = fuelEntries.reduce((s, f) => s + f.amount, 0)
+  // Le mois en cours seulement : les tuiles disaient « ce mois » mais
+  // additionnaient tous les pleins depuis l'origine.
+  const month = monthKey(todayIso())
+  const monthEntries = fuelEntries.filter((f) => f.date && monthKey(f.date) === month)
+  const totalLiters = monthEntries.reduce((s, f) => s + f.liters, 0)
+  const totalAmount = monthEntries.reduce((s, f) => s + f.amount, 0)
 
   const consumptionPerHour = (types: string[]) => {
     let liters = 0
@@ -105,7 +110,7 @@ export function Carburant() {
       <div className="page-head">
         <div className="page-head-text">
           <h1>Carburant</h1>
-          <div className="page-head-sub">Suivi des ravitaillements du mois</div>
+          <div className="page-head-sub">Suivi des ravitaillements — chiffres de {monthLabel(month)}</div>
         </div>
         {canAct && (
           <div className="page-head-actions">

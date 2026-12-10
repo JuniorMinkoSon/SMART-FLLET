@@ -281,6 +281,10 @@
    Chaque cellule porte son libellé via data-label pour la vue carte.
    -------------------------------------------------------------------------- */
 
+.list-table-scroll {
+  overflow-x: auto;
+}
+
 .list-table {
   width: 100%;
   border-collapse: collapse;
