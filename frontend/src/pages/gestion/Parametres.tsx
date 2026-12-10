@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/store/authStore'
 import { VehicleStatus } from '@/types'
 import { StatusBadge } from '@/components/ui'
+import { roleLabel } from '@/utils/roles'
 
 const STATUS_ORDER: VehicleStatus[] = [
   'disponible',
@@ -35,13 +36,7 @@ export function Parametres() {
         </div>
         <div className="stat-row">
           <span className="muted">Rôle</span>
-          <span>
-            {user?.role === 'admin'
-              ? 'Administrateur'
-              : user?.role === 'gestionnaire'
-                ? 'Gestionnaire de flotte'
-                : 'Conducteur'}
-          </span>
+          <span>{roleLabel(user?.role)}</span>
         </div>
       </div>
 

@@ -109,7 +109,7 @@ public class DriverController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<DriverResponse>> getAllDrivers() {
         return ResponseEntity.ok(driverService.getAllDrivers().stream()
             .map(DriverResponse::from)
@@ -117,7 +117,7 @@ public class DriverController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<DriverResponse> getDriver(@PathVariable String id) {
         return driverService.getDriverById(id)
             .map(DriverResponse::from)

@@ -61,7 +61,7 @@ public class AuditController {
 
     /** Deroulement d'une mission — utilise par la fiche mission. */
     @GetMapping("/mission/{missionId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<AuditEventResponse>> byMission(@PathVariable String missionId) {
         return ResponseEntity.ok(auditService.findByMission(missionId).stream()
             .map(AuditEventResponse::from)

@@ -58,7 +58,7 @@ public class InspectionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<InspectionDtos.Response>> list(
         @RequestParam(required = false) String vehicleId,
         @RequestParam(required = false) String missionId

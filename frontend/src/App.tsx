@@ -27,19 +27,33 @@ import { DriverProfil } from '@/pages/conducteur/DriverProfil'
 import { DriverHistorique } from '@/pages/conducteur/DriverHistorique'
 import { CounterForm } from '@/pages/conducteur/CounterForm'
 import { UserRole } from '@/types'
+import { homeFor, MANAGER_ROLES, OFFICE_ROLES } from '@/utils/roles'
 
 function RequireRole({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
   const user = useAuthStore((s) => s.user)
   if (!user) return <Navigate to="/login" replace />
   if (!roles.includes(user.role)) {
-    return <Navigate to={user.role === 'conducteur' ? '/conducteur' : '/dashboard'} replace />
+    return <Navigate to={homeFor(user.role)} replace />
   }
   return <>{children}</>
 }
 
-function Managed({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Écran de l'espace de gestion. Par défaut réservé aux profils qui agissent
+ * (administrateur, chef de projet) ; les écrans de consultation passent
+ * OFFICE_ROLES pour s'ouvrir aussi à la direction générale.
+ */
+function Managed({
+  title,
+  children,
+  roles = MANAGER_ROLES,
+}: {
+  title: string
+  children: ReactNode
+  roles?: UserRole[]
+}) {
   return (
-    <RequireRole roles={['admin', 'gestionnaire']}>
+    <RequireRole roles={roles}>
       <ProfessionalLayout title={title}>{children}</ProfessionalLayout>
     </RequireRole>
   )
@@ -60,19 +74,19 @@ export function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        <Route path="/dashboard" element={<Managed title="Tableau de bord"><Dashboard /></Managed>} />
-        <Route path="/flotte" element={<Managed title="Flotte"><Flotte /></Managed>} />
-        <Route path="/flotte/:id" element={<Managed title="Fiche engin"><FicheEngin /></Managed>} />
-        <Route path="/missions" element={<Managed title="Missions"><Missions /></Managed>} />
+        <Route path="/dashboard" element={<Managed title="Tableau de bord" roles={OFFICE_ROLES}><Dashboard /></Managed>} />
+        <Route path="/flotte" element={<Managed title="Flotte" roles={OFFICE_ROLES}><Flotte /></Managed>} />
+        <Route path="/flotte/:id" element={<Managed title="Fiche engin" roles={OFFICE_ROLES}><FicheEngin /></Managed>} />
+        <Route path="/missions" element={<Managed title="Missions" roles={OFFICE_ROLES}><Missions /></Managed>} />
         <Route path="/missions/nouvelle" element={<Managed title="Créer une mission"><MissionWizard /></Managed>} />
-        <Route path="/missions/:id" element={<Managed title="Mission"><MissionDetail /></Managed>} />
+        <Route path="/missions/:id" element={<Managed title="Mission" roles={OFFICE_ROLES}><MissionDetail /></Managed>} />
         <Route path="/controles" element={<Managed title="Départs & retours"><Controles /></Managed>} />
         <Route path="/atelier" element={<Managed title="Atelier"><Maintenance /></Managed>} />
         <Route path="/conducteurs" element={<Managed title="Conducteurs"><Conducteurs /></Managed>} />
-        <Route path="/carburant" element={<Managed title="Carburant"><Carburant /></Managed>} />
-        <Route path="/depenses" element={<Managed title="Dépenses"><Depenses /></Managed>} />
-        <Route path="/alertes" element={<Managed title="Alertes"><Alertes /></Managed>} />
-        <Route path="/rapports" element={<Managed title="Rapports"><Rapports /></Managed>} />
+        <Route path="/carburant" element={<Managed title="Carburant" roles={OFFICE_ROLES}><Carburant /></Managed>} />
+        <Route path="/depenses" element={<Managed title="Dépenses" roles={OFFICE_ROLES}><Depenses /></Managed>} />
+        <Route path="/alertes" element={<Managed title="Alertes" roles={OFFICE_ROLES}><Alertes /></Managed>} />
+        <Route path="/rapports" element={<Managed title="Rapports" roles={OFFICE_ROLES}><Rapports /></Managed>} />
         <Route
           path="/utilisateurs"
           element={
@@ -83,7 +97,7 @@ export function App() {
             </RequireRole>
           }
         />
-        <Route path="/parametres" element={<Managed title="Paramètres"><Parametres /></Managed>} />
+        <Route path="/parametres" element={<Managed title="Paramètres" roles={OFFICE_ROLES}><Parametres /></Managed>} />
 
         <Route path="/conducteur" element={<DriverOnly><DriverHome /></DriverOnly>} />
         <Route path="/conducteur/mission" element={<DriverOnly><DriverMission /></DriverOnly>} />
@@ -97,7 +111,7 @@ export function App() {
           path="*"
           element={
             <Navigate
-              to={!user ? '/' : user.role === 'conducteur' ? '/conducteur' : '/dashboard'}
+              to={!user ? '/' : homeFor(user.role)}
               replace
             />
           }

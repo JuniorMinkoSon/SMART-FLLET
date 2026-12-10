@@ -110,7 +110,7 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
           </div>
           {faults.length > 0 && (
             <p className="muted small" style={{ marginTop: 10, textAlign: 'left' }}>
-              Défaut signalé ({faults.join(', ')}) : votre gestionnaire en est informé.
+              Défaut signalé ({faults.join(', ')}) : votre chef de projet en est informé.
             </p>
           )}
           <button className="btn btn-primary btn-block btn-lg" style={{ marginTop: 16 }} onClick={() => navigate('/conducteur')}>

@@ -56,8 +56,17 @@ public class DataSeeder implements CommandLineRunner {
         userRepository.save(User.builder()
             .email("gestion@smartfleet.com")
             .password(passwordEncoder.encode("gestion123"))
-            .name("Gestionnaire de flotte")
+            .name("Chef de projet")
             .role(UserRole.GESTIONNAIRE)
+            .enabled(true)
+            .build());
+
+        // Direction générale : consultation seule.
+        userRepository.save(User.builder()
+            .email("dg@smartfleet.com")
+            .password(passwordEncoder.encode("direction123"))
+            .name("Direction générale")
+            .role(UserRole.DG)
             .enabled(true)
             .build());
 

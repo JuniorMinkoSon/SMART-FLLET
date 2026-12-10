@@ -46,7 +46,7 @@ public class MissionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<MissionResponse>> getAllMissions() {
         return ResponseEntity.ok(missionService.getAllMissions().stream()
             .map(MissionResponse::from).toList());

@@ -28,7 +28,7 @@ public class ReportController {
 
     /** Synthèse consolidée : flotte, missions, conducteurs, carburant, alertes. */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<FleetReportResponse> getReports() {
         return ResponseEntity.ok(reportService.buildReport());
     }
@@ -41,7 +41,7 @@ public class ReportController {
      * s'ouvre sur une seule colonne et les accents sont illisibles.
      */
     @GetMapping(value = "/export/csv", produces = "text/csv")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<byte[]> exportCsv() {
         FleetReportResponse report = reportService.buildReport();
         StringBuilder csv = new StringBuilder("﻿");
