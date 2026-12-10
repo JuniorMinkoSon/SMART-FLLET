@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import type { CostLine, CostReport, Expense, FleetReport, FuelEntry, Mission, Vehicle } from '@/types'
 import {
@@ -66,6 +69,22 @@ describe('Impression', () => {
     expect(html).not.toContain('<img src=x')
     expect(html).toContain('&lt;img src=x onerror=&quot;alert(document.cookie)&quot;&gt;')
     expect(escapeHtml(`a&b<'"`)).toBe('a&amp;b&lt;&#39;&quot;')
+  })
+
+  it('le script d’impression est autorisé par la politique de sécurité de nginx', () => {
+    const html = printableHtml({
+      title: 'Rapport',
+      subtitle: 'décembre 2026',
+      table: { columns: [{ label: 'Chantier', kind: 'text' }], rows: [['Cocody']] },
+      logoUrl: 'http://localhost/logo.png',
+    })
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
+    expect(scripts).toHaveLength(1)
+    // Un script modifié sans mettre à jour le hash : la page s’ouvre, mais la
+    // boîte d’impression ne vient plus, sans erreur visible.
+    const hash = createHash('sha256').update(scripts[0]).digest('base64')
+    const conf = readFileSync(resolve(__dirname, '../../nginx-security-headers.conf'), 'utf8')
+    expect(conf).toContain(`'sha256-${hash}'`)
   })
 
   it('affiche montants, pourcentages, dates et cases vides', () => {

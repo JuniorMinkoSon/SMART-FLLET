@@ -13,6 +13,9 @@ Aucune carte bancaire n'est demandée et **aucune de ces formules n'expire** —
 c'est précisément pourquoi la base n'est pas hébergée chez Render, dont le
 PostgreSQL gratuit est supprimé au bout de 30 jours, données comprises.
 
+Autre possibilité : un serveur à soi (ou un poste pour la recette) avec
+Docker, décrite en partie 6. Elle fait tourner la même base PostgreSQL.
+
 Les blueprints sont dans le dépôt (`render.yaml`, `vercel.json`). L'ordre des
 trois étapes compte, chacune ayant besoin de la précédente : la base existe
 avant l'API qui s'y connecte, et l'API a une adresse avant que l'interface ne
@@ -95,9 +98,10 @@ le jeu de départ **uniquement si la table des utilisateurs est vide** :
 
 | Compte | Mot de passe | Rôle |
 |---|---|---|
-| `admin@smartfleet.com` | `admin123` | ADMIN |
-| `gestion@smartfleet.com` | `gestion123` | GESTIONNAIRE |
-| `conducteur@smartfleet.com` | `conduct123` | CONDUCTEUR |
+| `admin@smartfleet.com` | `admin123` | ADMIN (administrateur) |
+| `gestion@smartfleet.com` | `gestion123` | GESTIONNAIRE (chef de projet) |
+| `dg@smartfleet.com` | `direction123` | DG (direction générale, lecture seule) |
+| `conducteur@smartfleet.com` | `conduct123` | CONDUCTEUR (opérateur) |
 | `jean@smartfleet.com` | `jean123` | CONDUCTEUR |
 | `awa@smartfleet.com` | `awa123` | CONDUCTEUR |
 | `bamba@smartfleet.com` | `bamba123` | CONDUCTEUR |
@@ -162,6 +166,93 @@ le maillon précédent est cassé :
 
 ---
 
+## 6. Variante : un serveur avec Docker
+
+Tout tient sur une machine : la base PostgreSQL, l'API et l'interface, servie
+par nginx qui relaie `/api` vers l'API. Aucun compte chez un hébergeur, aucune
+mise en veille. Il faut une machine avec Docker (Docker Desktop sous Windows ou
+macOS, Docker Engine sous Linux), 2 Go de mémoire libre et un accès à Internet
+pour la première construction.
+
+### Installer
+
+```bash
+git clone https://github.com/JuniorMinkoSon/SMART-FLLET.git
+cd SMART-FLLET
+cp .env.example .env
+# Dans .env, renseigner POSTGRES_PASSWORD (mot de passe long). Sans lui, le
+# compose refuse de démarrer.
+docker compose up -d --build
+```
+
+La première construction télécharge les dépendances de Maven et de npm dans
+les images : une dizaine de minutes sur une connexion lente (mesuré en recette).
+Les suivantes réutilisent ce qui n'a pas changé : 1 à 2 minutes. Un
+téléchargement coupé en route est retenté automatiquement, trois fois.
+
+L'application répond sur `http://<serveur>:8081` (port réglable par
+`FRONTEND_PORT`). L'API n'est publiée que sur la machine elle-même
+(`http://127.0.0.1:9090/actuator/health`), et la base ne l'est pas du tout.
+
+### Vérifier
+
+```bash
+docker compose ps
+# trois services « healthy » : db, backend, frontend
+```
+
+Puis le parcours de la partie 5, à l'adresse du serveur.
+
+### Sauvegarder et restaurer la base
+
+Le CDC (§7) demande une sauvegarde périodique. La base vit dans le volume
+Docker `smartfleet_smartfleet-db` : elle survit à `docker compose down` et aux
+mises à jour, mais pas à `docker compose down -v` ni à la perte du disque.
+
+Sauvegarde, dans un fichier à copier hors du serveur :
+
+```bash
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/sauvegarde.dump'
+docker compose cp db:/tmp/sauvegarde.dump ./smartfleet-AAAA-MM-JJ.dump
+```
+
+Restauration, qui remplace le contenu de la base par celui du fichier :
+
+```bash
+docker compose stop backend
+docker compose cp ./smartfleet-AAAA-MM-JJ.dump db:/tmp/restauration.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner /tmp/restauration.dump'
+docker compose start backend
+```
+
+Le fichier est écrit dans le conteneur puis copié : une redirection
+(`pg_dump ... > fichier`) abîme la sauvegarde sous Windows PowerShell, qui
+réencode ce qu'il reçoit.
+
+Pour une sauvegarde quotidienne, planifier les deux commandes de sauvegarde
+(cron sous Linux, Planificateur de tâches sous Windows ; `-T` les rend
+utilisables sans terminal) et copier les fichiers sur une autre machine. Une sauvegarde restée sur le serveur disparaît avec lui.
+
+### Mettre à jour
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Les données restent dans le volume. Le schéma est mis à jour par Hibernate au
+démarrage de l'API (voir « Points connus »).
+
+### HTTPS
+
+Le compose sert l'application en HTTP. Exposé sur Internet, il doit passer
+derrière un proxy qui ajoute le chiffrement (CDC §7 : connexions chiffrées) :
+Caddy, Traefik, ou le nginx de l'hébergeur, avec un certificat Let's Encrypt.
+Sur un réseau d'entreprise fermé, le HTTP seul reste une décision à prendre
+avec le client.
+
+---
+
 ## Points connus
 
 **Render s'endort après 15 min sans trafic.** La requête suivante prend ~50 s,
@@ -184,11 +275,25 @@ surveiller avant longtemps. Les conditions d'un hébergeur gratuit peuvent
 évoluer — c'est la raison d'être des variables `POSTGRES_*` : changer de
 fournisseur ne demande que quatre valeurs, pas une modification du code.
 
-**Flyway est désactivé.** Les cinq migrations (`V001` à `V005`) sont écrites mais
-ne sont jamais jouées : c'est Hibernate qui construit le schéma. Ce
-fonctionnement est celui qui a été vérifié de bout en bout, mais il ne versionne
-pas le schéma — une modification d'entité s'applique en silence à la base de
-production. C'est le premier chantier à traiter avant une exploitation réelle.
+**Flyway est désactivé, et le schéma n'est pas versionné.** C'est Hibernate qui
+construit et complète le schéma au démarrage (`JPA_DDL_AUTO=update`), en ligne
+comme avec Docker. Ce fonctionnement est vérifié de bout en bout sur
+PostgreSQL, mais une modification d'entité s'applique en silence à la base de
+production, et une colonne renommée ou supprimée n'est jamais nettoyée. Les
+scripts de `db/migration` (`V001` à `V007`) ont été écrits pour MySQL, ne sont
+joués nulle part et ne décrivent plus le schéma actuel : ils ne peuvent pas
+servir tels quels. Versionner le schéma PostgreSQL est le premier chantier
+avant une exploitation réelle.
+
+**Mettre à jour une base déjà en service.** Une base créée par une version
+antérieure garde les listes de valeurs permises de cette version : rôles des
+comptes, types d'événements du journal. Le mode `update` ne les modifie pas, et
+la base refusait alors le rôle DG, la modification d'un engin ou la saisie
+d'une dépense. Au démarrage, l'API complète elle-même ces listes sur PostgreSQL
+et l'écrit au journal (`Contrainte users_role_check mise a jour : …`). Avant de
+fusionner dans `main` une version qui touche au schéma, sauvegarder la base en
+ligne (`pg_dump` avec l'adresse de connexion Neon, ou une branche de sauvegarde
+dans la console Neon), puis lire le journal de Render après le redéploiement.
 
 **Le jeton d'authentification est un identifiant opaque**, pas un jeton signé :
 il est valide tant qu'il existe côté serveur et ne porte ni expiration ni
