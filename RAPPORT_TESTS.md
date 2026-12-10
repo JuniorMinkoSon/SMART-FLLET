@@ -2,10 +2,130 @@
 
 Ce rapport suit la recette module par module. Chaque pull request ajoute sa
 section : ce qui a été testé, les résultats, les anomalies corrigées et celles
-qui restent ouvertes.
+qui restent ouvertes. La synthèse finale, juste en dessous, fait le bilan de la
+mission.
 
 Référence fonctionnelle : cahier des charges *SmartFleet GenieSelect
 LocaConnecté* (désigné ci-dessous « CDC »).
+
+## Synthèse finale
+
+Bilan au 10 décembre 2026, à la fin de la mission. Les sections par module,
+plus bas, donnent le détail de chaque essai.
+
+### En bref
+
+- Les sept modules de la fiche de mission sont livrés en sept pull requests
+  chaînées (#1 à #7) ; ce rapport arrive avec la #8. Aucune n'est encore
+  relue ni fusionnée.
+- **74 anomalies corrigées**, chacune vérifiée après correction par un test
+  automatisé ou par la recette. Les plus graves :
+  - double réservation d'un engin possible sous accès simultanés (S1) ;
+  - interface opérateur vide, quelle que soit sa mission (C10) ;
+  - dépenses jamais enregistrées (D1) ;
+  - injection de code possible dans l'impression des rapports (P1) ;
+  - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15).
+- **Tests automatisés** : 80 → 212 côté API, 23 → 99 côté interface, tous
+  réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
+  production.
+- **Déploiement** : la pile Docker est vérifiée de bout en bout sur ce poste.
+  La version en ligne (API sur Render, interface sur Vercel) sert encore
+  `main` de septembre : elle recevra les sept modules à la fusion des PR.
+- **Avant une mise en service réelle** : retirer les comptes de démonstration
+  de la base en ligne (O34), versionner le schéma (O24), ajouter l'écran
+  d'annulation et de réaffectation des missions (O19).
+
+### Fiche de mission
+
+| Point de la fiche | État | Détail |
+|---|---|---|
+| Terminer le module Flotte | Fait : fiche complète des engins internes et externes, modification, retrait du parc, remise au parc, suppression | Module 1, PR #1 |
+| Terminer le module Contrôles | Fait : checklist au départ et au retour, enregistrée et contrôlée par le serveur ; compteurs vérifiés | Module 2, PR #2 |
+| Terminer le module Dépenses | Fait : saisie rattachée à l'engin et à la mission, coût réel (pleins + dépenses) face au budget | Module 4, PR #4 |
+| Terminer le module Rapports | Fait : coûts par engin, par chantier et par période ; exports CSV et PDF protégés contre l'injection | Module 5, PR #5 |
+| Brancher les écrans sur le backend | Fait : plus aucune donnée fictive. Revue finale : les 38 adresses d'API appelées par l'interface existent toutes côté serveur | Tous les modules |
+| Corriger les incohérences front/back | Fait, au fil des modules : champs perdus en route (F2), checklist jamais envoyée (C1), refus du serveur affichés comme des succès (C3), engin absent des pleins (D7), assistant de réservation contredit par le serveur (S6), détails d'erreur perdus (S12) | Tous les modules |
+| Vérifier les 4 rôles | Fait : Admin, Chef de projet, Opérateur, DG en consultation seule. La matrice des droits est testée sur 48 routes | Module 3, PR #3 |
+| Vérifier le moteur anti-surbooking | Fait : 8 réservations simultanées du même engin donnent 1 mission et 7 refus, sur H2 comme sur PostgreSQL. Habilitations et indisponibilités contrôlées, écran Planning | Module 6, PR #6 |
+| Vérifier l'interface mobile opérateur | Fait : mission en cours affichée d'abord, horaires réels, formulaires ouverts seulement quand l'étape le permet ; recette sur écran de téléphone (375 × 812) | Module 6, PR #6 |
+| Tests fonctionnels, d'intégration, de régression | Fait : recette manuelle par rôle à chaque module ; tests d'intégration de l'API (application complète, sécurité comprise) ; suites complètes rejouées à chaque module | Sections « Tests automatisés » |
+| Vérifier le déploiement Docker | Fait : PostgreSQL, API et nginx ; sauvegarde et restauration, redémarrage automatique, mise à jour, mise à jour d'une base déjà en service | Module 7, PR #7 |
+
+### Livrables
+
+| Livrable | État |
+|---|---|
+| PR revues | 8 PR ouvertes, chacune construite sur la précédente. Aucune relecture humaine à ce jour ; seul le robot Vercel a commenté, en construisant un aperçu de chaque PR (accès réservé aux membres du projet Vercel) |
+| RAPPORT_TESTS.md | Complet : cette synthèse et une section par module |
+| Version déployée | Pile Docker vérifiée sur ce poste (module 7). En ligne : l'API Render répond (après environ 60 s de réveil, formule gratuite), mais l'API et l'interface Vercel servent `main` de septembre, sans les sept modules |
+
+### Fusionner les PR
+
+1. Relire puis fusionner dans l'ordre : #1 dans `main`, puis #2, et ainsi de
+   suite jusqu'à #8.
+2. Fusionner par « Create a merge commit ». « Squash » et « Rebase » recréent
+   les commits : la PR suivante, qui contient encore les originaux, afficherait
+   en double les changements déjà fusionnés.
+3. Supprimer la branche après chaque fusion : GitHub reporte alors la PR
+   suivante sur `main`.
+4. Render et Vercel redéploient `main` à chaque fusion. Entre la #1 et la #7,
+   la version en ligne n'aurait pas encore la correction I15 : la
+   modification d'un engin y échouerait. Fusionner la série d'un trait, ou
+   suspendre le déploiement automatique de Render le temps des fusions.
+5. Sauvegarder la base en ligne avant la première fusion. Après le
+   redéploiement, le journal de Render doit montrer deux lignes « Contrainte …
+   mise a jour » (DEPLOIEMENT.md, « Mettre à jour une base déjà en service »).
+
+### Couverture du cahier des charges (phase 1)
+
+| CDC | État |
+|---|---|
+| §5.1 Parc et engins | Couvert : fiche interne et externe, contrat de location, statuts, vue calendrier par engin (Planning) |
+| §5.2 Conducteurs et opérateurs | Couvert : fiche, habilitations par catégorie d'engin, vérifiées par le serveur |
+| §5.3 Missions et affectations | Couvert, sauf annulation et réaffectation depuis l'écran (O19) |
+| §5.4 Départs, retours et compteurs | Couvert : compteurs, carburant, checklist, écart calculé |
+| §5.5 Carburant et dépenses | Couvert : consommation en L/100 km et en L/h, coût réel face au budget. Restent la date d'un plein (O17) et la saisie de dépense par l'opérateur (O13) |
+| §5.6 Tableau de bord et alertes | Couvert : vue direction, alertes de maintenance, d'immobilisation et de fin de location, coûts par engin, chantier et période |
+| §7.1 Hébergement et sauvegardes | Hébergement en place ; sauvegarde documentée et testée, pas encore planifiée (O30) |
+| §7.2 Sécurité et accès | Comptes individuels ; quatre profils au lieu de trois, décidé avec le client ; HTTPS fourni par Render et Vercel |
+| §10 Livrables | Application en ligne à mettre à jour (fusion des PR) ; guide d'utilisation absent (O33) |
+
+### Points ouverts
+
+Levés pendant la mission : O1, O2, O3, O4 (décision : quatre rôles), O5, O8,
+O14, O15, O16, O22.
+
+Nouveaux points de la revue finale :
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O31 | `auditStore` : journal tenu dans le navigateur, rempli à chaque étape de mission, jamais affiché ni envoyé au serveur, qui tient le vrai journal | À retirer |
+| O32 | `DOCUMENTATION.html` décrit l'état d'avant la mission : trois rôles, routes `/api/login`, `/departure` et `/arrival` qui n'existent pas | À retirer ou réécrire à partir du README et de DEPLOIEMENT.md |
+| O33 | Aucun guide d'utilisation, livrable prévu par le CDC (§10) | À rédiger pour la formation des utilisateurs |
+| O34 | `render.yaml` laisse `SEED_ENABLED=true` et les mots de passe du jeu d'essai sont publics (README, DEPLOIEMENT.md). La base en ligne, créée avec ce réglage, contient très probablement ces comptes ; non vérifié, pour ne pas s'y connecter | Changer ou supprimer ces comptes, puis passer `SEED_ENABLED` à `false` |
+
+Tous les points encore ouverts, par priorité :
+
+| Priorité | Points |
+|---|---|
+| Avant d'ouvrir l'application aux utilisateurs | **O34** comptes de démonstration ; **O24** schéma à versionner (Flyway) ; **O11** désactivation des comptes, suppression du dernier administrateur ; **O26** en-têtes de sécurité sur Vercel ; **O30** sauvegardes à planifier ; **O25** HTTPS, seulement pour un serveur à soi |
+| Fonctionnel, à planifier | **O19** (avec O7) annuler une mission, changer son opérateur ou son engin ; **O21** alerte de retour en retard ; **O13** dépense saisie par l'opérateur ; **O17** date d'un plein ; **O12** page d'accueil qui annonce des fonctions absentes ; **O33** guide d'utilisation |
+| Technique, sans urgence | **O6** taille du bundle ; **O9** changement d'API de départ et de retour ; **O10** compte DG du jeu d'essai ; **O18** export CSV du serveur inutilisé ; **O20** numérotation des missions ; **O23** réservation à la journée ; **O28** logo de 858 Ko ; **O29** niveau absent du journal ; **O31** journal du navigateur ; **O32** documentation technique obsolète |
+
+### Chiffres par module
+
+| Module | PR | Anomalies corrigées | Tests API | Tests interface |
+|---|---|---|---|---|
+| 1 Flotte | #1 | 8 (F1-F8) | 80 → 112 | 23 → 37 |
+| 2 Contrôles | #2 | 12 (C1-C12) | 112 → 129 | 37 → 52 |
+| 3 Rôles | #3 | 8 (R1-R8) | 129 → 175 | 52 → 59 |
+| 4 Dépenses | #4 | 9 (D1-D9) | 175 → 185 | 59 → 73 |
+| 5 Rapports | #5 | 8 (P1-P8) | 185 → 190 | 73 → 87 |
+| 6 Anti-surbooking et mobile | #6 | 13 (S1-S13) | 190 → 206 | 87 → 98 |
+| 7 Déploiement | #7 | 16 (I1-I16) | 206 → 212 | 98 → 99 |
+| **Total** | | **74** | **212 réussis** | **99 réussis** |
+
+---
 
 ## Environnement de test
 
