@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { ApiError } from '@/services/apiClient'
 
 /**
  * Base de l'API.
@@ -44,7 +45,15 @@ export const useApiStore = create<ApiState>((set, get) => ({
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      throw new Error(body.message || body.error || `Erreur API (${res.status})`)
+      // Une ApiError reste une Error (même message) mais garde le code du
+      // refus et, pour une double réservation, les missions en conflit et les
+      // engins libres : un simple texte les faisait perdre à l'assistant.
+      throw new ApiError(
+        res.status,
+        body.code || `HTTP_${res.status}`,
+        body.message || body.error || `Erreur API (${res.status})`,
+        { conflicts: body.conflicts, alternatives: body.alternatives },
+      )
     }
 
     if (res.status === 204) return undefined as T

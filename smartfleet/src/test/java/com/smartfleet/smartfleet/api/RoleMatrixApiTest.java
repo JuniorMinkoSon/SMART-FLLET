@@ -134,6 +134,7 @@ class RoleMatrixApiTest {
             route("GET", "/api/vehicles/{vehicle}", null, ALL),
             route("GET", "/api/missions", null, READ),
             route("GET", "/api/missions/me", null, EnumSet.of(CONDUCTEUR)),
+            route("GET", "/api/missions/availability?start=2027-07-01&end=2027-07-02", null, READ),
             route("GET", "/api/missions/{mission}", null, ALL),
             route("GET", "/api/drivers", null, READ),
             route("GET", "/api/drivers/{driver}", null, READ),

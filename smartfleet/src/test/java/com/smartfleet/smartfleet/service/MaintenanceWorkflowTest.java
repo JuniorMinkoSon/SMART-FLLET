@@ -73,7 +73,7 @@ class MaintenanceWorkflowTest {
 
         inspectionService = new InspectionService(inspections, maintenances, vehicles, missions, audit,
             Mockito.mock(com.smartfleet.smartfleet.repository.UserRepository.class));
-        maintenanceService = new MaintenanceService(maintenances, vehicles);
+        maintenanceService = new MaintenanceService(maintenances, vehicles, missions);
     }
 
     private Inspection inspect(boolean tyres, boolean brakes, boolean lights, boolean body,

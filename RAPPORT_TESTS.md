@@ -619,3 +619,184 @@ avec les mêmes règles.
 | O17 | Un plein est daté de sa saisie : saisi en retard, il compte le jour de la saisie (aucun champ date) | À arbitrer avec la mission « interface mobile » |
 | O18 | L'export CSV du serveur (`/api/reports/export/csv`) n'est utilisé par aucun écran | Conservé pour un usage externe ; à retirer si personne ne s'en sert |
 
+
+---
+
+## Module 6 — Anti-surbooking et interface mobile (branche `feat/surbooking-mobile`)
+
+Branche construite sur celle du module Rapports (PR #5).
+
+Fiche de mission : « vérifier le moteur anti-surbooking et l'interface mobile
+opérateur ». CDC §5.1 : « une vue calendrier simple par engin et par période,
+pour éviter les doubles affectations » ; §5.2 : catégories d'engins
+autorisées par opérateur.
+
+### Démarche
+
+Le moteur a d'abord été éprouvé par des appels directs à l'API, sur une base
+vide : chevauchements, habilitations, réaffectation, départs, et huit
+créations simultanées du même engin. Le contrôle de chevauchement de base
+était juste (même engin ou même opérateur, un jour commun suffit, une mission
+clôturée libère la période). Les failles trouvées sont listées plus bas
+(S1 à S13), corrigées, puis rejouées.
+
+### Ce qui a été livré
+
+- **Moteur (serveur)** :
+  - réservations verrouillées (engin, opérateur, mission) pendant le contrôle ;
+  - habilitation et indisponibilité de l'opérateur vérifiées à la création
+    et à la réaffectation ;
+  - réaffectation limitée aux missions pas encore parties ;
+  - au départ, l'engin et l'opérateur ne doivent être sur aucune autre
+    mission ;
+  - départ anticipé accepté si la période avancée est libre ;
+  - statuts tenus à jour d'après les missions.
+- **Disponibilités par période** : `GET /api/missions/availability?start=&end=`
+  donne, pour chaque engin et chaque opérateur, s'il est libre, sinon
+  pourquoi et à cause de quelles missions.
+- **Assistant de création** : il propose les engins et les opérateurs libres
+  sur la période saisie, et non plus selon l'état du jour. Chaque
+  indisponibilité est expliquée. Un refus du serveur affiche la mission en
+  cause et les engins libres à la place.
+- **Planning des engins** (nouvel écran, CDC §5.1) : deux semaines, une ligne
+  par engin, une barre par mission, colorée selon son état. Le chef de projet
+  réserve un jour libre d'un clic. La DG le consulte en lecture seule.
+- **Interface mobile opérateur** :
+  - la mission affichée est la bonne ;
+  - prochaines missions et retours en attente de validation ;
+  - période réelle, sans horaires inventés ;
+  - avertissement en cas de départ anticipé ou tardif ;
+  - formulaires de départ et de retour protégés contre une mission dans le
+    mauvais état.
+
+### Règles métier vérifiées
+
+| Règle | Résultat |
+|---|---|
+| Même engin ou même opérateur, un jour commun | 409 `VEHICLE_OVERBOOKED` / `DRIVER_OVERBOOKED`, avec les missions en cause |
+| Huit créations simultanées du même engin, ou du même opérateur | Une mission créée, sept refus 409, aucune erreur serveur |
+| Opérateur non habilité pour le type d'engin (casse ignorée) | 409 `DRIVER_NOT_QUALIFIED`, avec ses habilitations |
+| Opérateur déclaré indisponible | 409 `DRIVER_UNAVAILABLE` |
+| Réaffecter une mission partie | 409 `INVALID_STATE` ; la mission reste en cours |
+| Réaffecter une mission pas encore partie | L'ancien opérateur est libéré, le nouveau réservé |
+| Départ d'un engin encore en mission, ou dont le retour attend sa validation | 409 `VEHICLE_BUSY`, qui nomme la mission |
+| Départ d'un opérateur déjà en mission | 409 `DRIVER_BUSY` |
+| Départ anticipé, période avancée libre | Accepté ; la mission commence le jour du départ |
+| Départ anticipé qui empiète sur une autre réservation | 409, mission inchangée |
+| Retour enregistré | L'opérateur est libre ; l'engin reste pris jusqu'à la validation |
+| Réservation future d'un engin en mission | L'engin reste « en mission » |
+| Validation, ou fin d'atelier, d'un engin réservé ensuite | L'engin repasse « réservé », pas « disponible » |
+| Engins de remplacement proposés | Même type, libres sur la période, même s'ils sont réservés à une autre date |
+| Disponibilités sans dates, ou fin avant début | 400 `MISSING_PARAMETER`, 400 `INVALID_PERIOD` |
+
+### Droits par rôle (API)
+
+`RoleMatrixApiTest` couvre maintenant **48 routes**.
+
+| Action | Admin | Chef de projet | Opérateur | DG |
+|---|---|---|---|---|
+| Disponibilités par période (`/api/missions/availability`) | ✅ | ✅ | 403 | ✅ |
+| Écran Planning | ✅ (réserve) | ✅ (réserve) | — | ✅ (lecture) |
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend (`mvnw test`) | 190 | 206 | 206 réussis, 0 échec |
+| Frontend (`vitest run`) | 87 | 98 | 98 réussis, 0 échec |
+| Typage, build | OK | OK | aucune erreur |
+| Lint | 1 avertissement | 1 avertissement | inchangé, hors module |
+
+Nouveaux tests :
+
+- `MissionOverbookingTest` (+13) : habilitations, indisponibilité, statuts
+  préservés, réaffectation, engin et opérateur déjà partis, libération au
+  retour, départ anticipé (accepté, puis refusé s'il empiète), alternatives
+  par période, disponibilités avec raisons et missions en cause, opérateur
+  libre après son retour.
+- `MissionBookingConcurrencyTest` (2) : huit réservations simultanées du même
+  engin, puis du même opérateur, chacune dans sa propre transaction.
+  **Contre-épreuve** : verrou retiré, les deux tests échouent (deux missions
+  créées pour une seule place) ; verrou remis, ils passent.
+- `RoleMatrixApiTest` : la route des disponibilités.
+- `booking.test.ts` (11) : calcul des jours (changement de mois et d'année,
+  lundi de la semaine), habilitation, mission courante de l'opérateur (en
+  cours avant une mission future créée plus tôt, prochaine mission avant un
+  retour en attente), situation du départ (anticipé, dans la période,
+  tardif), barres du planning (coupées aux bords, sur deux lignes en cas de
+  recouvrement, jours réservés).
+
+### Recette manuelle
+
+Serveur démarré avec le jar sur une base vide. Jeu d'essai : MS-0001 (ENG-002,
+Moussa, du 20 au 22 décembre) créée avant MS-0002 (ENG-001, Moussa, du 10 au
+12, démarrée), MS-0003 (ENG-004, Awa, du 13 au 15).
+
+1. API, scénarios fautifs rejoués : opérateur « Camion » sur une chargeuse
+   refusé ; réaffectation de MS-0002 en cours refusée ; réservation de
+   ENG-001 pour le 25 : il reste « en mission » ; huit créations simultanées
+   sur ENG-006 : une mission, sept refus 409, aucune erreur dans le journal.
+2. Chef de projet, Planning : barres de MS-0002 et MS-0003 aux bons jours,
+   aujourd'hui en surbrillance, missions hors des deux semaines absentes.
+3. Clic sur un jour libre de ENG-002 : l'assistant s'ouvre sur cet engin et
+   ce jour. ENG-002, réservé le 20, est proposé pour les 11 et 12 (l'ancien
+   assistant le grisait). ENG-001 est grisé avec « MS-0002 · Chantier Cocody
+   · du 10 au 12 décembre 2026 ».
+4. ENG-005 (chargeuse) : 2 opérateurs habilités et libres ; Moussa grisé,
+   « Non habilité Chargeuse », avec sa mission en cours.
+5. Pendant le récapitulatif, un administrateur réserve ENG-005 le 11 par
+   l'API. « Créer la mission » : refus affiché avec « Déjà pris : MS-0006 »
+   et ENG-004 proposé ; retour à l'étape Engin, listes rechargées (Awa
+   apparaît alors prise). La première tentative n'affichait que le texte
+   (anomalie S12) : corrigé, puis vérifié.
+6. ENG-004 choisi depuis la proposition, même opérateur : MS-0007 créée,
+   fiche de mission ouverte.
+7. Opérateur, écran de téléphone (375 × 812) : l'accueil montre MS-0002 en
+   cours (et non MS-0001, créée avant), MS-0001 sous « À venir », la période
+   en jours sans horaire.
+8. Retour de MS-0002 : l'écran de fin montre bien MS-0002 (75 km, 7 h,
+   30 %). L'accueil passe à MS-0001, avec l'avertissement « Départ prévu le
+   20 décembre 2026 », et MS-0002 sous « Retours en attente de validation ».
+9. Départ anticipé de MS-0001 : d'abord refusé à tort, MS-0002 rentrée
+   comptant encore pour l'opérateur (anomalie S11). Corrigé, test ajouté,
+   serveur relancé : départ accepté, mission « du 10 au 22 décembre ».
+10. Formulaire de départ rouvert par son lien : « Aucun départ à enregistrer :
+    la mission MS-0001 est en cours ». Ouvert directement avant cela, il
+    reprenait bien les compteurs de l'engin.
+11. DG, Planning : barres et états justes, ni bouton de création ni jour
+    réservable ; « Planning » présent dans son menu.
+
+Aucune erreur dans les journaux du serveur sur l'ensemble de la recette.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| S1 | **Double réservation possible sous accès simultanés.** Huit créations simultanées du même engin sur la même période : une mission, quatre refus, trois erreurs serveur. Le contrôle de chevauchement laissait tout passer ; seul l'unicité du numéro de mission a empêché les doublons, par chance | Verrou sur l'engin et l'opérateur pendant le contrôle ; test de concurrence avec contre-épreuve |
+| S2 | Habilitations non vérifiées par le serveur : un opérateur « Camion » affecté à une chargeuse, un autre à un chariot élévateur ; un opérateur indisponible était aussi accepté | Vérifiées à la création et à la réaffectation (CDC §5.2) |
+| S3 | Réaffecter une mission en cours la remettait à « affectée » : second départ et second contrôle possibles ; l'ancien opérateur restait marqué en mission ; aucune vérification d'habilitation | Réaffectation limitée aux missions pas encore parties ; ancien opérateur libéré |
+| S4 | Deux missions du même engin, ou du même opérateur, pouvaient être en cours ensemble ; un départ trois jours en avance n'était pas confronté au planning | Contrôles au départ ; départ anticipé seulement sur une période libre, qui devient celle de la mission |
+| S5 | Statuts écrasés : une réservation future faisait passer un engin en mission à « réservé » ; la validation d'un retour ou la fin d'un passage à l'atelier le remettait « disponible » malgré une mission à venir | Statuts déduits des missions ouvertes |
+| S6 | Assistant fondé sur l'état du jour : un engin réservé le mois prochain était grisé pour cette semaine, un engin en mission aujourd'hui pour toute date. Les contrôles faits dans le navigateur contredisaient le serveur : savoir-faire au lieu des habilitations, dates comparées comme du texte (chevauchement d'un jour non vu). Les alternatives proposées par le serveur excluaient aussi les engins réservés à une autre date | Disponibilités par période fournies par le serveur ; contrôles du navigateur retirés |
+| S7 | Pas de vue calendrier par engin (CDC §5.1) | Écran Planning |
+| S8 | Mobile : l'accueil prenait la première mission ouverte dans l'ordre de création. Une mission future créée plus tôt masquait celle en cours, et « Démarrer » visait la mauvaise | Mission en cours d'abord, puis la prochaine à partir |
+| S9 | Mobile : horaires « 08:00 → 17:00 » affichés pour toute mission (point O8) | Période et durée réelles |
+| S10 | Mobile : formulaires de départ et de retour ouverts quel que soit l'état de la mission (refus du serveur après toute la saisie). L'écran de fin d'un retour pouvait montrer la mission suivante. Compteurs vides quand le formulaire était ouvert par son lien | Formulaire limité au bon état ; mission fixée à l'ouverture ; compteurs repris à l'arrivée des données |
+| S11 | Un opérateur rentré restait compté sur sa mission jusqu'à la validation du chef de projet : sa mission suivante ne pouvait pas partir. Trouvée pendant la recette | Rentré, l'opérateur est libre ; l'engin reste pris jusqu'à la validation |
+| S12 | Le refus du serveur perdait son code et ses détails en route (missions en cause, engins de remplacement) : l'assistant n'en affichait que le texte. Trouvée pendant la recette | Les erreurs de l'API gardent code et détails |
+| S13 | Paramètre obligatoire absent, ou écriture concurrente refusée par la base : erreur 500 | 400 `MISSING_PARAMETER` ; 409 `CONCURRENT_UPDATE` « réessayez » |
+
+Le point O8 du module 2 est levé.
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O19 | Aucun écran pour annuler une mission ou changer son opérateur (la route de réaffectation est désormais sûre, mais aucun écran ne l'appelle). Une mission créée par erreur garde l'engin réservé ; rejoint O7 | Statut « annulée » et écran de réaffectation, à arbitrer |
+| O20 | Deux créations simultanées sur des engins différents peuvent recevoir le même numéro de mission : la seconde reçoit « réessayez » (409) au lieu d'une erreur 500, mais doit être refaite | Numérotation par séquence |
+| O21 | Une mission en retard (encore en cours après sa date de fin) ne bloque pas une réservation qui commence après cette date. Le départ suivant est bien refusé (`VEHICLE_BUSY`), mais tard | Alerte « retour en retard » |
+| O22 | Verrous vérifiés sur H2 en mode MySQL, pas sur un vrai MySQL (Docker absent) | À rejouer dans la mission « déploiement » |
+| O23 | Les missions se réservent à la journée : deux demi-journées sur le même engin sont impossibles | Conforme au CDC ; à revoir si le besoin apparaît |
+
+La saisie hors connexion sur mobile est hors du périmètre de la phase 1
+(CDC §6) : l'interface opérateur reste une page web adaptée au téléphone.

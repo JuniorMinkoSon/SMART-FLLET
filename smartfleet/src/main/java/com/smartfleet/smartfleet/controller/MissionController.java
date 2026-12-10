@@ -1,5 +1,6 @@
 package com.smartfleet.smartfleet.controller;
 
+import com.smartfleet.smartfleet.dto.AvailabilityResponse;
 import com.smartfleet.smartfleet.dto.CreateMissionRequest;
 import com.smartfleet.smartfleet.dto.MissionResponse;
 import com.smartfleet.smartfleet.dto.ReturnMissionRequest;
@@ -11,11 +12,13 @@ import com.smartfleet.smartfleet.security.SecurityUtil;
 import com.smartfleet.smartfleet.service.MissionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -50,6 +53,18 @@ public class MissionController {
     public ResponseEntity<List<MissionResponse>> getAllMissions() {
         return ResponseEntity.ok(missionService.getAllMissions().stream()
             .map(MissionResponse::from).toList());
+    }
+
+    /**
+     * Engins et opérateurs libres sur une période, avec la raison de chaque
+     * indisponibilité : l'assistant de création s'y fie au lieu de l'état du jour.
+     */
+    @GetMapping("/availability")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
+    public ResponseEntity<AvailabilityResponse> availability(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ResponseEntity.ok(missionService.availability(start, end));
     }
 
     /** Missions du conducteur connecte (ecran mobile operateur). */

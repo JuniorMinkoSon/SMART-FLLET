@@ -384,3 +384,43 @@ export interface FleetReport {
   drivers: { total: number; available: number }
   alerts: Record<string, number>
 }
+
+/** Mission qui occupe déjà un engin ou un opérateur sur la période demandée. */
+export interface BookingConflict {
+  missionId: string
+  missionCode: string
+  site: string
+  startDate: string
+  endDate: string
+  status: string
+}
+
+/** Disponibilité d'un engin sur une période (GET /missions/availability). */
+export interface VehicleSlot {
+  id: string
+  code: string
+  type: string
+  status: string
+  free: boolean
+  /** Raison de l'indisponibilité ; absente si l'engin est libre. */
+  reason: string | null
+  conflicts: BookingConflict[]
+}
+
+/** Disponibilité d'un opérateur sur une période. L'habilitation dépend de l'engin choisi. */
+export interface DriverSlot {
+  id: string
+  name: string
+  status: string
+  vehicleCategories: string[]
+  free: boolean
+  reason: string | null
+  conflicts: BookingConflict[]
+}
+
+export interface Availability {
+  start: string
+  end: string
+  vehicles: VehicleSlot[]
+  drivers: DriverSlot[]
+}

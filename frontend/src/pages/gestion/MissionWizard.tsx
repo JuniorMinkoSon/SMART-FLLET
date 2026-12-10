@@ -1,50 +1,148 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useFleetStore } from '@/store/fleetStore'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
-import { StatusBadge } from '@/components/ui'
-import { formatFCFA, formatPeriod } from '@/utils/format'
-import { Check } from 'lucide-react'
+import { useAvailability } from '@/hooks/useAvailability'
+import { ApiError } from '@/services/apiClient'
+import type { AlternativeVehicle } from '@/services/apiClient'
+import { formatAmount, formatPeriod, formatPeriodDuration } from '@/utils/format'
+import { conflictLabel, isQualified } from '@/utils/booking'
+import { AlertCircle, Check } from 'lucide-react'
+import type { BookingConflict, DriverSlot, VehicleSlot } from '@/types'
 
 const STEPS = ['Mission', 'Engin', 'Opérateur', 'Validation']
 
+/** Refus du serveur, avec les missions en cause et les engins qu'il propose à la place. */
+interface Refusal {
+  message: string
+  conflicts: BookingConflict[]
+  alternatives: AlternativeVehicle[]
+}
+
+/** Un opérateur est proposable s'il est habilité pour l'engin choisi et libre sur la période. */
+function driverChoice(d: DriverSlot, vehicle?: VehicleSlot): { ok: boolean; label: string } {
+  if (d.vehicleCategories.length === 0) return { ok: false, label: 'Habilitations à renseigner' }
+  if (vehicle && !isQualified(d.vehicleCategories, vehicle.type)) {
+    return { ok: false, label: `Non habilité ${vehicle.type}` }
+  }
+  if (!d.free) return { ok: false, label: d.reason ?? 'Indisponible' }
+  return { ok: true, label: vehicle ? `Habilité ${vehicle.type}, libre` : 'Libre' }
+}
+
+function ConflictList({ conflicts }: { conflicts: BookingConflict[] }) {
+  if (conflicts.length === 0) return null
+  return (
+    <span className="option-detail">
+      {conflicts.map((c) => (
+        <span key={c.missionId} className="nowrap">
+          {conflictLabel(c)}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 export function MissionWizard() {
-  const { vehicles, drivers } = useFleetStore()
   const { createMission } = useMissionWorkflow()
   const navigate = useNavigate()
+  // Le planning ouvre l'assistant sur un engin et un jour libres.
+  const [params] = useSearchParams()
   const [step, setStep] = useState(0)
-  const [error, setError] = useState('')
+  const [refusal, setRefusal] = useState<Refusal | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const [site, setSite] = useState('')
   const [client, setClient] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [startDate, setStartDate] = useState(params.get('start') ?? '')
+  const [endDate, setEndDate] = useState(params.get('end') ?? params.get('start') ?? '')
   const [budget, setBudget] = useState('')
-  const [vehicleId, setVehicleId] = useState('')
+  const [vehicleId, setVehicleId] = useState(params.get('vehicleId') ?? '')
   const [driverId, setDriverId] = useState('')
 
-  const selectedVehicle = vehicles.find((v) => v.id === vehicleId)
-  const selectedDriver = drivers.find((d) => d.id === driverId)
+  const periodInverted = !!startDate && !!endDate && endDate < startDate
+  const periodOk = !!startDate && !!endDate && !periodInverted
+  const step1Valid = site.trim() && periodOk && budget !== ''
 
-  const step1Valid = site && startDate && endDate && budget
+  // La disponibilité est celle de la période saisie, pas l'état du jour : un
+  // engin en mission aujourd'hui peut être libre la semaine prochaine.
+  const availability = useAvailability(step > 0 ? startDate : '', step > 0 ? endDate : '')
+  const vehicleSlots = availability.data?.vehicles ?? []
+  const driverSlots = availability.data?.drivers ?? []
+  const vehicle = vehicleSlots.find((v) => v.id === vehicleId)
+  const driver = driverSlots.find((d) => d.id === driverId)
+  const driverOk = driver ? driverChoice(driver, vehicle).ok : false
+
+  const sortedVehicles = [...vehicleSlots].sort(
+    (a, b) => Number(b.free) - Number(a.free) || a.code.localeCompare(b.code),
+  )
+  const sortedDrivers = [...driverSlots]
+    .map((d) => ({ slot: d, choice: driverChoice(d, vehicle) }))
+    .sort((a, b) => Number(b.choice.ok) - Number(a.choice.ok) || a.slot.name.localeCompare(b.slot.name))
+  const freeVehicles = vehicleSlots.filter((v) => v.free).length
+  const freeDrivers = sortedDrivers.filter((d) => d.choice.ok).length
+
+  const chooseVehicle = (id: string) => {
+    setVehicleId(id)
+    setRefusal(null)
+  }
 
   const create = async () => {
+    if (!vehicle || !driver) return
+    setBusy(true)
+    setRefusal(null)
     try {
-      setError('')
       const mission = await createMission({
-        site,
-        client: client || undefined,
-        vehicleId,
-        driverId,
+        site: site.trim(),
+        client: client.trim() || undefined,
+        vehicleId: vehicle.id,
+        driverId: driver.id,
         startDate,
         endDate,
         budget: Number(budget),
       })
       navigate(`/missions/${mission.id}`)
     } catch (err) {
-      setError((err as Error).message)
+      if (err instanceof ApiError) {
+        // Une autre réservation a pu passer depuis l'affichage des listes : on
+        // les recharge et on renvoie à l'étape du choix refusé.
+        setRefusal({
+          message: err.message,
+          conflicts: err.conflicts ?? [],
+          alternatives: err.alternatives ?? [],
+        })
+        availability.reload()
+        if (err.code.startsWith('VEHICLE_')) {
+          setVehicleId('')
+          setStep(1)
+        } else if (err.code.startsWith('DRIVER_')) {
+          setDriverId('')
+          setStep(2)
+        }
+      } else {
+        setRefusal({
+          message: err instanceof Error ? err.message : "La mission n'a pas pu être créée.",
+          conflicts: [],
+          alternatives: [],
+        })
+      }
+    } finally {
+      setBusy(false)
     }
   }
+
+  const loadingOrError =
+    availability.loading ? (
+      <p className="muted">Recherche des disponibilités…</p>
+    ) : availability.error ? (
+      <div className="notice is-danger" role="alert">
+        <AlertCircle size={16} />
+        <span>
+          {availability.error}{' '}
+          <button type="button" className="link-btn" onClick={availability.reload}>
+            Réessayer
+          </button>
+        </span>
+      </div>
+    ) : null
 
   return (
     <div className="page" style={{ maxWidth: 720 }}>
@@ -55,9 +153,37 @@ export function MissionWizard() {
         <h1 className="page-title">Créer une mission</h1>
       </div>
 
-      {error && (
-        <div className="card" style={{ borderLeft: '4px solid var(--red)', padding: 12 }}>
-          <strong style={{ color: 'var(--red)' }}>Erreur :</strong> {error}
+      {refusal && (
+        <div className="notice is-danger" role="alert" style={{ marginBottom: 16 }}>
+          <AlertCircle size={16} />
+          <span>
+            <strong>{refusal.message}</strong>
+            {refusal.conflicts.length > 0 && (
+              <span className="option-detail">
+                {refusal.conflicts.map((c) => (
+                  <span key={c.missionId}>Déjà pris : {conflictLabel(c)}</span>
+                ))}
+              </span>
+            )}
+            {refusal.alternatives.length > 0 && (
+              <span className="option-detail is-row">
+                Libres sur la période :
+                {refusal.alternatives.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className="link-btn"
+                    onClick={() => {
+                      chooseVehicle(a.id)
+                      setStep(1)
+                    }}
+                  >
+                    {a.code}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
         </div>
       )}
 
@@ -101,9 +227,21 @@ export function MissionWizard() {
               </div>
               <div className="field">
                 <label htmlFor="mw-end">Fin</label>
-                <input id="mw-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                <input
+                  id="mw-end"
+                  type="date"
+                  value={endDate}
+                  min={startDate || undefined}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  aria-invalid={periodInverted || undefined}
+                />
               </div>
             </div>
+            {periodInverted && (
+              <p className="error-text" role="alert">
+                La fin précède le début : corrigez l'une des deux dates.
+              </p>
+            )}
             <div className="field">
               <label htmlFor="mw-budget">Budget (FCFA)</label>
               <input
@@ -125,28 +263,41 @@ export function MissionWizard() {
 
         {step === 1 && (
           <>
-            <div className="card-title">Engins disponibles</div>
-            {vehicles.map((v) => {
-              const available = v.status === 'disponible'
-              return (
-                <button
-                  key={v.id}
-                  className={`option-card ${vehicleId === v.id ? 'selected' : ''}`}
-                  disabled={!available}
-                  onClick={() => setVehicleId(v.id)}
-                >
-                  <span>
-                    <strong>{v.code}</strong> — {v.type}
-                  </span>
-                  <StatusBadge status={v.status} />
-                </button>
-              )
-            })}
+            <div className="card-title">Engins — {formatPeriod(startDate, endDate)}</div>
+            {loadingOrError ?? (
+              <>
+                <p className="muted small" style={{ marginBottom: 12 }}>
+                  {freeVehicles} engin{freeVehicles > 1 ? 's' : ''} libre{freeVehicles > 1 ? 's' : ''} sur{' '}
+                  {vehicleSlots.length} pour ces {formatPeriodDuration(startDate, endDate)}.
+                </p>
+                {sortedVehicles.map((v) => (
+                  <button
+                    key={v.id}
+                    className={`option-card ${vehicleId === v.id ? 'selected' : ''}`}
+                    disabled={!v.free}
+                    onClick={() => chooseVehicle(v.id)}
+                  >
+                    <span className="option-main">
+                      <span>
+                        <strong>{v.code}</strong> — {v.type}
+                      </span>
+                      <ConflictList conflicts={v.conflicts} />
+                    </span>
+                    <span
+                      className="small strong nowrap"
+                      style={{ color: v.free ? 'var(--green)' : 'var(--text-3)' }}
+                    >
+                      {v.free ? 'Libre' : v.reason}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
               <button className="btn btn-secondary" onClick={() => setStep(0)}>
                 Retour
               </button>
-              <button className="btn btn-primary" disabled={!vehicleId} onClick={() => setStep(2)}>
+              <button className="btn btn-primary" disabled={!vehicle?.free} onClick={() => setStep(2)}>
                 Continuer
               </button>
             </div>
@@ -155,51 +306,50 @@ export function MissionWizard() {
 
         {step === 2 && (
           <>
-            <div className="card-title">Opérateurs compatibles</div>
-            {drivers.map((d) => {
-              // L'habilitation conditionne l'affectation. Une liste vide signifie
-              // « aucune habilitation déclarée » : l'opérateur n'est pas
-              // sélectionnable, et la raison doit être dite plutôt que laissée
-              // à deviner devant un bouton grisé.
-              const declared = d.vehicleCategories.length > 0
-              const compatible = !selectedVehicle
-                ? declared
-                : d.vehicleCategories.includes(selectedVehicle.type)
-              const available = d.status === 'disponible'
-              return (
-                <button
-                  key={d.id}
-                  className={`option-card ${driverId === d.id ? 'selected' : ''}`}
-                  disabled={!compatible || !available}
-                  onClick={() => setDriverId(d.id)}
-                >
-                  <span>
-                    <strong>{d.name}</strong>
-                    <span className="muted small">
-                      {' — '}
-                      {declared ? d.vehicleCategories.join(', ') : 'aucune habilitation'}
-                    </span>
-                  </span>
-                  <span
-                    className="small strong"
-                    style={{ color: compatible && available ? 'var(--green)' : 'var(--text-3)' }}
+            <div className="card-title">
+              Opérateurs pour {vehicle?.code} — {vehicle?.type}
+            </div>
+            {loadingOrError ?? (
+              <>
+                <p className="muted small" style={{ marginBottom: 12 }}>
+                  {freeDrivers} opérateur{freeDrivers > 1 ? 's' : ''} habilité{freeDrivers > 1 ? 's' : ''} et
+                  libre{freeDrivers > 1 ? 's' : ''} {formatPeriod(startDate, endDate)}.
+                </p>
+                {sortedDrivers.map(({ slot: d, choice }) => (
+                  // L'habilitation conditionne l'affectation : la raison d'un
+                  // refus est dite plutôt que laissée à deviner devant un
+                  // bouton grisé.
+                  <button
+                    key={d.id}
+                    className={`option-card ${driverId === d.id ? 'selected' : ''}`}
+                    disabled={!choice.ok}
+                    onClick={() => {
+                      setDriverId(d.id)
+                      setRefusal(null)
+                    }}
                   >
-                    {!declared
-                      ? 'Habilitations à renseigner'
-                      : !compatible
-                        ? `Habilité : ${d.vehicleCategories.join(', ')}`
-                        : available
-                          ? `${selectedVehicle?.type} — compatible`
-                          : 'Indisponible'}
-                  </span>
-                </button>
-              )
-            })}
+                    <span className="option-main">
+                      <strong>{d.name}</strong>
+                      <span className="muted small">
+                        {d.vehicleCategories.length > 0 ? d.vehicleCategories.join(', ') : 'aucune habilitation'}
+                      </span>
+                      <ConflictList conflicts={d.conflicts} />
+                    </span>
+                    <span
+                      className="small strong nowrap"
+                      style={{ color: choice.ok ? 'var(--green)' : 'var(--text-3)' }}
+                    >
+                      {choice.label}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
               <button className="btn btn-secondary" onClick={() => setStep(1)}>
                 Retour
               </button>
-              <button className="btn btn-primary" disabled={!driverId} onClick={() => setStep(3)}>
+              <button className="btn btn-primary" disabled={!driverOk} onClick={() => setStep(3)}>
                 Continuer
               </button>
             </div>
@@ -222,29 +372,29 @@ export function MissionWizard() {
             <div className="stat-row">
               <span className="muted">Engin</span>
               <strong>
-                {selectedVehicle?.code} — {selectedVehicle?.type}
+                {vehicle?.code} — {vehicle?.type}
               </strong>
             </div>
             <div className="stat-row">
               <span className="muted">Opérateur</span>
-              <strong>{selectedDriver?.name}</strong>
+              <strong>{driver?.name}</strong>
             </div>
             <div className="stat-row">
               <span className="muted">Période</span>
               <strong>
-                {formatPeriod(startDate, endDate)}
+                {formatPeriod(startDate, endDate)} ({formatPeriodDuration(startDate, endDate)})
               </strong>
             </div>
             <div className="stat-row">
               <span className="muted">Budget</span>
-              <strong>{formatFCFA(Number(budget))}</strong>
+              <strong>{formatAmount(Number(budget))}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
-              <button className="btn btn-secondary" onClick={() => setStep(2)}>
+              <button className="btn btn-secondary" onClick={() => setStep(2)} disabled={busy}>
                 Retour
               </button>
-              <button className="btn btn-primary" onClick={create}>
-                Créer la mission
+              <button className="btn btn-primary" onClick={create} disabled={busy || !vehicle || !driverOk}>
+                {busy ? 'Création…' : 'Créer la mission'}
               </button>
             </div>
           </>

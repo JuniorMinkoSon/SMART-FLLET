@@ -89,7 +89,7 @@ interface FleetState {
     startDate: string
     endDate: string
     budget: number
-  }) => Promise<Mission | null>
+  }) => Promise<Mission>
   /**
    * Départ et retour, checklist comprise. Lèvent le message du serveur en cas
    * de refus (compteur qui recule, départ bloqué par un contrôle) : le
@@ -347,28 +347,23 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   createMission: async (data) => {
-    const api = useApiStore.getState()
-    try {
-      const created = await api.fetch<Record<string, unknown>>('/missions', {
-        method: 'POST',
-        body: JSON.stringify({
-          vehicleId: data.vehicleId,
-          driverId: data.driverId,
-          startDate: toDateOnly(data.startDate),
-          endDate: toDateOnly(data.endDate),
-          site: data.site,
-          client: data.client,
-          budget: data.budget,
-        }),
-      })
-      await get().refresh()
-      return toMission(created as never)
-    } catch (err) {
-      // Le serveur refuse une affectation qui chevauche une mission existante :
-      // son message nomme le conflit et doit remonter tel quel.
-      set({ error: describe(err) })
-      return null
-    }
+    // Pas de bandeau global : l'assistant affiche le refus du serveur avec les
+    // missions en conflit et les engins de remplacement qu'il propose. Les
+    // renvoyer comme simple texte faisait perdre ces détails.
+    const created = await useApiStore.getState().fetch<Record<string, unknown>>('/missions', {
+      method: 'POST',
+      body: JSON.stringify({
+        vehicleId: data.vehicleId,
+        driverId: data.driverId,
+        startDate: toDateOnly(data.startDate),
+        endDate: toDateOnly(data.endDate),
+        site: data.site,
+        client: data.client,
+        budget: data.budget,
+      }),
+    })
+    await get().refresh()
+    return toMission(created as never)
   },
 
   recordDeparture: async (missionId, reading) => {

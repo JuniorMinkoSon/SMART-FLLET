@@ -115,6 +115,31 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
+    /** Un paramètre obligatoire manque : c'est la demande qui est incomplète, pas le serveur. */
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(
+            org.springframework.web.bind.MissingServletRequestParameterException ex) {
+        ErrorResponse error = new ErrorResponse("MISSING_PARAMETER",
+            "Paramètre obligatoire manquant : " + ex.getParameterName(), 400, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * Deux enregistrements simultanés se sont gênés : verrou non obtenu, ou
+     * même valeur unique prise au même instant (par exemple deux missions
+     * créées ensemble sur des engins différents reçoivent le même numéro).
+     * La demande peut être refaite ; une erreur 500 laissait croire à une panne.
+     */
+    @ExceptionHandler({org.springframework.dao.ConcurrencyFailureException.class,
+        org.springframework.dao.DataIntegrityViolationException.class})
+    public ResponseEntity<ErrorResponse> handleConcurrentWrite(Exception ex) {
+        log.warn("Ecriture refusee (conflit de donnees) : {}", ex.getMessage());
+        ErrorResponse error = new ErrorResponse("CONCURRENT_UPDATE",
+            "Un autre enregistrement a eu lieu au même moment. Rechargez la page et réessayez.",
+            409, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         // Trace cote serveur, message generique cote client (pas de fuite d'info).
