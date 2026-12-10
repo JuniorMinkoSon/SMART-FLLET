@@ -820,8 +820,8 @@ Le dépôt contenait trois chemins de déploiement :
 
 | Chemin | Base | État constaté |
 |---|---|---|
-| `docker-compose.yml` | H2 (fichier) | L'image de l'API ne se construit pas sur ce poste (D3) ; l'interface n'est jamais « healthy » (D4) ; la base n'est pas celle de la production |
-| `docker-compose-mysql.yml` | MySQL | Inutilisable (D1) |
+| `docker-compose.yml` | H2 (fichier) | L'image de l'API ne se construit pas sur ce poste (I3) ; l'interface n'est jamais « healthy » (I4) ; la base n'est pas celle de la production |
+| `docker-compose-mysql.yml` | MySQL | Inutilisable (I1) |
 | Render + Neon + Vercel (`render.yaml`, `vercel.json`) | PostgreSQL | Décrit dans DEPLOIEMENT.md, mais le code n'avait jamais tourné sur PostgreSQL |
 
 ### Ce qui a été livré
@@ -882,9 +882,9 @@ Le dépôt contenait trois chemins de déploiement :
 Sur ce poste, avec un mot de passe généré pour l'occasion :
 
 1. **Construction** :
-   - l'image d'origine de l'API échoue : téléchargement Maven coupé en route (D3) ;
+   - l'image d'origine de l'API échoue : téléchargement Maven coupé en route (I3) ;
    - la nouvelle se construit en 9 min 33, dont 8 min 46 de dépendances, obtenues au premier essai.
-2. **Démarrage** : l'interface reste « unhealthy » alors que le site répond (D4). Corrigé, puis les trois services sont « healthy ».
+2. **Démarrage** : l'interface reste « unhealthy » alors que le site répond (I4). Corrigé, puis les trois services sont « healthy ».
 3. **23 vérifications HTTP à travers nginx** :
    - page d'accueil et liens directs (`/planning`, `/conducteur/depart`) ;
    - en-têtes de sécurité sur les pages, les fichiers et l'API ;
@@ -897,7 +897,7 @@ Sur ce poste, avec un mot de passe généré pour l'occasion :
    - profil `postgres` actif ;
    - 9 tables créées par Hibernate dans PostgreSQL ;
    - aucune exception dans le journal.
-   - Le tas Java atteignait 6 Go sans plafond (D6) : corrigé, puis vérifié.
+   - Le tas Java atteignait 6 Go sans plafond (I6) : corrigé, puis vérifié.
 5. **Chef de projet, navigateur** :
    - 13 écrans parcourus sous la politique de sécurité : aucune violation ;
    - le script d'impression des rapports est autorisé ; tout autre script en ligne est bloqué.
@@ -920,20 +920,20 @@ Sur ce poste, avec un mot de passe généré pour l'occasion :
 
 | # | Anomalie | Correction |
 |---|---|---|
-| D1 | **Compose MySQL inutilisable** : image `mysql:8.0-alpine` inexistante ; migrations jouées deux fois (montées dans la base et passées par Flyway) et décalées du code (O14) ; port 8080 au lieu de 9090 ; profil `prod` inexistant ; dialecte `MySQL8Dialect` retiré d'Hibernate ; interface sur le port 3000 alors que nginx écoute sur 80 ; secrets en clair | Retiré. Le compose principal passe sur PostgreSQL, le moteur de la production |
-| D2 | **Le code n'avait jamais tourné sur PostgreSQL**, la base de la production : tests et compose sur H2 | Compose sur PostgreSQL ; suite complète passée sur PostgreSQL 16 |
-| D3 | **Construction de l'API fragile** : un téléchargement coupé faisait tout échouer (constaté), et chaque essai retéléchargeait toutes les dépendances. Docker recevait aussi `target/` (jar de 150 Mo) et la base H2 locale | Couche de dépendances, trois essais, `.dockerignore`. Mise à jour en 80 s |
-| D4 | **L'interface n'était jamais « healthy »** : la sonde visait `localhost`, qui désigne l'adresse IPv6 `::1` dans le conteneur, où nginx n'écoute pas. Présent dans le compose d'origine | Sondes sur 127.0.0.1 |
-| D5 | API exécutée en root dans le conteneur | Utilisateur dédié ; l'image seule démarre toujours |
-| D6 | Aucun plafond de mémoire : la JVM se réservait 6 Go sur les 8 de la machine | Plafond 1 Go, tas réglé sur le conteneur |
-| D7 | `index.html` pouvait rester en cache : écran blanc après une mise à jour | `Cache-Control: no-cache` |
-| D8 | Aucun en-tête de sécurité ; version de nginx affichée ; deux en-têtes `Cache-Control` sur les fichiers | En-têtes, politique de sécurité du contenu (testée), version masquée. Un script injecté ne peut ni s'exécuter ni envoyer le jeton de session ailleurs |
-| D9 | Aucune politique de redémarrage : après une panne ou un redémarrage du serveur, l'application restait arrêtée | `restart: unless-stopped`, vérifié |
-| D10 | API publiée sur toutes les interfaces, joignable sans passer par nginx | Publiée sur 127.0.0.1 |
-| D11 | Aucune procédure de sauvegarde (CDC §7) | Procédure documentée, testée sous bash et PowerShell |
-| D12 | Node 20, plus maintenu depuis avril 2026, dans l'image de l'interface | Node 24, comme le poste de développement ; nginx stable |
-| D13 | Profil `dev` qui ne démarre pas (point O3) | Retiré : `dev` reprend la configuration par défaut, qui fonctionne |
-| D14 | Documentation fausse ou absente : README vide ; DEPLOIEMENT.md citait cinq migrations « écrites » et omettait le compte DG ; `.env.example` annonçait un compose sans fichier `.env` | Réécrite et alignée |
+| I1 | **Compose MySQL inutilisable** : image `mysql:8.0-alpine` inexistante ; migrations jouées deux fois (montées dans la base et passées par Flyway) et décalées du code (O14) ; port 8080 au lieu de 9090 ; profil `prod` inexistant ; dialecte `MySQL8Dialect` retiré d'Hibernate ; interface sur le port 3000 alors que nginx écoute sur 80 ; secrets en clair | Retiré. Le compose principal passe sur PostgreSQL, le moteur de la production |
+| I2 | **Le code n'avait jamais tourné sur PostgreSQL**, la base de la production : tests et compose sur H2 | Compose sur PostgreSQL ; suite complète passée sur PostgreSQL 16 |
+| I3 | **Construction de l'API fragile** : un téléchargement coupé faisait tout échouer (constaté), et chaque essai retéléchargeait toutes les dépendances. Docker recevait aussi `target/` (jar de 150 Mo) et la base H2 locale | Couche de dépendances, trois essais, `.dockerignore`. Mise à jour en 80 s |
+| I4 | **L'interface n'était jamais « healthy »** : la sonde visait `localhost`, qui désigne l'adresse IPv6 `::1` dans le conteneur, où nginx n'écoute pas. Présent dans le compose d'origine | Sondes sur 127.0.0.1 |
+| I5 | API exécutée en root dans le conteneur | Utilisateur dédié ; l'image seule démarre toujours |
+| I6 | Aucun plafond de mémoire : la JVM se réservait 6 Go sur les 8 de la machine | Plafond 1 Go, tas réglé sur le conteneur |
+| I7 | `index.html` pouvait rester en cache : écran blanc après une mise à jour | `Cache-Control: no-cache` |
+| I8 | Aucun en-tête de sécurité ; version de nginx affichée ; deux en-têtes `Cache-Control` sur les fichiers | En-têtes, politique de sécurité du contenu (testée), version masquée. Un script injecté ne peut ni s'exécuter ni envoyer le jeton de session ailleurs |
+| I9 | Aucune politique de redémarrage : après une panne ou un redémarrage du serveur, l'application restait arrêtée | `restart: unless-stopped`, vérifié |
+| I10 | API publiée sur toutes les interfaces, joignable sans passer par nginx | Publiée sur 127.0.0.1 |
+| I11 | Aucune procédure de sauvegarde (CDC §7) | Procédure documentée, testée sous bash et PowerShell |
+| I12 | Node 20, plus maintenu depuis avril 2026, dans l'image de l'interface | Node 24, comme le poste de développement ; nginx stable |
+| I13 | Profil `dev` qui ne démarre pas (point O3) | Retiré : `dev` reprend la configuration par défaut, qui fonctionne |
+| I14 | Documentation fausse ou absente : README vide ; DEPLOIEMENT.md citait cinq migrations « écrites » et omettait le compte DG ; `.env.example` annonçait un compose sans fichier `.env` | Réécrite et alignée |
 
 Points levés :
 
