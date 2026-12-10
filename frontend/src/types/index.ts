@@ -212,22 +212,53 @@ export interface FuelEntry {
   date: string
 }
 
-export type ExpenseCategory =
-  | 'Carburant'
-  | 'Maintenance'
-  | 'Péages'
-  | 'Pièces'
-  | 'Location'
-  | 'Autres'
+/**
+ * Postes de dépense du CDC (§5.5). Le carburant n'en fait pas partie : il se
+ * saisit en pleins, avec les litres. Le coût d'une intervention d'atelier est
+ * saisi à sa clôture : le ressaisir ici le compterait deux fois.
+ */
+export type ExpenseCategory = 'PEAGE' | 'LAVAGE' | 'REPARATION' | 'PIECES' | 'LOCATION' | 'AUTRE'
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  'PEAGE', 'LAVAGE', 'REPARATION', 'PIECES', 'LOCATION', 'AUTRE',
+]
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  PEAGE: 'Péage',
+  LAVAGE: 'Lavage',
+  REPARATION: 'Réparation',
+  PIECES: 'Pièces',
+  LOCATION: 'Location d’engin',
+  AUTRE: 'Autre',
+}
 
 export interface Expense {
   id: string
-  vehicleId?: string
+  /** Toujours renseigné : une dépense est rattachée à un engin. */
+  vehicleId: string
+  vehicleCode?: string
   missionId?: string
+  missionCode?: string
   category: ExpenseCategory
   label: string
+  /** Francs CFA. */
   amount: number
+  /** Date de la dépense (AAAA-MM-JJ), qui la range dans sa période. */
   date: string
+  /** Numéro de facture ou de reçu. */
+  reference?: string
+  createdByName?: string
+}
+
+/** Saisie du formulaire, telle que tapée. */
+export interface ExpenseInput {
+  vehicleId: string
+  missionId: string
+  category: ExpenseCategory | ''
+  label: string
+  amount: string
+  date: string
+  reference: string
 }
 
 export type AlertSeverity = 'urgent' | 'attention' | 'info'

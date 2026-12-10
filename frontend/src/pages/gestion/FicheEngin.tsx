@@ -8,8 +8,9 @@ import { useAuthStore } from '@/store/authStore'
 import { Drawer, MissionBadge, Modal, StatusBadge } from '@/components/ui'
 import { VehicleForm } from '@/components/fleet/VehicleForm'
 import { vehicleToInput } from '@/services/adapters'
-import { formatDate, formatDateTime, formatFCFA, formatNumber, formatPeriod } from '@/utils/format'
-import { CHARGE_BEARER_LABELS, RENTAL_RATE_UNIT_LABELS } from '@/types'
+import { formatAmount, formatDate, formatDateTime, formatFCFA, formatNumber, formatPeriod } from '@/utils/format'
+import { CHARGE_BEARER_LABELS, EXPENSE_CATEGORY_LABELS, RENTAL_RATE_UNIT_LABELS } from '@/types'
+import { periodCosts } from '@/utils/expenses'
 import type { Vehicle } from '@/types'
 
 type Tab = 'general' | 'missions' | 'carburant' | 'depenses' | 'historique'
@@ -490,18 +491,34 @@ export function FicheEngin() {
 
       {tab === 'depenses' && (
         <div className="card section" style={{ marginTop: 20 }}>
-          <div className="card-title">Dépenses</div>
+          <div className="card-title">Coût cumulé de l’engin</div>
+          {(() => {
+            const c = periodCosts({ expenses, fuelEntries, maintenances }, '', vehicle.id)
+            return (
+              <>
+                <div className="stat-row"><span className="muted">Carburant</span><span>{formatAmount(c.fuel)}</span></div>
+                <div className="stat-row"><span className="muted">Dépenses saisies</span><span>{formatAmount(c.expenses)}</span></div>
+                <div className="stat-row"><span className="muted">Atelier (interventions clôturées)</span><span>{formatAmount(c.workshop)}</span></div>
+                <div className="stat-row"><span className="strong">Total</span><span className="strong">{formatAmount(c.total)}</span></div>
+              </>
+            )
+          })()}
+          <div className="card-title" style={{ marginTop: 20 }}>Dépenses</div>
           {vExpenses.length ? (
             vExpenses.map((e) => (
               <div className="stat-row" key={e.id}>
                 <span>
-                  {formatDate(e.date)} — {e.label} <span className="muted small">({e.category})</span>
+                  {formatDate(e.date)} — {e.label}{' '}
+                  <span className="muted small">
+                    ({EXPENSE_CATEGORY_LABELS[e.category] ?? e.category}
+                    {e.missionCode ? `, ${e.missionCode}` : ''})
+                  </span>
                 </span>
-                <span>{formatFCFA(e.amount)}</span>
+                <span>{formatAmount(e.amount)}</span>
               </div>
             ))
           ) : (
-            <p className="muted">Aucune dépense.</p>
+            <p className="muted">Aucune dépense saisie.</p>
           )}
         </div>
       )}

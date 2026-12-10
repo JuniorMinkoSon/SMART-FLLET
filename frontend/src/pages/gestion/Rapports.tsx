@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
+import { EXPENSE_CATEGORY_LABELS } from '@/types'
 import { Download, FileText, Printer } from 'lucide-react'
 import {
   MISSION_STATUS_LABELS,
@@ -139,10 +140,10 @@ export function Rapports() {
           headers: ['Date', 'Catégorie', 'Libellé', 'Engin', 'Mission', 'Montant (FCFA)'],
           rows: expenses.map((e) => [
             e.date,
-            e.category,
+            EXPENSE_CATEGORY_LABELS[e.category] ?? e.category,
             e.label,
-            e.vehicleId ? vehicles.find((v) => v.id === e.vehicleId)?.code ?? e.vehicleId : '-',
-            e.missionId ?? '-',
+            e.vehicleCode ?? vehicles.find((v) => v.id === e.vehicleId)?.code ?? e.vehicleId,
+            e.missionCode ?? '-',
             e.amount.toLocaleString('fr-FR'),
           ]),
         }

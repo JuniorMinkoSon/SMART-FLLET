@@ -1,7 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { MissionBadge } from '@/components/ui'
-import { formatFCFA, formatNumber, formatPeriod } from '@/utils/format'
+import { formatAmount, formatDate, formatNumber, formatPeriod } from '@/utils/format'
+import { missionCost } from '@/utils/expenses'
+import { EXPENSE_CATEGORY_LABELS } from '@/types'
 import { AlertTriangle, CheckCircle2, Circle, CircleDot } from 'lucide-react'
 
 const FLOW_STEPS = [
@@ -16,7 +18,7 @@ const FLOW_STEPS = [
 
 export function MissionDetail() {
   const { id } = useParams()
-  const { missions, vehicles, drivers, expenses } = useFleetStore()
+  const { missions, vehicles, drivers, expenses, fuelEntries } = useFleetStore()
   const mission = missions.find((m) => m.id === id)
 
   if (!mission) {
@@ -45,7 +47,10 @@ export function MissionDetail() {
 
   const dep = mission.departure
   const arr = mission.arrival
-  const spent = expenses.filter((e) => e.missionId === mission.id).reduce((s, e) => s + e.amount, 0)
+  // Coût réel : pleins et dépenses de la mission. Seules les dépenses étaient
+  // comptées, et le carburant, premier poste d'un chantier, manquait.
+  const cost = missionCost(mission.id, mission.budget, expenses, fuelEntries)
+  const missionExpenses = expenses.filter((e) => e.missionId === mission.id)
   const current = arr ?? (vehicle ? { km: vehicle.km, engineHours: vehicle.engineHours, fuelLevel: vehicle.fuelLevel } : undefined)
 
   return (
@@ -166,14 +171,45 @@ export function MissionDetail() {
             )}
             <div className="stat-row">
               <span className="muted">Budget prévu</span>
-              <span>{formatFCFA(mission.budget)}</span>
+              <span>{formatAmount(mission.budget)}</span>
             </div>
             <div className="stat-row">
-              <span className="muted">Dépenses réelles</span>
-              <span className="strong" style={{ color: spent > mission.budget ? 'var(--red)' : 'var(--green)' }}>
-                {formatFCFA(spent)}
+              <span className="muted">Carburant</span>
+              <span>{formatAmount(cost.fuel)}</span>
+            </div>
+            <div className="stat-row">
+              <span className="muted">Autres dépenses</span>
+              <span>{formatAmount(cost.expenses)}</span>
+            </div>
+            <div className="stat-row">
+              <span className="muted">Coût réel</span>
+              <span
+                className="strong"
+                style={{ color: mission.budget && cost.total > mission.budget ? 'var(--red)' : 'var(--green)' }}
+              >
+                {formatAmount(cost.total)}
+                {cost.ratio !== undefined && ` (${cost.ratio} % du budget)`}
               </span>
             </div>
+            {mission.budget > 0 && cost.total > mission.budget && (
+              <div className="notice is-danger" role="status" style={{ marginTop: 8 }}>
+                Budget dépassé de {formatAmount(cost.total - mission.budget)}.
+              </div>
+            )}
+            {missionExpenses.length > 0 && (
+              <>
+                <div className="card-title" style={{ marginTop: 16 }}>Dépenses de la mission</div>
+                {missionExpenses.map((e) => (
+                  <div className="stat-row" key={e.id}>
+                    <span className="small">
+                      {formatDate(e.date)} — {e.label}{' '}
+                      <span className="muted">({EXPENSE_CATEGORY_LABELS[e.category] ?? e.category})</span>
+                    </span>
+                    <span>{formatAmount(e.amount)}</span>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         </div>
       </div>

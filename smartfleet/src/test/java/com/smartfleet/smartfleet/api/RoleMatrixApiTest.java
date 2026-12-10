@@ -189,6 +189,12 @@ class RoleMatrixApiTest {
             route("POST", "/api/maintenances/absent/complete", "{}", MANAGE),
             route("POST", "/api/maintenances/absent/cancel", null, MANAGE),
 
+            // Dépenses
+            route("GET", "/api/expenses", null, READ),
+            route("POST", "/api/expenses", "{\"vehicleId\":\"{vehicle}\",\"category\":\"PEAGE\","
+                + "\"label\":\"Péage\",\"amount\":2500,\"date\":\"2026-01-15\"}", MANAGE),
+            route("DELETE", "/api/expenses/absent", null, MANAGE),
+
             // Comptes
             route("POST", "/api/users", "{\"email\":\"cpt-{tag}@matrice.test\",\"password\":\"motdepasse\","
                 + "\"name\":\"Compte\",\"role\":\"DG\"}", EnumSet.of(ADMIN)),
@@ -244,7 +250,8 @@ class RoleMatrixApiTest {
     @DisplayName("La direction générale charge toutes les données de sa vue de synthèse")
     void vueDeSynthese() throws Exception {
         for (String path : List.of("/api/vehicles", "/api/missions", "/api/drivers", "/api/alerts",
-            "/api/fuel-entries", "/api/inspections", "/api/maintenances", "/api/reports")) {
+            "/api/fuel-entries", "/api/inspections", "/api/maintenances", "/api/reports",
+            "/api/expenses")) {
             mvc.perform(get(path).header("Authorization", tokens.get(DG)))
                 .andExpect(status().isOk());
         }

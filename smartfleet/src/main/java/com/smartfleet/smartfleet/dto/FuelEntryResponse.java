@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 public class FuelEntryResponse {
     private String id;
     private String missionId;
+    /** Engin ravitaillé : celui de la mission. L'interface en a besoin pour
+     *  imputer le carburant à l'engin (fiche, filtre par engin, coûts). */
+    private String vehicleId;
     private String driverId;
     private Double quantity;
     private Integer cost;
