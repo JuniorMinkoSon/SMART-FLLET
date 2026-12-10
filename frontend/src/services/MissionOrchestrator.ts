@@ -7,7 +7,7 @@
 
 import { useFleetStore } from '@/store/fleetStore'
 import { useAuditStore } from '@/store/auditStore'
-import type { Mission, Vehicle, Driver, FuelEntry, CounterReading, UserRole } from '@/types'
+import type { Mission, Vehicle, Driver, FuelEntry, ReadingInput, UserRole } from '@/types'
 import { permissionService } from './PermissionService'
 
 interface MissionInput {
@@ -96,7 +96,7 @@ class MissionOrchestrator {
   }
 
   /** PHASE 3 : Départ (mission → en_cours, engin → en_mission) */
-  async startMission(missionId: string, departure: Omit<CounterReading, 'time'>): Promise<Mission> {
+  async startMission(missionId: string, departure: ReadingInput): Promise<Mission> {
     this.requirePermission('mission.start')
     const state = useFleetStore.getState()
     const mission = state.missions.find((m) => m.id === missionId)
@@ -120,7 +120,7 @@ class MissionOrchestrator {
   }
 
   /** PHASE 4 : Retour (mission → controle, engin → controle) */
-  async returnMission(missionId: string, arrival: Omit<CounterReading, 'time'>): Promise<Mission> {
+  async returnMission(missionId: string, arrival: ReadingInput): Promise<Mission> {
     this.requirePermission('mission.return')
     const state = useFleetStore.getState()
     const mission = state.missions.find((m) => m.id === missionId)
@@ -144,7 +144,7 @@ class MissionOrchestrator {
   }
 
   /** PHASE 5 : Validation du retour (→ cloturee, engin → disponible ou maintenance) */
-  async validateReturn(missionId: string, isConform = true): Promise<Mission> {
+  async validateReturn(missionId: string, isConform = true, reason?: string): Promise<Mission> {
     this.requirePermission('mission.validate')
     const state = useFleetStore.getState()
     const mission = state.missions.find((m) => m.id === missionId)
@@ -154,7 +154,7 @@ class MissionOrchestrator {
     }
 
     if (isConform) await state.validateReturn(missionId)
-    else await state.sendToMaintenance(missionId)
+    else await state.sendToMaintenance(missionId, reason)
     useAuditStore.getState().log({
       actor: this.currentActorId,
       action: isConform ? 'mission.validated' : 'mission.maintenance',

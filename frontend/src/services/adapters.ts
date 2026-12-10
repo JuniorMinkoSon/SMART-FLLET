@@ -1,7 +1,7 @@
 import type {
   Vehicle, Driver, Mission, FleetAlert, FuelEntry,
   VehicleStatus, MissionStatus, CounterReading, TimelineEvent, ChecklistState,
-  ChargeBearer, VehicleInput,
+  ChargeBearer, VehicleInput, Inspection, ReadingInput,
 } from '@/types'
 
 /**
@@ -267,14 +267,6 @@ export function toDriver(dto: DriverDto): Driver {
 // Mission
 // ---------------------------------------------------------------------------
 
-/** Liste de contrôle non renseignée : aucun point n'est déclaré vérifié. */
-const UNCHECKED: ChecklistState = {
-  pneus: false,
-  freins: false,
-  eclairage: false,
-  carrosserie: false,
-}
-
 interface MissionDto {
   id: string
   code: string
@@ -333,10 +325,8 @@ function toReading(
     km,
     engineHours: engineHours ?? 0,
     fuelLevel: fuel ?? 0,
-    // Le serveur ne porte pas encore la liste de contrôle. Les points sont
-    // donc rendus à faux, ce qui se lit comme « non vérifié » — et non comme
-    // un contrôle passé avec succès.
-    checklist: UNCHECKED,
+    // La checklist vient du contrôle enregistré avec le relevé : elle est
+    // rattachée ensuite par attachChecks, quand les contrôles sont lisibles.
     time: time ?? '',
   }
 }
@@ -423,4 +413,67 @@ export function toFuelEntry(dto: FuelEntryDto): FuelEntry {
     amount: dto.cost ?? 0,
     station: dto.station ?? undefined,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Contrôles de départ et de retour (CDC §5.4)
+// ---------------------------------------------------------------------------
+
+/** Corps de requête du départ ou du retour. */
+export function toReadingPayload(input: ReadingInput) {
+  const anomaly = input.anomaly?.trim()
+  return {
+    km: input.km,
+    engineHours: input.engineHours,
+    fuel: input.fuelLevel,
+    checklist: {
+      tyresOk: input.checklist.pneus,
+      brakesOk: input.checklist.freins,
+      lightsOk: input.checklist.eclairage,
+      bodyworkOk: input.checklist.carrosserie,
+    },
+    anomaly: anomaly ? anomaly : null,
+  }
+}
+
+function toChecklistState(i: Inspection): ChecklistState {
+  return {
+    pneus: i.tyresOk,
+    freins: i.brakesOk,
+    eclairage: i.lightsOk,
+    carrosserie: i.bodyworkOk,
+  }
+}
+
+/**
+ * Rattache à chaque relevé la checklist du contrôle enregistré avec lui.
+ *
+ * Le serveur enregistre un contrôle « avant départ » et un contrôle « retour
+ * de mission » à chaque passage. Le plus récent l'emporte : un départ refusé
+ * puis repris laisse deux contrôles avant départ, et seul le dernier a
+ * autorisé le départ.
+ */
+export function attachChecks(missions: Mission[], inspections: Inspection[]): Mission[] {
+  if (inspections.length === 0) return missions
+  const latest = (missionId: string, type: Inspection['type']) =>
+    inspections
+      .filter((i) => i.missionId === missionId && i.type === type)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+
+  const withCheck = (r: CounterReading | undefined, i: Inspection | undefined) =>
+    r && i
+      ? {
+          ...r,
+          checklist: toChecklistState(i),
+          result: i.result,
+          anomaly: i.anomaly ?? undefined,
+          inspectorName: i.inspectorName ?? undefined,
+        }
+      : r
+
+  return missions.map((m) => ({
+    ...m,
+    departure: withCheck(m.departure, latest(m.id, 'AVANT_DEPART')),
+    arrival: withCheck(m.arrival, latest(m.id, 'APRES_MISSION')),
+  }))
 }

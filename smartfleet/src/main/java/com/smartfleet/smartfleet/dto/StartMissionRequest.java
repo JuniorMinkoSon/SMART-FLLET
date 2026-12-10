@@ -1,20 +1,10 @@
 package com.smartfleet.smartfleet.dto;
 
-import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
-@Data
+/** Départ de mission : relevé et contrôle avant départ. */
 @NoArgsConstructor
-@AllArgsConstructor
-public class StartMissionRequest {
-    @NotNull
-    private Integer km;
-
-    @NotNull
-    private Integer engineHours;
-
-    @NotNull
-    private Integer fuel;
+@EqualsAndHashCode(callSuper = true)
+public class StartMissionRequest extends MissionReadingRequest {
 }

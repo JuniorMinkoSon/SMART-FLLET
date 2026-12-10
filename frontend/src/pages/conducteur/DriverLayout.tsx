@@ -1,7 +1,8 @@
-import { ReactNode } from 'react'
+import { ReactNode, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Home, ListChecks, Wrench, History, User } from 'lucide-react'
 import { SmartFleetLogo } from '@/components/SmartFleetLogo'
+import { useFleetStore } from '@/store/fleetStore'
 
 const NAV = [
   { to: '/conducteur', label: 'Accueil', Icon: Home, end: true },
@@ -12,6 +13,18 @@ const NAV = [
 ]
 
 export function DriverLayout({ children, title }: { children: ReactNode; title?: string }) {
+  const loadFleet = useFleetStore((s) => s.load)
+  const fleetLoaded = useFleetStore((s) => s.loaded)
+
+  // L'espace conducteur charge ses données comme l'espace de gestion. Ce
+  // chargement n'existait que dans la mise en page de gestion : l'écran du
+  // conducteur restait vide, sans mission ni engin, quelle que soit sa mission.
+  useEffect(() => {
+    if (!fleetLoaded) {
+      void loadFleet()
+    }
+  }, [fleetLoaded, loadFleet])
+
   return (
     <div className="driver-shell">
       <div className="driver-header">

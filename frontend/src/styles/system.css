@@ -733,6 +733,12 @@
   color: var(--yellow-dark);
 }
 
+.notice.is-success {
+  background: var(--green-light);
+  border-left-color: var(--green);
+  color: var(--green-dark);
+}
+
 .notice.is-info {
   background: var(--blue-light);
   border-left-color: var(--blue);
@@ -1193,4 +1199,45 @@
   margin: 0;
   text-align: right;
   font-weight: 600;
+}
+
+/* ------------------------------------------------------------------------
+   Checklist d'état (départ, retour, contrôle) — CDC §5.4
+   ------------------------------------------------------------------------ */
+.check-list { display: flex; flex-direction: column; gap: 8px; }
+.check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.check-label { font-weight: 600; }
+.check-choice { display: flex; gap: 6px; }
+.check-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 92px;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+.check-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+.check-btn.is-ok.is-selected { background: var(--green-light); border-color: var(--green); color: var(--green-dark); }
+.check-btn.is-fault.is-selected { background: var(--orange-light); border-color: var(--orange); color: var(--orange-dark); }
+.check-summary { display: flex; gap: 16px; flex-wrap: wrap; }
+.check-summary > span { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.check-summary .is-ok { color: var(--green-dark); }
+.check-summary .is-fault { color: var(--orange-dark); }
+@media (max-width: 400px) {
+  .check-btn { min-width: 0; padding: 0 10px; }
 }

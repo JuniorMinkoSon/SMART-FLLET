@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import { useApiStore } from './apiStore'
 import { useAuthStore } from './authStore'
-import { toVehicle, toDriver, toMission, toAlert, toFuelEntry, toVehiclePayload } from '@/services/adapters'
+import {
+  toVehicle, toDriver, toMission, toAlert, toFuelEntry, toVehiclePayload, toReadingPayload, attachChecks,
+} from '@/services/adapters'
 import type {
-  Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, CounterReading,
+  Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, ReadingInput,
   Inspection, Maintenance, InspectionType, InspectionResult,
   MaintenanceType, VehicleCondition, VehicleInput, ArchiveVehicleInput,
 } from '@/types'
@@ -85,10 +87,17 @@ interface FleetState {
     endDate: string
     budget: number
   }) => Promise<Mission | null>
-  recordDeparture: (missionId: string, reading: Omit<CounterReading, 'time'>) => Promise<void>
-  recordReturn: (missionId: string, reading: Omit<CounterReading, 'time'>) => Promise<void>
+  /**
+   * Départ et retour, checklist comprise. Lèvent le message du serveur en cas
+   * de refus (compteur qui recule, départ bloqué par un contrôle) : le
+   * formulaire du conducteur l'affiche et reste ouvert.
+   */
+  recordDeparture: (missionId: string, reading: ReadingInput) => Promise<void>
+  recordReturn: (missionId: string, reading: ReadingInput) => Promise<void>
+  /** Validation du retour. Lève le message du serveur en cas de refus. */
   validateReturn: (missionId: string) => Promise<void>
-  sendToMaintenance: (missionId: string) => Promise<void>
+  /** Retour non conforme : ouvre une intervention avec le motif. */
+  sendToMaintenance: (missionId: string, reason?: string) => Promise<void>
   addFuelEntry: (f: Omit<FuelEntry, 'id'>) => Promise<void>
   /** Charge les pleins. Réservé aux rôles de gestion. */
   loadFuelEntries: () => Promise<void>
@@ -105,7 +114,7 @@ interface FleetState {
     result?: InspectionResult
     anomaly?: string
     kmReading?: number
-  }) => Promise<boolean>
+  }) => Promise<void>
 
   scheduleMaintenance: (input: {
     vehicleId: string
@@ -141,20 +150,24 @@ function toDateOnly(value: string): string {
   return value.length > 10 ? value.slice(0, 10) : value
 }
 
-export const useFleetStore = create<FleetState>((set, get) => ({
-  vehicles: [],
-  archivedVehicles: [],
-  drivers: [],
-  missions: [],
-  fuelEntries: [],
-  expenses: [],
-  alerts: [],
-  inspections: [],
-  maintenances: [],
-
+/** État vide : au démarrage, et à chaque changement de compte. */
+const EMPTY = {
+  vehicles: [] as Vehicle[],
+  archivedVehicles: [] as Vehicle[],
+  drivers: [] as Driver[],
+  missions: [] as Mission[],
+  fuelEntries: [] as FuelEntry[],
+  expenses: [] as Expense[],
+  alerts: [] as FleetAlert[],
+  inspections: [] as Inspection[],
+  maintenances: [] as Maintenance[],
   loading: false,
-  error: null,
+  error: null as string | null,
   loaded: false,
+}
+
+export const useFleetStore = create<FleetState>((set, get) => ({
+  ...EMPTY,
 
   load: async () => {
     set({ loading: true, error: null })
@@ -175,6 +188,10 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     // compteurs. Les routes personnelles (`/me`) portent les mêmes données
     // pour la seule personne connectée.
     const isDriver = useAuthStore.getState().user?.role === 'conducteur'
+    const managed = (path: string): Promise<unknown[]> =>
+      isDriver
+        ? Promise.resolve([])
+        : api.fetch<unknown[]>(path).catch(() => [] as unknown[])
 
     try {
       // Les lectures partent ensemble : elles sont indépendantes, et les
@@ -192,18 +209,24 @@ export const useFleetStore = create<FleetState>((set, get) => ({
         isDriver
           ? api.fetch<unknown[]>('/missions/me')
           : api.fetch<unknown[]>('/missions'),
-        // Alertes et pleins ne sont lisibles que par les rôles de gestion :
-        // leur refus ne doit pas vider la flotte pour un conducteur.
-        api.fetch<unknown[]>('/alerts').catch(() => [] as unknown[]),
-        api.fetch<unknown[]>('/fuel-entries').catch(() => [] as unknown[]),
-        api.fetch<unknown[]>('/inspections').catch(() => [] as unknown[]),
-        api.fetch<unknown[]>('/maintenances').catch(() => [] as unknown[]),
+        // Alertes, pleins, contrôles et atelier ne sont lisibles que par les
+        // rôles de gestion : un conducteur ne les demande pas (quatre refus
+        // 403 à chaque chargement), et un refus ne doit pas vider la flotte.
+        managed('/alerts'),
+        managed('/fuel-entries'),
+        managed('/inspections'),
+        managed('/maintenances'),
       ])
 
       set({
         vehicles: (vehicles ?? []).map((v) => toVehicle(v as never)),
         drivers: (drivers ?? []).map((d) => toDriver(d as never)),
-        missions: (missions ?? []).map((m) => toMission(m as never)),
+        // La checklist de chaque départ et retour vient des contrôles, lisibles
+        // par les rôles de gestion seulement.
+        missions: attachChecks(
+          (missions ?? []).map((m) => toMission(m as never)),
+          (inspections ?? []) as Inspection[],
+        ),
         alerts: (alerts ?? []).map((a) => toAlert(a as never)),
         fuelEntries: (fuel ?? []).map((e) => toFuelEntry(e as never)),
         // Contrôles et interventions arrivent déjà au bon format : le serveur
@@ -341,65 +364,40 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   recordDeparture: async (missionId, reading) => {
-    const api = useApiStore.getState()
-    try {
-      await api.fetch(`/missions/${missionId}/start`, {
-        method: 'POST',
-        body: JSON.stringify({
-          km: reading.km,
-          engineHours: reading.engineHours,
-          fuel: reading.fuelLevel,
-        }),
-      })
-      await get().refresh()
-    } catch (err) {
-      set({ error: describe(err) })
-    }
+    // Pas de bandeau global : le formulaire affiche le motif du refus.
+    await useApiStore.getState().fetch(`/missions/${missionId}/start`, {
+      method: 'POST',
+      body: JSON.stringify(toReadingPayload(reading)),
+    }).finally(() =>
+      // Rechargé même après un refus : un départ bloqué par le contrôle a
+      // tout de même immobilisé l'engin.
+      get().refresh(),
+    )
   },
 
   recordReturn: async (missionId, reading) => {
-    const api = useApiStore.getState()
-    try {
-      await api.fetch(`/missions/${missionId}/return`, {
-        method: 'POST',
-        body: JSON.stringify({
-          km: reading.km,
-          engineHours: reading.engineHours,
-          fuel: reading.fuelLevel,
-        }),
-      })
-      await get().refresh()
-    } catch (err) {
-      set({ error: describe(err) })
-    }
+    await useApiStore.getState().fetch(`/missions/${missionId}/return`, {
+      method: 'POST',
+      body: JSON.stringify(toReadingPayload(reading)),
+    })
+    await get().refresh()
   },
 
   validateReturn: async (missionId) => {
-    const api = useApiStore.getState()
-    try {
-      await api.fetch(`/missions/${missionId}/validate`, {
-        method: 'POST',
-        body: JSON.stringify({ isConform: true }),
-      })
-      await get().refresh()
-    } catch (err) {
-      set({ error: describe(err) })
-    }
+    await useApiStore.getState().fetch(`/missions/${missionId}/validate`, {
+      method: 'POST',
+      body: JSON.stringify({ isConform: true }),
+    })
+    await get().refresh()
   },
 
-  sendToMaintenance: async (missionId) => {
-    const api = useApiStore.getState()
-    try {
-      // Un retour non conforme envoie le véhicule en atelier : c'est le serveur
-      // qui en tire les conséquences sur son statut.
-      await api.fetch(`/missions/${missionId}/validate`, {
-        method: 'POST',
-        body: JSON.stringify({ isConform: false }),
-      })
-      await get().refresh()
-    } catch (err) {
-      set({ error: describe(err) })
-    }
+  sendToMaintenance: async (missionId, reason) => {
+    // Le serveur clôt la mission et ouvre l'intervention de l'atelier.
+    await useApiStore.getState().fetch(`/missions/${missionId}/validate`, {
+      method: 'POST',
+      body: JSON.stringify({ isConform: false, reason: reason?.trim() || null }),
+    })
+    await get().refresh()
   },
 
   addFuelEntry: async (f) => {
@@ -445,18 +443,11 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   recordInspection: async (input) => {
-    const api = useApiStore.getState()
-    try {
-      await api.fetch('/inspections', { method: 'POST', body: JSON.stringify(input) })
-      // Un contrôle critique change le statut du véhicule et ouvre une
-      // intervention : le rechargement complet est nécessaire pour que la
-      // flotte et l'atelier reflètent la conséquence.
-      await get().refresh()
-      return true
-    } catch (err) {
-      set({ error: describe(err) })
-      return false
-    }
+    await useApiStore.getState().fetch('/inspections', { method: 'POST', body: JSON.stringify(input) })
+    // Un contrôle critique change le statut du véhicule et ouvre une
+    // intervention : le rechargement complet est nécessaire pour que la
+    // flotte et l'atelier reflètent la conséquence.
+    await get().refresh()
   },
 
   scheduleMaintenance: async (input) => {
@@ -517,3 +508,16 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     set((s) => ({ alerts: s.alerts.map((a) => ({ ...a, read: true })) }))
   },
 }))
+
+/**
+ * Changement de compte : l'état chargé pour le précédent est effacé.
+ *
+ * Sans cela, un conducteur qui se connecte après un gestionnaire sur le même
+ * appareil héritait de toute la flotte chargée pour celui-ci, et son écran
+ * résolvait sa fiche dans une liste qui n'était pas la sienne.
+ */
+useAuthStore.subscribe((state, previous) => {
+  if (state.user?.id !== previous.user?.id) {
+    useFleetStore.setState({ ...EMPTY })
+  }
+})

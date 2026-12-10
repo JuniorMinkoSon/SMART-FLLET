@@ -140,9 +140,25 @@ export interface CounterReading {
   km: number
   engineHours: number
   fuelLevel: number
+  /**
+   * Checklist du contrôle de départ ou de retour. Absente pour les missions
+   * antérieures à son enregistrement : « non renseignée » n'est pas « en défaut ».
+   */
+  checklist?: ChecklistState
+  /** Verdict du contrôle associé, s'il existe. */
+  result?: InspectionResult
+  anomaly?: string
+  inspectorName?: string
+  time: string
+}
+
+/** Relevé saisi par le conducteur au départ ou au retour (CDC §5.4). */
+export interface ReadingInput {
+  km: number
+  engineHours: number
+  fuelLevel: number
   checklist: ChecklistState
   anomaly?: string
-  time: string
 }
 
 export interface TimelineEvent {

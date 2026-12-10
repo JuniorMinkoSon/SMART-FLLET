@@ -71,7 +71,8 @@ class MaintenanceWorkflowTest {
         });
         when(maintenances.findByVehicle_IdAndStatusIn(any(), any())).thenReturn(List.of());
 
-        inspectionService = new InspectionService(inspections, maintenances, vehicles, missions, audit);
+        inspectionService = new InspectionService(inspections, maintenances, vehicles, missions, audit,
+            Mockito.mock(com.smartfleet.smartfleet.repository.UserRepository.class));
         maintenanceService = new MaintenanceService(maintenances, vehicles);
     }
 
@@ -118,6 +119,17 @@ class MaintenanceWorkflowTest {
         void verdictDeclarePrime() {
             // Une carrosserie enfoncée peut être bloquante sur un engin donné.
             var i = inspect(true, true, true, false, InspectionResult.CRITIQUE);
+
+            assertEquals(InspectionResult.CRITIQUE, i.getResult());
+            assertEquals(VehicleStatus.MAINTENANCE, vehicle.getStatus());
+        }
+
+        @Test
+        @DisplayName("Un verdict déclaré n'atténue jamais un défaut de freins")
+        void verdictDeclareNAttenuePas() {
+            // Déclarer « conforme » un engin aux freins en défaut le remettrait
+            // en service sans réparation.
+            var i = inspect(true, false, true, true, InspectionResult.OK);
 
             assertEquals(InspectionResult.CRITIQUE, i.getResult());
             assertEquals(VehicleStatus.MAINTENANCE, vehicle.getStatus());
