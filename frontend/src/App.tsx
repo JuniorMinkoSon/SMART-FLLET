@@ -9,6 +9,7 @@ import { Dashboard } from '@/pages/gestion/Dashboard'
 import { Flotte } from '@/pages/gestion/Flotte'
 import { FicheEngin } from '@/pages/gestion/FicheEngin'
 import { Missions } from '@/pages/gestion/Missions'
+import { Planning } from '@/pages/gestion/Planning'
 import { MissionWizard } from '@/pages/gestion/MissionWizard'
 import { MissionDetail } from '@/pages/gestion/MissionDetail'
 import { Controles } from '@/pages/gestion/Controles'
@@ -78,6 +79,7 @@ export function App() {
         <Route path="/flotte" element={<Managed title="Flotte" roles={OFFICE_ROLES}><Flotte /></Managed>} />
         <Route path="/flotte/:id" element={<Managed title="Fiche engin" roles={OFFICE_ROLES}><FicheEngin /></Managed>} />
         <Route path="/missions" element={<Managed title="Missions" roles={OFFICE_ROLES}><Missions /></Managed>} />
+        <Route path="/planning" element={<Managed title="Planning" roles={OFFICE_ROLES}><Planning /></Managed>} />
         <Route path="/missions/nouvelle" element={<Managed title="Créer une mission"><MissionWizard /></Managed>} />
         <Route path="/missions/:id" element={<Managed title="Mission" roles={OFFICE_ROLES}><MissionDetail /></Managed>} />
         <Route path="/controles" element={<Managed title="Départs & retours"><Controles /></Managed>} />

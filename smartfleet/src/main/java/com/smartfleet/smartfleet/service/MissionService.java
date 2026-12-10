@@ -1,18 +1,28 @@
 package com.smartfleet.smartfleet.service;
 
+import com.smartfleet.smartfleet.dto.AvailabilityResponse;
+import com.smartfleet.smartfleet.dto.DriverResponse;
 import com.smartfleet.smartfleet.dto.MissionReadingRequest;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.exception.ConflictException;
 import com.smartfleet.smartfleet.repository.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +30,7 @@ import java.util.Optional;
 public class MissionService {
 
     private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final MissionRepository missionRepository;
     private final VehicleRepository vehicleRepository;
@@ -28,6 +39,7 @@ public class MissionService {
     private final AuditService auditService;
     private final InspectionService inspectionService;
     private final MaintenanceService maintenanceService;
+    private final EntityManager entityManager;
     private final InspectionRepository inspectionRepository;
     private final MaintenanceRepository maintenanceRepository;
 
@@ -48,7 +60,7 @@ public class MissionService {
         }
         if (end.isBefore(start)) {
             throw new BusinessException("INVALID_PERIOD",
-                "La date de fin doit etre posterieure a la date de debut", 400);
+                "La date de fin doit être postérieure à la date de début.", 400);
         }
 
         List<Mission> vehicleOverlaps =
@@ -58,7 +70,7 @@ public class MissionService {
                 .map(Vehicle::getCode).orElse(vehicleId);
             throw new ConflictException(
                 "VEHICLE_OVERBOOKED",
-                "L'engin " + label + " est deja affecte sur cette periode.",
+                "L'engin " + label + " est déjà réservé sur cette période.",
                 vehicleOverlaps.stream().map(this::toConflictDetail).toList(),
                 findAlternatives(vehicleId, start, end));
         }
@@ -70,7 +82,7 @@ public class MissionService {
                 .map(Driver::getName).orElse(driverId);
             throw new ConflictException(
                 "DRIVER_OVERBOOKED",
-                "Le conducteur " + label + " est deja affecte sur cette periode.",
+                "L'opérateur " + label + " est déjà affecté sur cette période.",
                 driverOverlaps.stream().map(this::toConflictDetail).toList(),
                 List.of());
         }
@@ -88,7 +100,10 @@ public class MissionService {
         return vehicleRepository.findByArchivedAtIsNull().stream()
             .filter(v -> !v.getId().equals(excludedVehicleId))
             .filter(v -> !busy.contains(v.getId()))
-            .filter(v -> v.getStatus() == VehicleStatus.DISPONIBLE)
+            // L'état du jour ne dit rien de la période demandée : un engin en
+            // mission aujourd'hui peut être libre la semaine prochaine. Seuls
+            // les engins immobilisés sont écartés, comme à la création.
+            .filter(v -> !isImmobilized(v))
             .filter(v -> wantedType == null || wantedType.equals(v.getType()))
             .map(v -> new ConflictException.AlternativeVehicle(
                 v.getId(), v.getCode(), v.getType(), v.getStatus().name()))
@@ -120,6 +135,133 @@ public class MissionService {
             .toList();
     }
 
+    /**
+     * Disponibilité de chaque engin et de chaque opérateur sur une période,
+     * avec la raison d'une indisponibilité et les missions qui la causent.
+     *
+     * L'assistant de création se fondait sur l'état du jour : un engin réservé
+     * le mois prochain était grisé pour cette semaine, et un engin en mission
+     * aujourd'hui l'était pour toute date future. La période fait foi, avec la
+     * même règle de chevauchement que la création.
+     */
+    @Transactional(readOnly = true)
+    public AvailabilityResponse availability(LocalDate from, LocalDate to) {
+        if (from == null || to == null) {
+            throw new BusinessException("INVALID_PERIOD", "Dates de début et de fin obligatoires.", 400);
+        }
+        if (to.isBefore(from)) {
+            throw new BusinessException("INVALID_PERIOD",
+                "La date de fin doit être postérieure à la date de début.", 400);
+        }
+        List<Mission> overlapping = missionRepository.findOverlapping(from.atStartOfDay(), to.atTime(23, 59, 59));
+        Map<String, List<Mission>> byVehicle = overlapping.stream()
+            .collect(Collectors.groupingBy(m -> m.getVehicle().getId()));
+        Map<String, List<Mission>> byDriver = overlapping.stream()
+            // Rentré, l'opérateur est libre : seul l'engin attend le contrôle.
+            .filter(m -> m.getDriver() != null && m.getStatus() != MissionStatus.CONTROLE)
+            .collect(Collectors.groupingBy(m -> m.getDriver().getId()));
+
+        List<AvailabilityResponse.VehicleSlot> vehicles = vehicleRepository.findByArchivedAtIsNull().stream()
+            .sorted(Comparator.comparing(Vehicle::getCode, Comparator.nullsLast(String::compareTo)))
+            .map(v -> {
+                List<Mission> busy = byVehicle.getOrDefault(v.getId(), List.of());
+                String reason = v.getStatus() == VehicleStatus.MAINTENANCE ? "En maintenance"
+                    : v.getStatus() == VehicleStatus.HORS_SERVICE ? "Hors service"
+                    : busy.isEmpty() ? null : "Réservé sur la période";
+                return AvailabilityResponse.VehicleSlot.builder()
+                    .id(v.getId()).code(v.getCode()).type(v.getType()).status(v.getStatus().name())
+                    .free(reason == null).reason(reason)
+                    .conflicts(busy.stream().map(this::toConflictDetail).toList())
+                    .build();
+            })
+            .toList();
+
+        List<AvailabilityResponse.DriverSlot> drivers = driverRepository.findAll().stream()
+            .sorted(Comparator.comparing(Driver::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
+            .map(d -> {
+                List<Mission> busy = byDriver.getOrDefault(d.getId(), List.of());
+                String reason = d.getStatus() == DriverStatus.INDISPONIBLE ? "Indisponible"
+                    : busy.isEmpty() ? null : "Affecté sur la période";
+                return AvailabilityResponse.DriverSlot.builder()
+                    .id(d.getId()).name(d.getName()).status(d.getStatus().name())
+                    .vehicleCategories(List.copyOf(DriverResponse.parseList(d.getVehicleCategories())))
+                    .free(reason == null).reason(reason)
+                    .conflicts(busy.stream().map(this::toConflictDetail).toList())
+                    .build();
+            })
+            .toList();
+
+        return AvailabilityResponse.builder()
+            .start(from.toString()).end(to.toString())
+            .vehicles(vehicles).drivers(drivers)
+            .build();
+    }
+
+    /**
+     * Pose un verrou d'écriture sur la ligne et relit son état.
+     *
+     * Deux réservations simultanées du même engin passaient toutes deux le
+     * contrôle de chevauchement, chacune ignorant la mission encore non
+     * validée de l'autre : huit créations simultanées donnaient une mission et
+     * trois erreurs serveur, et seule l'unicité du code empêchait la double
+     * réservation. Le verrou les fait passer l'une après l'autre, et la
+     * seconde voit la mission de la première. Les verrous sont toujours pris
+     * dans le même ordre (mission, engin, opérateur) pour ne pas s'interbloquer.
+     */
+    private <T> T lock(T entity) {
+        // La relecture écraserait une modification pas encore écrite : on
+        // l'écrit d'abord (sans effet en début de transaction, le cas normal).
+        entityManager.flush();
+        entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
+        return entity;
+    }
+
+    private static boolean isImmobilized(Vehicle v) {
+        return v.getStatus() == VehicleStatus.MAINTENANCE || v.getStatus() == VehicleStatus.HORS_SERVICE;
+    }
+
+    /**
+     * Un opérateur indisponible, ou non habilité pour ce type d'engin, n'est
+     * pas affectable (CDC §5.2, catégories d'engins autorisées). L'assistant
+     * le grisait, mais le serveur l'acceptait : un appel direct ou un écran
+     * resté ouvert affectait n'importe qui à n'importe quel engin.
+     */
+    private void assertDriverCanTake(Driver driver, Vehicle vehicle) {
+        if (driver.getStatus() == DriverStatus.INDISPONIBLE) {
+            throw new BusinessException("DRIVER_UNAVAILABLE",
+                "L'opérateur " + driver.getName() + " est déclaré indisponible.", 409);
+        }
+        String type = vehicle.getType();
+        if (type == null || type.isBlank()) {
+            return;
+        }
+        Set<String> categories = DriverResponse.parseList(driver.getVehicleCategories());
+        boolean qualified = categories.stream().anyMatch(c -> c.trim().equalsIgnoreCase(type.trim()));
+        if (!qualified) {
+            throw new BusinessException("DRIVER_NOT_QUALIFIED",
+                "L'opérateur " + driver.getName() + " n'est pas habilité pour les engins de type " + type
+                    + (categories.isEmpty() ? " : aucune habilitation n'est renseignée sur sa fiche."
+                        : " (habilité : " + String.join(", ", categories) + ")."), 409);
+        }
+    }
+
+    /**
+     * Statut d'un opérateur d'après ses autres missions ouvertes : en mission
+     * s'il en conduit une, réservé s'il en a une à venir, sinon disponible.
+     * Un opérateur déclaré indisponible le reste : ce statut vient du chef de
+     * projet, pas des missions.
+     */
+    private void refreshDriverStatus(Driver d, String leavingMissionId) {
+        if (d == null || d.getStatus() == DriverStatus.INDISPONIBLE) {
+            return;
+        }
+        List<Mission> open = missionRepository.findByDriver_IdAndStatusInAndIdNot(
+            d.getId(), List.of(MissionStatus.AFFECTEE, MissionStatus.EN_COURS), leavingMissionId);
+        d.setStatus(open.stream().anyMatch(m -> m.getStatus() == MissionStatus.EN_COURS) ? DriverStatus.EN_MISSION
+            : open.isEmpty() ? DriverStatus.DISPONIBLE : DriverStatus.RESERVE);
+        driverRepository.save(d);
+    }
+
     private ConflictException.ConflictDetail toConflictDetail(Mission m) {
         return new ConflictException.ConflictDetail(
             m.getId(), m.getCode(), m.getSite(),
@@ -131,24 +273,24 @@ public class MissionService {
     /*  Cycle de vie de la mission                                        */
     /* ================================================================== */
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Mission createMission(String vehicleId, String driverId,
                                  LocalDateTime startDate, LocalDateTime endDate,
                                  String site, String client, Long budget, String actorId) {
-        Vehicle vehicle = vehicleRepository.findById(vehicleId)
-            .orElseThrow(() -> new BusinessException("VEHICLE_NOT_FOUND", "Engin non trouve", 404));
-        Driver driver = driverRepository.findById(driverId)
-            .orElseThrow(() -> new BusinessException("DRIVER_NOT_FOUND", "Conducteur non trouve", 404));
+        Vehicle vehicle = lock(vehicleRepository.findById(vehicleId)
+            .orElseThrow(() -> new BusinessException("VEHICLE_NOT_FOUND", "Engin non trouve", 404)));
+        Driver driver = lock(driverRepository.findById(driverId)
+            .orElseThrow(() -> new BusinessException("DRIVER_NOT_FOUND", "Conducteur non trouve", 404)));
 
         if (vehicle.isArchived()) {
             throw new BusinessException("VEHICLE_ARCHIVED",
                 "L'engin " + vehicle.getCode() + " est retire du parc et ne peut plus etre affecte", 409);
         }
-        if (vehicle.getStatus() == VehicleStatus.MAINTENANCE
-            || vehicle.getStatus() == VehicleStatus.HORS_SERVICE) {
+        if (isImmobilized(vehicle)) {
             throw new BusinessException("VEHICLE_UNAVAILABLE",
                 "L'engin " + vehicle.getCode() + " est indisponible (" + vehicle.getStatus() + ")", 409);
         }
-
+        assertDriverCanTake(driver, vehicle);
         assertNoOverlap(vehicleId, driverId, startDate, endDate, null);
 
         Mission mission = Mission.builder()
@@ -165,10 +307,17 @@ public class MissionService {
 
         Mission saved = missionRepository.save(mission);
 
-        vehicle.setStatus(VehicleStatus.RESERVE);
-        vehicleRepository.save(vehicle);
-        driver.setStatus(DriverStatus.RESERVE);
-        driverRepository.save(driver);
+        // « Réservé » ne remplace que « disponible ». Une mission planifiée
+        // pour plus tard faisait passer un engin en mission, ou en contrôle,
+        // à « réservé » : il semblait rentré alors qu'il était sur le terrain.
+        if (vehicle.getStatus() == VehicleStatus.DISPONIBLE) {
+            vehicle.setStatus(VehicleStatus.RESERVE);
+            vehicleRepository.save(vehicle);
+        }
+        if (driver.getStatus() == DriverStatus.DISPONIBLE) {
+            driver.setStatus(DriverStatus.RESERVE);
+            driverRepository.save(driver);
+        }
 
         auditService.log(actorId, AuditEventType.MISSION_CREATED, "Mission", saved.getId(),
             "Mission " + saved.getCode() + " creee sur " + site);
@@ -209,22 +358,44 @@ public class MissionService {
             .toList();
     }
 
+    /**
+     * Change l'opérateur d'une mission qui n'est pas encore partie.
+     *
+     * Appliquée à une mission en cours, la réaffectation la remettait à
+     * « affectée » : un second départ devenait possible, avec un second
+     * contrôle, et l'ancien opérateur restait marqué en mission.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Mission assignDriver(String missionId, String driverId, String actorId) {
-        Mission mission = require(missionId);
-        Driver driver = driverRepository.findById(driverId)
-            .orElseThrow(() -> new BusinessException("DRIVER_NOT_FOUND", "Conducteur non trouve", 404));
+        Mission mission = lock(require(missionId));
+        if (mission.getStatus() != MissionStatus.AFFECTEE) {
+            throw new BusinessException("INVALID_STATE",
+                "L'opérateur ne change plus une fois la mission partie : le départ, les relevés et le retour"
+                    + " lui sont attribués (état actuel : " + mission.getStatus() + ").", 409);
+        }
+        Driver driver = lock(driverRepository.findById(driverId)
+            .orElseThrow(() -> new BusinessException("DRIVER_NOT_FOUND", "Conducteur non trouve", 404)));
+        Driver previous = mission.getDriver();
+        if (previous != null && previous.getId().equals(driver.getId())) {
+            return mission;
+        }
 
+        assertDriverCanTake(driver, mission.getVehicle());
         assertNoOverlap(mission.getVehicle().getId(), driverId,
             mission.getStartDate(), mission.getEndDate(), missionId);
 
         mission.setDriver(driver);
-        mission.setStatus(MissionStatus.AFFECTEE);
-        driver.setStatus(DriverStatus.RESERVE);
-        driverRepository.save(driver);
+        Mission saved = missionRepository.save(mission);
+        if (driver.getStatus() == DriverStatus.DISPONIBLE) {
+            driver.setStatus(DriverStatus.RESERVE);
+            driverRepository.save(driver);
+        }
+        refreshDriverStatus(previous, missionId);
 
         auditService.log(actorId, AuditEventType.MISSION_ASSIGNED, "Mission", missionId,
-            "Conducteur " + driver.getName() + " affecte");
-        return missionRepository.save(mission);
+            "Opérateur " + driver.getName() + " affecté"
+                + (previous == null ? "" : " à la place de " + previous.getName()));
+        return saved;
     }
 
     // ------------------------------------------------------------------
@@ -299,17 +470,31 @@ public class MissionService {
     }
 
     /** Départ, saisi par le conducteur : relevé et contrôle avant départ. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartureResult startMission(String id, MissionReadingRequest reading, String actorId) {
-        Mission mission = require(id);
+        // Verrouillée : un double appui sur « Confirmer le départ » envoie deux
+        // demandes ; la seconde attend la première et trouve la mission partie.
+        Mission mission = lock(require(id));
         if (mission.getStatus() != MissionStatus.AFFECTEE) {
             throw new BusinessException("INVALID_STATE",
                 "Seule une mission affectée peut démarrer (état actuel : " + mission.getStatus() + ")", 409);
         }
-        Vehicle v = mission.getVehicle();
-        if (v.getStatus() == VehicleStatus.MAINTENANCE || v.getStatus() == VehicleStatus.HORS_SERVICE) {
+        Vehicle v = lock(mission.getVehicle());
+        Driver driver = lock(mission.getDriver());
+        if (isImmobilized(v)) {
             throw new BusinessException("VEHICLE_UNAVAILABLE",
                 "L'engin " + v.getCode() + " est immobilisé (" + v.getStatus()
                     + ") : le départ n'est pas possible. Prévenez votre chef de projet.", 409);
+        }
+        assertFreeToLeave(mission, v, driver);
+        LocalDateTime today = LocalDate.now().atStartOfDay();
+        LocalDateTime planned = mission.getStartDate();
+        boolean early = planned != null && planned.toLocalDate().isAfter(today.toLocalDate());
+        if (early) {
+            // Départ anticipé : la mission occupera l'engin et l'opérateur dès
+            // aujourd'hui. Ces jours-là doivent être libres, sinon le départ
+            // empiéterait sur une autre réservation sans que le planning le montre.
+            assertNoOverlap(v.getId(), driver.getId(), today, mission.getEndDate(), mission.getId());
         }
         requireNotBelow("Le kilométrage", reading.getKm(), v.getCurrentKm(), "le dernier relevé de l'engin", "km");
         requireNotBelow("Les heures moteur", reading.getEngineHours(), v.getEngineHours(),
@@ -327,6 +512,9 @@ public class MissionService {
         }
 
         mission.setStatus(MissionStatus.EN_COURS);
+        if (early) {
+            mission.setStartDate(today);
+        }
         mission.setDepartureKm(reading.getKm());
         mission.setDepartureEngineHours(reading.getEngineHours());
         mission.setDepartureFuel(reading.getFuel());
@@ -337,13 +525,41 @@ public class MissionService {
         v.setFuelLevel(reading.getFuel());
         vehicleRepository.save(v);
 
-        Driver d = mission.getDriver();
-        d.setStatus(DriverStatus.EN_MISSION);
-        driverRepository.save(d);
+        driver.setStatus(DriverStatus.EN_MISSION);
+        driverRepository.save(driver);
 
         auditService.log(actorId, AuditEventType.MISSION_STARTED, "Mission", id,
-            "Depart enregistre (" + reading.getKm() + " km, controle " + check.getResult() + ")");
+            "Depart enregistre (" + reading.getKm() + " km, controle " + check.getResult() + ")"
+                + (early ? ", départ anticipé : prévu le " + planned.format(DAY) : ""));
         return new DepartureResult(missionRepository.save(mission), check, false, null);
+    }
+
+    /**
+     * Un engin ne part pas tant qu'il est encore sur une autre mission (en
+     * cours, ou rentré mais pas encore validé) ; un opérateur ne conduit pas
+     * deux engins à la fois. Sans ce contrôle, deux missions du même engin
+     * pouvaient être en cours ensemble, par exemple quand la précédente
+     * déborde de sa période ou qu'une suivante part en avance.
+     */
+    private void assertFreeToLeave(Mission mission, Vehicle v, Driver d) {
+        missionRepository.findByVehicle_IdAndStatusInAndIdNot(
+                v.getId(), List.of(MissionStatus.EN_COURS, MissionStatus.CONTROLE), mission.getId())
+            .stream().findFirst()
+            .ifPresent(other -> {
+                throw new BusinessException("VEHICLE_BUSY", other.getStatus() == MissionStatus.EN_COURS
+                    ? "L'engin " + v.getCode() + " est encore sur la mission " + other.getCode()
+                        + " : son retour doit être enregistré avant ce départ."
+                    : "L'engin " + v.getCode() + " attend la validation du retour de la mission "
+                        + other.getCode() + " par le chef de projet.", 409);
+            });
+        missionRepository.findByDriver_IdAndStatusInAndIdNot(
+                d.getId(), List.of(MissionStatus.EN_COURS), mission.getId())
+            .stream().findFirst()
+            .ifPresent(other -> {
+                throw new BusinessException("DRIVER_BUSY",
+                    "Vous êtes encore sur la mission " + other.getCode() + " (" + other.getVehicle().getCode()
+                        + ") : enregistrez d'abord son retour.", 409);
+            });
     }
 
     /**
@@ -377,6 +593,9 @@ public class MissionService {
         v.setFuelLevel(reading.getFuel());
         vehicleRepository.save(v);
         Mission saved = missionRepository.save(mission);
+        // L'engin attend la validation du chef de projet ; l'opérateur, lui,
+        // a rendu l'engin et peut partir sur sa mission suivante.
+        refreshDriverStatus(mission.getDriver(), id);
 
         Inspection check = recordCheck(saved, InspectionType.APRES_MISSION, reading, actorId);
         auditService.log(actorId, AuditEventType.MISSION_RETURNED, "Mission", id,
@@ -414,7 +633,9 @@ public class MissionService {
 
         mission.setStatus(MissionStatus.CLOTUREE);
         if (conform) {
-            v.setStatus(VehicleStatus.DISPONIBLE);
+            // Remis en service, mais encore réservé si une mission l'attend.
+            v.setStatus(missionRepository.existsByVehicle_IdAndStatus(v.getId(), MissionStatus.AFFECTEE)
+                ? VehicleStatus.RESERVE : VehicleStatus.DISPONIBLE);
             vehicleRepository.save(v);
         } else if (!inWorkshop) {
             // Passe l'engin de CONTROLE à MAINTENANCE.
@@ -423,9 +644,7 @@ public class MissionService {
                 userRepository.findById(actorId).orElse(null));
         }
 
-        Driver d = mission.getDriver();
-        d.setStatus(DriverStatus.DISPONIBLE);
-        driverRepository.save(d);
+        refreshDriverStatus(mission.getDriver(), id);
 
         String detail = conform ? "Retour valide, mission cloturee"
             : "Engin envoye en maintenance" + (isBlank(reason) ? "" : " : " + reason.trim());

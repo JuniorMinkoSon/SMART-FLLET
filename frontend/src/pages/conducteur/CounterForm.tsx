@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { DriverLayout } from './DriverLayout'
 import { useDriverData } from './useDriverData'
+import { DepartureNotice } from './DepartureNotice'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
 import { formatNumber } from '@/utils/format'
 import {
@@ -11,9 +12,22 @@ import type { ChecklistAnswers } from '@/utils/checklist'
 import { ChecklistField } from '@/components/fleet/ChecklistField'
 import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Pill } from '@/components/ui'
+import { MISSION_STATUS_LABELS } from '@/types'
+import { useFleetStore } from '@/store/fleetStore'
 
 export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
-  const { mission, vehicle } = useDriverData()
+  const { mission: current } = useDriverData()
+  const missions = useFleetStore((s) => s.missions)
+  const vehicles = useFleetStore((s) => s.vehicles)
+  // La mission est fixée à l'ouverture du formulaire. Une fois le retour
+  // enregistré, la mission courante devient la suivante : sans cela, l'écran
+  // de fin aurait montré cette autre mission au lieu du retour saisi.
+  const [missionId, setMissionId] = useState(current?.id)
+  useEffect(() => {
+    if (!missionId && current) setMissionId(current.id)
+  }, [current, missionId])
+  const mission = missions.find((m) => m.id === (missionId ?? current?.id))
+  const vehicle = vehicles.find((v) => v.id === mission?.vehicleId)
   const { startMission, returnMission } = useMissionWorkflow()
   const navigate = useNavigate()
   const [error, setError] = useState('')
@@ -27,11 +41,43 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  // Ouvert directement (lien, rechargement), le formulaire s'affiche avant
+  // l'arrivée des données : les compteurs restaient vides. On reprend ceux de
+  // l'engin dès qu'ils arrivent, une seule fois, sans écraser une saisie.
+  const prefilled = useRef(!!vehicle)
+  useEffect(() => {
+    if (!vehicle || prefilled.current) return
+    prefilled.current = true
+    setKm(String(vehicle.km))
+    setHours(String(vehicle.engineHours))
+    setFuel(vehicle.fuelLevel)
+  }, [vehicle])
+
   if (!mission || !vehicle) {
     return (
       <DriverLayout title={mode === 'depart' ? 'Départ de mission' : 'Retour de mission'}>
         <div className="card">
           <p className="muted">Aucune mission en cours.</p>
+        </div>
+      </DriverLayout>
+    )
+  }
+
+  // Le départ ne vaut que pour une mission affectée, le retour que pour une
+  // mission en cours : sinon le formulaire se remplissait pour être refusé
+  // par le serveur, après la saisie de toute la checklist.
+  const expected = mode === 'depart' ? 'affectee' : 'en_cours'
+  if (mission.status !== expected && !saved) {
+    return (
+      <DriverLayout title={mode === 'depart' ? 'Départ de mission' : 'Retour de mission'}>
+        <div className="card">
+          <p>
+            {mode === 'depart' ? 'Aucun départ à enregistrer' : 'Aucun retour à enregistrer'} : la mission{' '}
+            <strong>{mission.code}</strong> est {MISSION_STATUS_LABELS[mission.status].toLowerCase()}.
+          </p>
+          <Link to="/conducteur" className="btn btn-secondary btn-block" style={{ marginTop: 12 }}>
+            Retour à l'accueil
+          </Link>
         </div>
       </DriverLayout>
     )
@@ -129,9 +175,10 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
           <span>{error}</span>
         </div>
       )}
+      {mode === 'depart' && <DepartureNotice mission={mission} />}
       <div className="card">
         <p className="strong" style={{ marginBottom: 14 }}>
-          {vehicle.code} — {vehicle.type}
+          {mission.code} · {vehicle.code} — {vehicle.type}
         </p>
         <div className="field">
           <label htmlFor="cf-km">Compteur (km)</label>

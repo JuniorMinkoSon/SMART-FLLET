@@ -42,48 +42,13 @@ class MissionOrchestrator {
   /** PHASE 1-2 : Création + affectation de mission */
   async createMission(data: MissionInput): Promise<Mission> {
     this.requirePermission('mission.create')
-    const state = useFleetStore.getState()
-
-    const vehicle = state.vehicles.find((v) => v.id === data.vehicleId)
-    if (!vehicle) throw new Error('Engin non trouvé')
-    if (vehicle.status !== 'disponible' && vehicle.status !== 'reserve') {
-      throw new Error(`Engin ${vehicle.code} non disponible (${vehicle.status})`)
-    }
-
-    const driver = state.drivers.find((d) => d.id === data.driverId)
-    if (!driver) throw new Error('Conducteur non trouvé')
-    if (driver.status !== 'disponible' && driver.status !== 'reserve') {
-      throw new Error(`Conducteur non disponible (${driver.status})`)
-    }
-
-    if (!driver.skills.includes(vehicle.type)) {
-      throw new Error(`Conducteur non habilité pour engins type ${vehicle.type}`)
-    }
-
-    const overlapVehicle = state.missions.some((m) => {
-      if (m.status === 'cloturee') return false
-      if (m.vehicleId !== data.vehicleId) return false
-      return !(data.endDate < m.startDate || data.startDate > m.endDate)
-    })
-    if (overlapVehicle) {
-      throw new Error(`Engin déjà réservé sur cette période`)
-    }
-
-    const overlapDriver = state.missions.some((m) => {
-      if (m.status === 'cloturee') return false
-      if (m.driverId !== data.driverId) return false
-      return !(data.endDate < m.startDate || data.startDate > m.endDate)
-    })
-    if (overlapDriver) {
-      throw new Error(`Conducteur déjà affecté sur cette période`)
-    }
-
-    const mission = await state.createMission(data)
-    if (!mission) {
-      // Le magasin a conservé le message du serveur : le remonter tel quel
-      // plutôt qu'un libellé générique, il nomme le conflit.
-      throw new Error(useFleetStore.getState().error ?? "La mission n'a pas pu être créée")
-    }
+    // Le serveur est le seul juge de la disponibilité, de l'habilitation et
+    // des chevauchements. Les contrôles faits ici le contredisaient : état du
+    // jour au lieu de la période (un engin en mission aujourd'hui était refusé
+    // pour le mois prochain), savoir-faire au lieu des habilitations, et dates
+    // comparées comme du texte, qui laissaient passer un chevauchement d'un
+    // jour. Son refus remonte tel quel, avec les missions en conflit.
+    const mission = await useFleetStore.getState().createMission(data)
     useAuditStore.getState().log({
       actor: this.currentActorId,
       action: 'mission.created',

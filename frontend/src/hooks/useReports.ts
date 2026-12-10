@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useApiStore } from '@/store/apiStore'
 import type { CostReport, FleetReport } from '@/types'
 
-interface Remote<T> {
+export interface Remote<T> {
   data: T | null
   loading: boolean
   error: string | null
@@ -14,7 +14,7 @@ interface Remote<T> {
  * période est ignorée : sans cela, un clic rapide afficherait les chiffres
  * de la période précédente sous le libellé de la nouvelle.
  */
-function useRemote<T>(endpoint: string): Remote<T> {
+export function useRemote<T>(endpoint: string | null): Remote<T> {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -22,6 +22,13 @@ function useRemote<T>(endpoint: string): Remote<T> {
 
   useEffect(() => {
     let current = true
+    if (!endpoint) {
+      // Rien à demander tant que la requête n'est pas complète.
+      setData(null)
+      setError(null)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     useApiStore
