@@ -1,5 +1,6 @@
 package com.smartfleet.smartfleet.service;
 
+import com.smartfleet.smartfleet.dto.MissionReadingRequest;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.exception.ConflictException;
@@ -25,6 +26,10 @@ public class MissionService {
     private final DriverRepository driverRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final InspectionService inspectionService;
+    private final MaintenanceService maintenanceService;
+    private final InspectionRepository inspectionRepository;
+    private final MaintenanceRepository maintenanceRepository;
 
     /* ================================================================== */
     /*  ANTI-OVERBOOKING - le backend est la seule source de verite.      */
@@ -199,14 +204,8 @@ public class MissionService {
         var user = userRepository.findById(userId).orElse(null);
         if (user == null) return List.of();
 
-        String email = user.getEmail();
         return missionRepository.findAll().stream()
-            .filter(m -> {
-                Driver d = m.getDriver();
-                if (d == null) return false;
-                if (d.getUser() != null && userId.equals(d.getUser().getId())) return true;
-                return d.getEmail() != null && d.getEmail().equalsIgnoreCase(email);
-            })
+            .filter(m -> isDriverOf(m.getDriver(), user))
             .toList();
     }
 
@@ -228,23 +227,114 @@ public class MissionService {
         return missionRepository.save(mission);
     }
 
-    /** Depart - saisi par le conducteur. */
-    public Mission startMission(String id, Integer km, Integer engineHours, Integer fuel, String actorId) {
+    // ------------------------------------------------------------------
+    // Appartenance : un conducteur n'agit que sur ses propres missions
+    // ------------------------------------------------------------------
+
+    /** Un conducteur est relié à son compte par la relation, sinon par l'email. */
+    private static boolean isDriverOf(Driver d, User user) {
+        if (d == null || user == null) return false;
+        if (d.getUser() != null && user.getId().equals(d.getUser().getId())) return true;
+        return d.getEmail() != null && d.getEmail().equalsIgnoreCase(user.getEmail());
+    }
+
+    private static BusinessException notYourMission() {
+        return new BusinessException("MISSION_NOT_ASSIGNED_TO_YOU",
+            "Cette mission n'est pas affectée à votre compte.", 403);
+    }
+
+    /**
+     * Refuse l'accès si la mission n'est pas celle du conducteur connecté.
+     *
+     * Le rôle CONDUCTEUR ne suffit pas : sans cette vérification, n'importe
+     * quel conducteur pouvait déclarer le départ ou le retour de la mission
+     * d'un autre et en fausser les compteurs.
+     */
+    @Transactional(readOnly = true)
+    public void assertAssignedToDriver(String missionId, String userId) {
+        Mission mission = require(missionId);
+        User user = userRepository.findById(userId).orElseThrow(MissionService::notYourMission);
+        if (!isDriverOf(mission.getDriver(), user)) {
+            throw notYourMission();
+        }
+    }
+
+    /**
+     * Un conducteur ne contrôle que l'engin de sa mission en cours.
+     *
+     * Un contrôle critique immobilise l'engin : laisser un conducteur en
+     * déclarer un sur n'importe quel engin du parc lui permettrait d'arrêter
+     * celui d'un autre chantier.
+     */
+    @Transactional(readOnly = true)
+    public void assertDriverCanInspect(String vehicleId, String missionId, String userId) {
+        if (missionId == null || missionId.isBlank()) {
+            throw new BusinessException("MISSION_REQUIRED",
+                "Un contrôle conducteur se rattache à votre mission.", 400);
+        }
+        assertAssignedToDriver(missionId, userId);
+        Mission mission = require(missionId);
+        if (mission.getStatus() == MissionStatus.CLOTUREE) {
+            throw new BusinessException("INVALID_STATE", "Cette mission est clôturée.", 409);
+        }
+        if (!mission.getVehicle().getId().equals(vehicleId)) {
+            throw new BusinessException("VEHICLE_MISMATCH",
+                "L'engin contrôlé n'est pas celui de votre mission.", 400);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Départ, retour, validation (CDC §5.3 et §5.4)
+    // ------------------------------------------------------------------
+
+    /**
+     * Issue d'un départ.
+     *
+     * @param blocked vrai si le contrôle avant départ est bloquant : le
+     *        contrôle est enregistré et l'engin immobilisé, mais la mission
+     *        reste affectée. Ce n'est pas une exception : elle annulerait aussi
+     *        l'enregistrement du contrôle et l'immobilisation.
+     */
+    public record DepartureResult(Mission mission, Inspection inspection, boolean blocked, String reason) {
+    }
+
+    /** Départ, saisi par le conducteur : relevé et contrôle avant départ. */
+    public DepartureResult startMission(String id, MissionReadingRequest reading, String actorId) {
         Mission mission = require(id);
         if (mission.getStatus() != MissionStatus.AFFECTEE) {
             throw new BusinessException("INVALID_STATE",
-                "Seule une mission affectee peut demarrer (etat actuel : " + mission.getStatus() + ")", 409);
+                "Seule une mission affectée peut démarrer (état actuel : " + mission.getStatus() + ")", 409);
         }
-        mission.setStatus(MissionStatus.EN_COURS);
-        mission.setDepartureKm(km);
-        mission.setDepartureEngineHours(engineHours);
-        mission.setDepartureFuel(fuel);
-
         Vehicle v = mission.getVehicle();
+        if (v.getStatus() == VehicleStatus.MAINTENANCE || v.getStatus() == VehicleStatus.HORS_SERVICE) {
+            throw new BusinessException("VEHICLE_UNAVAILABLE",
+                "L'engin " + v.getCode() + " est immobilisé (" + v.getStatus()
+                    + ") : le départ n'est pas possible. Prévenez votre gestionnaire.", 409);
+        }
+        requireNotBelow("Le kilométrage", reading.getKm(), v.getCurrentKm(), "le dernier relevé de l'engin", "km");
+        requireNotBelow("Les heures moteur", reading.getEngineHours(), v.getEngineHours(),
+            "le dernier relevé de l'engin", "h");
+        requireAnomalyIfFault(reading);
+
+        Inspection check = recordCheck(mission, InspectionType.AVANT_DEPART, reading, actorId);
+        if (check.getResult() == InspectionResult.CRITIQUE) {
+            // Le service des contrôles a immobilisé l'engin et ouvert
+            // l'intervention : l'engin ne part pas.
+            return new DepartureResult(mission, check, true,
+                "Contrôle avant départ bloquant (" + faultsOf(check) + ") : l'engin " + v.getCode()
+                    + " est immobilisé et une intervention est ouverte. Le départ n'est pas enregistré ;"
+                    + " prévenez votre gestionnaire.");
+        }
+
+        mission.setStatus(MissionStatus.EN_COURS);
+        mission.setDepartureKm(reading.getKm());
+        mission.setDepartureEngineHours(reading.getEngineHours());
+        mission.setDepartureFuel(reading.getFuel());
+
         v.setStatus(VehicleStatus.EN_MISSION);
-        if (km != null) v.setCurrentKm(km);
-        if (engineHours != null) v.setEngineHours(engineHours);
-        if (fuel != null) v.setFuelLevel(fuel);
+        v.setCurrentKm(reading.getKm());
+        v.setEngineHours(reading.getEngineHours());
+        v.setFuelLevel(reading.getFuel());
         vehicleRepository.save(v);
 
         Driver d = mission.getDriver();
@@ -252,59 +342,152 @@ public class MissionService {
         driverRepository.save(d);
 
         auditService.log(actorId, AuditEventType.MISSION_STARTED, "Mission", id,
-            "Depart enregistre (" + km + " km)");
-        return missionRepository.save(mission);
+            "Depart enregistre (" + reading.getKm() + " km, controle " + check.getResult() + ")");
+        return new DepartureResult(missionRepository.save(mission), check, false, null);
     }
 
-    /** Retour - saisi par le conducteur, passe la mission en controle. */
-    public Mission endMission(String id, Integer km, Integer engineHours, Integer fuel, String actorId) {
+    /**
+     * Retour, saisi par le conducteur : relevé et contrôle de retour. La
+     * mission passe en contrôle, en attente de validation par le gestionnaire.
+     *
+     * Un contrôle de retour bloquant immobilise l'engin et ouvre son
+     * intervention tout de suite, sans attendre la validation : l'engin ne
+     * doit pas pouvoir être réaffecté entre-temps.
+     */
+    public Mission endMission(String id, MissionReadingRequest reading, String actorId) {
         Mission mission = require(id);
         if (mission.getStatus() != MissionStatus.EN_COURS) {
             throw new BusinessException("INVALID_STATE",
-                "Seule une mission en cours peut etre retournee (etat actuel : " + mission.getStatus() + ")", 409);
+                "Seule une mission en cours peut être retournée (état actuel : " + mission.getStatus() + ")", 409);
         }
-        if (km != null && mission.getDepartureKm() != null && km < mission.getDepartureKm()) {
-            throw new BusinessException("INVALID_COUNTER",
-                "Le kilometrage de retour ne peut pas etre inferieur a celui du depart", 400);
-        }
+        requireNotBelow("Le kilométrage de retour", reading.getKm(), mission.getDepartureKm(), "celui du départ", "km");
+        requireNotBelow("Les heures moteur au retour", reading.getEngineHours(),
+            mission.getDepartureEngineHours(), "celles du départ", "h");
+        requireAnomalyIfFault(reading);
+
         mission.setStatus(MissionStatus.CONTROLE);
-        mission.setArrivalKm(km);
-        mission.setArrivalEngineHours(engineHours);
-        mission.setArrivalFuel(fuel);
+        mission.setArrivalKm(reading.getKm());
+        mission.setArrivalEngineHours(reading.getEngineHours());
+        mission.setArrivalFuel(reading.getFuel());
 
         Vehicle v = mission.getVehicle();
         v.setStatus(VehicleStatus.CONTROLE);
-        if (km != null) v.setCurrentKm(km);
-        if (engineHours != null) v.setEngineHours(engineHours);
-        if (fuel != null) v.setFuelLevel(fuel);
+        v.setCurrentKm(reading.getKm());
+        v.setEngineHours(reading.getEngineHours());
+        v.setFuelLevel(reading.getFuel());
         vehicleRepository.save(v);
+        Mission saved = missionRepository.save(mission);
 
+        Inspection check = recordCheck(saved, InspectionType.APRES_MISSION, reading, actorId);
         auditService.log(actorId, AuditEventType.MISSION_RETURNED, "Mission", id,
-            "Retour enregistre (" + km + " km)");
-        return missionRepository.save(mission);
+            "Retour enregistre (" + reading.getKm() + " km, controle " + check.getResult() + ")");
+        return saved;
     }
 
-    /** Validation du retour par ADMIN/GESTIONNAIRE : cloture ou maintenance. */
+    /** Validation du retour par ADMIN/GESTIONNAIRE : clôture ou maintenance. */
     public Mission validateReturn(String id, boolean conform, String actorId) {
+        return validateReturn(id, conform, null, actorId);
+    }
+
+    /**
+     * Validation du retour par ADMIN/GESTIONNAIRE.
+     *
+     * Conforme : l'engin redevient disponible. Non conforme : une intervention
+     * corrective est ouverte. Sans elle, l'engin restait « en maintenance » sans
+     * rien à clôturer à l'atelier, donc sans aucun moyen d'être remis en service.
+     */
+    public Mission validateReturn(String id, boolean conform, String reason, String actorId) {
         Mission mission = require(id);
         if (mission.getStatus() != MissionStatus.CONTROLE) {
             throw new BusinessException("INVALID_STATE",
-                "Seule une mission en controle peut etre validee (etat actuel : " + mission.getStatus() + ")", 409);
+                "Seule une mission en contrôle peut être validée (état actuel : " + mission.getStatus() + ")", 409);
         }
-        mission.setStatus(MissionStatus.CLOTUREE);
-
         Vehicle v = mission.getVehicle();
-        v.setStatus(conform ? VehicleStatus.DISPONIBLE : VehicleStatus.MAINTENANCE);
-        vehicleRepository.save(v);
+        boolean inWorkshop = !maintenanceRepository
+            .findByVehicle_IdAndStatusIn(v.getId(), List.of(MaintenanceStatus.PLANIFIEE, MaintenanceStatus.EN_COURS))
+            .isEmpty();
+        if (conform && inWorkshop) {
+            throw new BusinessException("VEHICLE_IN_WORKSHOP",
+                "L'engin " + v.getCode() + " a une intervention ouverte (contrôle bloquant) : il ne peut pas"
+                    + " être remis en service. Envoyez-le en maintenance.", 409);
+        }
+
+        mission.setStatus(MissionStatus.CLOTUREE);
+        if (conform) {
+            v.setStatus(VehicleStatus.DISPONIBLE);
+            vehicleRepository.save(v);
+        } else if (!inWorkshop) {
+            // Passe l'engin de CONTROLE à MAINTENANCE.
+            maintenanceService.schedule(v.getId(), MaintenanceType.CORRECTIVE,
+                describeReturnFault(mission, reason), null, null,
+                userRepository.findById(actorId).orElse(null));
+        }
 
         Driver d = mission.getDriver();
         d.setStatus(DriverStatus.DISPONIBLE);
         driverRepository.save(d);
 
+        String detail = conform ? "Retour valide, mission cloturee"
+            : "Engin envoye en maintenance" + (isBlank(reason) ? "" : " : " + reason.trim());
         auditService.log(actorId,
             conform ? AuditEventType.MISSION_VALIDATED : AuditEventType.MISSION_SENT_TO_MAINTENANCE,
-            "Mission", id,
-            conform ? "Retour valide, mission cloturee" : "Engin envoye en maintenance");
+            "Mission", id, detail);
         return missionRepository.save(mission);
+    }
+
+    private Inspection recordCheck(Mission mission, InspectionType type, MissionReadingRequest reading,
+                                   String actorId) {
+        MissionReadingRequest.Checklist c = reading.getChecklist();
+        return inspectionService.record(mission.getVehicle().getId(), mission.getId(), type,
+            c.getTyresOk(), c.getBrakesOk(), c.getLightsOk(), c.getBodyworkOk(),
+            null, blankToNull(reading.getAnomaly()), reading.getKm(), null, actorId);
+    }
+
+    /** L'atelier doit savoir quoi regarder : un point en défaut sans description ne le dit pas. */
+    private static void requireAnomalyIfFault(MissionReadingRequest reading) {
+        if (reading.getChecklist().hasFault() && isBlank(reading.getAnomaly())) {
+            throw new BusinessException("ANOMALY_REQUIRED",
+                "Décrivez le défaut constaté : l'atelier doit savoir quoi regarder.", 400);
+        }
+    }
+
+    /** Un compteur n'avance que dans un sens : une valeur plus basse est une erreur de saisie. */
+    private static void requireNotBelow(String what, Integer value, Integer reference, String referenceLabel,
+                                        String unit) {
+        if (value != null && reference != null && value < reference) {
+            throw new BusinessException("INVALID_COUNTER",
+                what + " (" + value + " " + unit + ") ne peut pas être inférieur à " + referenceLabel
+                    + " (" + reference + " " + unit + ").", 400);
+        }
+    }
+
+    private String describeReturnFault(Mission mission, String reason) {
+        StringBuilder sb = new StringBuilder("Retour de mission ").append(mission.getCode())
+            .append(" jugé non conforme");
+        if (!isBlank(reason)) {
+            sb.append(" : ").append(reason.trim());
+        }
+        inspectionRepository.findByMission_IdOrderByCreatedAtDesc(mission.getId()).stream()
+            .filter(i -> i.getType() == InspectionType.APRES_MISSION && !isBlank(i.getAnomaly()))
+            .findFirst()
+            .ifPresent(i -> sb.append(". Observation du conducteur : ").append(i.getAnomaly()));
+        return sb.toString();
+    }
+
+    private static String faultsOf(Inspection i) {
+        List<String> faults = new java.util.ArrayList<>();
+        if (!Boolean.TRUE.equals(i.getTyresOk())) faults.add("pneus");
+        if (!Boolean.TRUE.equals(i.getBrakesOk())) faults.add("freins");
+        if (!Boolean.TRUE.equals(i.getLightsOk())) faults.add("éclairage");
+        if (!Boolean.TRUE.equals(i.getBodyworkOk())) faults.add("carrosserie");
+        return faults.isEmpty() ? "jugé bloquant" : String.join(", ", faults) + " en défaut";
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    private static String blankToNull(String s) {
+        return isBlank(s) ? null : s.trim();
     }
 }

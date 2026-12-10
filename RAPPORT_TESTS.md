@@ -131,3 +131,127 @@ le compte gestionnaire :
 | O4 | Rôles : le CDC (§7.2) prévoit 3 profils, la fiche de mission en cite 4 (Admin, Chef de projet, Opérateur, DG) | Arbitrage à demander avant la mission « rôles » |
 | O5 | Les dépenses n'existent pas encore côté serveur | Module Dépenses ; la règle de suppression devra alors compter les dépenses dans l'historique |
 | O6 | Avertissement de taille du bundle (> 500 kB) au build | Préexistant, sans effet fonctionnel ; découpage à prévoir |
+
+---
+
+## Module 2 — Contrôles départ / retour (branche `feat/controles-departs-retours`)
+
+Branche construite sur celle du module Flotte (PR #1), qui doit être fusionnée
+en premier.
+
+### Ce qui a été livré
+
+- Checklist d'état du CDC §5.4 (pneus, freins, éclairage, carrosserie)
+  enregistrée au départ et au retour, avec l'observation du conducteur et le
+  nom de l'auteur du contrôle.
+- Chaque point demande une réponse explicite « OK » ou « Défaut ». Les cases
+  étaient pré-cochées, ce qui permettait de valider sans regarder l'engin.
+- Un point en défaut exige une description.
+- Des freins en défaut au départ bloquent le départ : le contrôle est
+  enregistré, l'engin est immobilisé et une intervention est ouverte. Le
+  conducteur voit l'avertissement avant d'envoyer.
+- Des freins en défaut au retour immobilisent l'engin tout de suite. Le
+  gestionnaire ne peut plus le valider « conforme ».
+- « Envoyer en maintenance » ouvre une intervention à l'atelier, avec le motif
+  du gestionnaire et l'observation du conducteur.
+- Page Départs & retours : checklists de départ et de retour côte à côte,
+  verdicts, observations, départs refusés, et formulaire « Nouveau contrôle »
+  (quotidien ou périodique) pour le gestionnaire.
+
+### Règles métier vérifiées
+
+| Règle | Réponse attendue |
+|---|---|
+| Départ ou retour sans checklist | 400 |
+| Point en défaut sans description | 400 `ANOMALY_REQUIRED` |
+| Kilométrage ou heures moteur au départ inférieurs au dernier relevé de l'engin | 400 `INVALID_COUNTER` |
+| Kilométrage ou heures moteur au retour inférieurs au départ | 400 `INVALID_COUNTER` |
+| Freins en défaut au départ | 409 `DEPARTURE_BLOCKED`, contrôle conservé, engin immobilisé, intervention ouverte |
+| Départ d'un engin immobilisé | 409 `VEHICLE_UNAVAILABLE` |
+| Validation « conforme » d'un engin dont le contrôle de retour est bloquant | 409 `VEHICLE_IN_WORKSHOP` |
+| Retour non conforme | Mission close, intervention corrective ouverte avec le motif |
+| Verdict déclaré « conforme » avec des freins en défaut | Le verdict reste « bloquant » : un verdict déclaré peut aggraver, jamais atténuer |
+
+### Droits par rôle (API)
+
+| Action | Admin | Gestionnaire | Conducteur |
+|---|---|---|---|
+| Démarrer, retourner une mission | 403 | 403 | ✅ ses missions seulement (403 sinon) |
+| Lire une mission | ✅ | ✅ | ✅ ses missions seulement (403 sinon) |
+| Valider un retour | ✅ | ✅ | 403 |
+| Enregistrer un contrôle | ✅ | ✅ | ✅ engin de sa mission en cours seulement |
+| Lire les contrôles | ✅ | ✅ | 403 |
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend (`mvnw test`) | 112 | 129 | 129 réussis, 0 échec |
+| Frontend (`vitest run`) | 37 | 52 | 52 réussis, 0 échec |
+| Typage, build | OK | OK | aucune erreur |
+| Lint | 1 avertissement | 1 avertissement | inchangé, hors module |
+
+Nouveaux tests :
+
+- `MissionChecksTest` (11) : départ, départ bloqué, défaut mineur,
+  description exigée, compteurs, engin immobilisé, retour, retour bloquant,
+  validation conforme et non conforme, remise en service après l'atelier.
+- `MissionChecksApiTest` (5) : mission d'un autre conducteur, checklist
+  obligatoire, départ bloqué (409 et contrôle conservé), parcours complet avec
+  l'auteur du contrôle, contrôle conducteur limité à son engin.
+- `MaintenanceWorkflowTest` (+1) : un verdict déclaré n'atténue pas des freins
+  en défaut.
+- `checklist.test.ts` (15) : verdict annoncé, saisie du conducteur, contrôle
+  hors mission, corps de requête, rattachement des checklists aux relevés.
+
+Les suites existantes passent toujours, dont l'anti-surréservation (10 tests).
+
+### Recette manuelle
+
+Serveur démarré avec le jar, interface conducteur en largeur téléphone
+(375 px), interface gestionnaire sur ordinateur :
+
+1. Conducteur : départ refusé tant que les quatre points n'ont pas de réponse.
+2. Freins en défaut : l'avertissement « le départ sera refusé » s'affiche avant
+   l'envoi.
+3. Départ avec un défaut d'éclairage décrit : mission « en cours ».
+4. Retour avec un kilométrage inférieur au départ : refusé, avec les deux
+   valeurs dans le message, et le formulaire reste ouvert.
+5. Retour corrigé avec un défaut de carrosserie : écarts affichés (137 km,
+   7 h, 49 % de carburant).
+6. Gestionnaire : les deux checklists, les verdicts, les observations et le nom
+   du conducteur sont affichés sur le retour à contrôler.
+7. « Envoyer en maintenance » avec un motif : mission close, intervention
+   visible à l'Atelier avec le motif et l'observation du conducteur.
+8. Départ avec freins en défaut (mission 2) : 409, mission toujours affectée,
+   engin à l'atelier ; nouvel essai refusé. Le gestionnaire voit
+   « Départ refusé » sur la mission.
+9. « Nouveau contrôle » : un verdict aggravé sans description est refusé, puis
+   enregistré avec la description.
+10. Changement de compte gestionnaire → conducteur dans le même onglet : le
+    conducteur voit son nom et sa mission, et ne lit que ses propres données.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| C1 | La checklist et l'observation du conducteur n'étaient jamais envoyées au serveur | Envoyées et enregistrées comme contrôles de départ et de retour |
+| C2 | Page Contrôles : les quatre points s'affichaient « en défaut » sur chaque retour | Checklist réelle, ou « non renseignée » pour les missions antérieures |
+| C3 | Un départ ou un retour refusé par le serveur ressemblait à un succès : le conducteur revenait à l'accueil sans message | Le message du serveur reste affiché sur le formulaire |
+| C4 | « Envoyer en maintenance » n'ouvrait aucune intervention : l'engin restait en maintenance sans pouvoir être remis en service | Intervention corrective ouverte avec le motif |
+| C5 | L'auteur d'un contrôle n'était jamais enregistré (« Système » partout) | Auteur pris du compte connecté |
+| C6 | Un conducteur pouvait démarrer, retourner ou lire la mission d'un autre | Vérification d'appartenance, 403 sinon |
+| C7 | Un conducteur pouvait déclarer un contrôle bloquant sur n'importe quel engin, et donc l'immobiliser | Limité à l'engin de sa mission en cours |
+| C8 | Un verdict déclaré « conforme » remettait en service un engin aux freins en défaut | Le verdict déclaré ne peut qu'aggraver |
+| C9 | Aucune vérification que les compteurs avancent au départ, ni sur les heures moteur au retour | Contrôlés au départ et au retour |
+| C10 | **Interface conducteur vide** : ses écrans ne chargeaient jamais les données, quelle que soit sa mission | Chargement ajouté à la mise en page conducteur |
+| C11 | Après déconnexion, le compte suivant héritait des données du précédent sur le même appareil | Données effacées à chaque changement de compte |
+| C12 | L'écran conducteur demandait 4 listes réservées à la gestion (4 refus 403 à chaque chargement) | Ces lectures ne sont plus faites pour un conducteur |
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O7 | Après un départ bloqué, la mission reste affectée à un engin immobilisé, et aucun écran ne permet de changer son engin ni de l'annuler | Module Missions ; à arbitrer |
+| O8 | L'accueil conducteur affiche des horaires « 08:00 → 17:00 » fixes, sans rapport avec ceux de la mission | Mission « interface mobile » |
+| O9 | Changement d'API : `/start` et `/return` exigent désormais la checklist | Sans effet sur ce dépôt ; à signaler si un autre client existe |

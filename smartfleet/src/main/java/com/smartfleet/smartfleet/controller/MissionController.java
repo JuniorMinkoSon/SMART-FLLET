@@ -6,6 +6,7 @@ import com.smartfleet.smartfleet.dto.ReturnMissionRequest;
 import com.smartfleet.smartfleet.dto.StartMissionRequest;
 import com.smartfleet.smartfleet.dto.ValidateMissionRequest;
 import com.smartfleet.smartfleet.entity.Mission;
+import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.security.SecurityUtil;
 import com.smartfleet.smartfleet.service.MissionService;
 import jakarta.validation.Valid;
@@ -62,6 +63,11 @@ public class MissionController {
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<MissionResponse> getMission(@PathVariable String id) {
+        // Un conducteur ne lit que ses propres missions : site, client et budget
+        // de celles des autres ne le regardent pas.
+        if (securityUtil.hasRole("CONDUCTEUR")) {
+            missionService.assertAssignedToDriver(id, securityUtil.getCurrentUserId());
+        }
         return missionService.getMissionById(id)
             .map(MissionResponse::from)
             .map(ResponseEntity::ok)
@@ -80,26 +86,34 @@ public class MissionController {
     @PreAuthorize("hasRole('CONDUCTEUR')")
     public ResponseEntity<MissionResponse> startMission(@PathVariable String id,
                                                         @Valid @RequestBody StartMissionRequest body) {
-        Mission mission = missionService.startMission(id, body.getKm(), body.getEngineHours(),
-            body.getFuel(), securityUtil.getCurrentUserId());
-        return ResponseEntity.ok(MissionResponse.from(mission));
+        String userId = securityUtil.getCurrentUserId();
+        missionService.assertAssignedToDriver(id, userId);
+        MissionService.DepartureResult result = missionService.startMission(id, body, userId);
+        if (result.blocked()) {
+            // Levée ici, après la transaction du service : le contrôle et
+            // l'immobilisation sont déjà enregistrés, seul le départ est refusé.
+            throw new BusinessException("DEPARTURE_BLOCKED", result.reason(), 409);
+        }
+        return ResponseEntity.ok(MissionResponse.from(result.mission()));
     }
 
     @PostMapping("/{id}/return")
     @PreAuthorize("hasRole('CONDUCTEUR')")
     public ResponseEntity<MissionResponse> returnMission(@PathVariable String id,
                                                          @Valid @RequestBody ReturnMissionRequest body) {
-        Mission mission = missionService.endMission(id, body.getKm(), body.getEngineHours(),
-            body.getFuel(), securityUtil.getCurrentUserId());
+        String userId = securityUtil.getCurrentUserId();
+        missionService.assertAssignedToDriver(id, userId);
+        Mission mission = missionService.endMission(id, body, userId);
         return ResponseEntity.ok(MissionResponse.from(mission));
     }
 
     @PostMapping("/{id}/validate")
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
     public ResponseEntity<MissionResponse> validateReturn(@PathVariable String id,
-                                                          @RequestBody(required = false) ValidateMissionRequest body) {
+                                                          @Valid @RequestBody(required = false) ValidateMissionRequest body) {
         boolean conform = body == null || body.getIsConform() == null || body.getIsConform();
-        Mission mission = missionService.validateReturn(id, conform, securityUtil.getCurrentUserId());
+        String reason = body == null ? null : body.getReason();
+        Mission mission = missionService.validateReturn(id, conform, reason, securityUtil.getCurrentUserId());
         return ResponseEntity.ok(MissionResponse.from(mission));
     }
 }

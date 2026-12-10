@@ -27,6 +27,7 @@ import java.util.List;
 public class InspectionController {
 
     private final InspectionService inspectionService;
+    private final com.smartfleet.smartfleet.service.MissionService missionService;
     private final com.smartfleet.smartfleet.security.SecurityUtil securityUtil;
 
     @PostMapping
@@ -34,6 +35,11 @@ public class InspectionController {
     public ResponseEntity<InspectionDtos.Response> create(
         @Valid @RequestBody InspectionDtos.CreateRequest request
     ) {
+        String userId = securityUtil.getCurrentUserId();
+        boolean driver = securityUtil.hasRole("CONDUCTEUR");
+        if (driver) {
+            missionService.assertDriverCanInspect(request.getVehicleId(), request.getMissionId(), userId);
+        }
         Inspection saved = inspectionService.record(
             request.getVehicleId(),
             request.getMissionId(),
@@ -46,7 +52,7 @@ public class InspectionController {
             request.getAnomaly(),
             request.getKmReading(),
             null,
-            securityUtil.getCurrentUserId()
+            userId
         );
         return new ResponseEntity<>(InspectionDtos.Response.from(saved), HttpStatus.CREATED);
     }

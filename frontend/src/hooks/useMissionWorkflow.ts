@@ -3,7 +3,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useFleetStore } from '@/store/fleetStore'
 import { missionOrchestrator } from '@/services/MissionOrchestrator'
 import { permissionService } from '@/services/PermissionService'
-import type { CounterReading, FuelEntry } from '@/types'
+import type { FuelEntry, ReadingInput } from '@/types'
 
 /**
  * useMissionWorkflow - Façade pour orchestrer les workflows métier
@@ -48,7 +48,7 @@ export function useMissionWorkflow() {
   )
 
   const startMission = useCallback(
-    (missionId: string, departure: Omit<CounterReading, 'time'>) => {
+    (missionId: string, departure: ReadingInput) => {
       ensurePermission('mission.start')
       ensureActor()
       return missionOrchestrator.startMission(missionId, departure)
@@ -57,7 +57,7 @@ export function useMissionWorkflow() {
   )
 
   const returnMission = useCallback(
-    (missionId: string, arrival: Omit<CounterReading, 'time'>) => {
+    (missionId: string, arrival: ReadingInput) => {
       ensurePermission('mission.return')
       ensureActor()
       return missionOrchestrator.returnMission(missionId, arrival)
@@ -66,10 +66,10 @@ export function useMissionWorkflow() {
   )
 
   const validateReturn = useCallback(
-    (missionId: string, isConform: boolean = true) => {
+    (missionId: string, isConform: boolean = true, reason?: string) => {
       ensurePermission('mission.validate')
       ensureActor()
-      return missionOrchestrator.validateReturn(missionId, isConform)
+      return missionOrchestrator.validateReturn(missionId, isConform, reason)
     },
     [ensurePermission, ensureActor]
   )

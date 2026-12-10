@@ -4,16 +4,13 @@ import { DriverLayout } from './DriverLayout'
 import { useDriverData } from './useDriverData'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
 import { formatNumber } from '@/utils/format'
-import { ChecklistState } from '@/types'
-import { CheckCircle2 } from 'lucide-react'
+import {
+  emptyAnswers, expectedResult, faultsOf, toChecklist, validateReading,
+} from '@/utils/checklist'
+import type { ChecklistAnswers } from '@/utils/checklist'
+import { ChecklistField } from '@/components/fleet/ChecklistField'
+import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Pill } from '@/components/ui'
-
-const CHECK_ITEMS: { key: keyof ChecklistState; label: string }[] = [
-  { key: 'pneus', label: 'Pneus' },
-  { key: 'freins', label: 'Freins' },
-  { key: 'eclairage', label: 'Éclairage' },
-  { key: 'carrosserie', label: 'Carrosserie' },
-]
 
 export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
   const { mission, vehicle } = useDriverData()
@@ -24,15 +21,11 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
   const [km, setKm] = useState(vehicle ? String(vehicle.km) : '')
   const [hours, setHours] = useState(vehicle ? String(vehicle.engineHours) : '')
   const [fuel, setFuel] = useState(vehicle ? vehicle.fuelLevel : 50)
-  const [checklist, setChecklist] = useState<ChecklistState>({
-    pneus: true,
-    freins: true,
-    eclairage: true,
-    carrosserie: true,
-  })
+  const [answers, setAnswers] = useState<ChecklistAnswers>(emptyAnswers)
   const [anomaly, setAnomaly] = useState('')
   const [showAnomaly, setShowAnomaly] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   if (!mission || !vehicle) {
     return (
@@ -48,15 +41,33 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
   const kmNum = Number(km)
   const hoursNum = Number(hours)
 
+  const faults = faultsOf(answers)
+  const verdict = expectedResult(answers)
+  // Au départ, la référence est le dernier relevé de l'engin ; au retour,
+  // celui du départ. Le serveur applique la même règle.
+  const reference =
+    mode === 'depart'
+      ? { km: vehicle.km, engineHours: vehicle.engineHours, label: "le dernier relevé de l'engin" }
+      : { km: dep?.km, engineHours: dep?.engineHours, label: 'celui du départ' }
+
   const submit = async () => {
+    const invalid = validateReading(
+      { km, engineHours: hours, fuelLevel: fuel, answers, anomaly },
+      reference,
+    )
+    if (invalid) {
+      setError(invalid)
+      return
+    }
+    setError('')
+    setBusy(true)
     try {
-      setError('')
       const reading = {
         km: kmNum,
         engineHours: hoursNum,
         fuelLevel: fuel,
-        checklist,
-        anomaly: anomaly || undefined,
+        checklist: toChecklist(answers),
+        anomaly: anomaly.trim() || undefined,
       }
       if (mode === 'depart') {
         await startMission(mission.id, reading)
@@ -66,7 +77,11 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
         setSaved(true)
       }
     } catch (err) {
-      setError((err as Error).message)
+      // Le formulaire reste ouvert avec le motif du serveur : un départ
+      // refusé ne doit pas ressembler à un départ enregistré.
+      setError(err instanceof Error ? err.message : 'Enregistrement impossible.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -93,6 +108,11 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
             <span className="muted">Statut</span>
             <Pill tone="warning">En contrôle</Pill>
           </div>
+          {faults.length > 0 && (
+            <p className="muted small" style={{ marginTop: 10, textAlign: 'left' }}>
+              Défaut signalé ({faults.join(', ')}) : votre gestionnaire en est informé.
+            </p>
+          )}
           <button className="btn btn-primary btn-block btn-lg" style={{ marginTop: 16 }} onClick={() => navigate('/conducteur')}>
             Terminer
           </button>
@@ -104,8 +124,9 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
   return (
     <DriverLayout title={mode === 'depart' ? 'Départ de mission' : 'Retour de mission'}>
       {error && (
-        <div className="card" style={{ borderLeft: '4px solid var(--red)', padding: 12, marginBottom: 16 }}>
-          <strong style={{ color: 'var(--red)' }}>Erreur :</strong> {error}
+        <div className="form-feedback is-error" role="alert" style={{ marginBottom: 16 }}>
+          <AlertCircle size={18} />
+          <span>{error}</span>
         </div>
       )}
       <div className="card">
@@ -137,24 +158,33 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
 
       <div className="card">
         <div className="card-title">État de l'engin</div>
-        {CHECK_ITEMS.map((item) => (
-          <label className="checklist-item" key={item.key} style={{ textTransform: 'none', letterSpacing: 0, fontSize: 14, color: 'var(--text)' }}>
-            <input
-              type="checkbox"
-              checked={checklist[item.key]}
-              onChange={(e) => setChecklist({ ...checklist, [item.key]: e.target.checked })}
+        <ChecklistField value={answers} onChange={setAnswers} disabled={busy} />
+        {verdict === 'CRITIQUE' && (
+          <div className="notice is-danger" role="status" style={{ marginTop: 12 }}>
+            <AlertTriangle size={16} />
+            <span>
+              {mode === 'depart'
+                ? "Freins en défaut : le départ sera refusé et l'engin immobilisé pour réparation."
+                : "Freins en défaut : l'engin sera immobilisé dès l'enregistrement du retour."}
+            </span>
+          </div>
+        )}
+        {faults.length > 0 || showAnomaly ? (
+          <div className="field" style={{ marginTop: 12 }}>
+            <label htmlFor="cf-anomaly">
+              {faults.length > 0 ? `Décrivez le défaut (${faults.join(', ')})` : 'Observation'}
+            </label>
+            <textarea
+              id="cf-anomaly"
+              rows={3}
+              value={anomaly}
+              onChange={(e) => setAnomaly(e.target.value)}
+              placeholder="Ce que vous avez constaté…"
             />
-            {item.label}
-          </label>
-        ))}
-        {showAnomaly ? (
-          <div className="field" style={{ marginTop: 10 }}>
-            <label htmlFor="cf-anomaly">Anomalie</label>
-            <textarea id="cf-anomaly" rows={3} value={anomaly} onChange={(e) => setAnomaly(e.target.value)} placeholder="Décrire l'anomalie…" />
           </div>
         ) : (
-          <button className="link-btn" onClick={() => setShowAnomaly(true)}>
-            + Ajouter une anomalie
+          <button type="button" className="link-btn" style={{ marginTop: 10 }} onClick={() => setShowAnomaly(true)}>
+            + Ajouter une observation
           </button>
         )}
       </div>
@@ -177,8 +207,8 @@ export function CounterForm({ mode }: { mode: 'depart' | 'retour' }) {
         </div>
       )}
 
-      <button className="btn btn-primary btn-block btn-lg" onClick={submit} disabled={!km || !hours}>
-        {mode === 'depart' ? 'CONFIRMER LE DÉPART' : 'ENREGISTRER LE RETOUR'}
+      <button className="btn btn-primary btn-block btn-lg" onClick={submit} disabled={busy}>
+        {busy ? 'Enregistrement…' : mode === 'depart' ? 'CONFIRMER LE DÉPART' : 'ENREGISTRER LE RETOUR'}
       </button>
     </DriverLayout>
   )

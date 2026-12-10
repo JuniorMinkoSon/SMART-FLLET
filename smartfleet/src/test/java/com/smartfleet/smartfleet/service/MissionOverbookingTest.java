@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.smartfleet.smartfleet.dto.MissionReadingRequest;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -61,6 +62,12 @@ class MissionOverbookingTest {
             .name("Conducteur B").email("b-" + System.nanoTime() + "@test.ci")
             .phone("+2250700000002").status(DriverStatus.DISPONIBLE)
             .skills("[\"Pelle\"]").licenseType("C").vehicleCategories("[\"Pelle\"]").build());
+    }
+
+    /** Relevé avec une checklist entièrement conforme. */
+    private static MissionReadingRequest reading(int km, int hours, int fuel) {
+        return new MissionReadingRequest(km, hours, fuel,
+            new MissionReadingRequest.Checklist(true, true, true, true), null);
     }
 
     private LocalDateTime d(int day) {
@@ -148,8 +155,8 @@ class MissionOverbookingTest {
         Mission first = missionService.createMission(enginX.getId(), driverA.getId(),
             d(1), d(10), "Projet A", "Client A", 1L, "tester");
 
-        missionService.startMission(first.getId(), 100, 10, 90, "tester");
-        missionService.endMission(first.getId(), 200, 20, 40, "tester");
+        missionService.startMission(first.getId(), reading(100, 10, 90), "tester");
+        missionService.endMission(first.getId(), reading(200, 20, 40), "tester");
         missionService.validateReturn(first.getId(), true, "tester");
 
         assertThatCode(() -> missionService.createMission(
