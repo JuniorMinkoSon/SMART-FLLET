@@ -65,6 +65,10 @@ public class AuditEventResponse {
             case INSPECTION_RECORDED -> "Controle effectue";
             case USER_CREATED -> "Compte cree";
             case USER_DELETED -> "Compte supprime";
+            case USER_DISABLED -> "Compte desactive";
+            case USER_ENABLED -> "Compte reactive";
+            case PASSWORD_CHANGED -> "Mot de passe change";
+            case PASSWORD_RESET -> "Mot de passe reinitialise";
             case VEHICLE_CREATED -> "Engin ajoute";
             case VEHICLE_UPDATED -> "Fiche engin modifiee";
             case VEHICLE_ARCHIVED -> "Engin retire du parc";

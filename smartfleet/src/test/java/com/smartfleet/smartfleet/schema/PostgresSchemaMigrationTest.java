@@ -81,7 +81,7 @@ class PostgresSchemaMigrationTest {
     @Test
     void migrationsBuildTheSchemaTheEntitiesDescribe() {
         assertThat(snapshot(applicationDataSource)).containsExactlyElementsOf(referenceSnapshot());
-        assertThat(appliedVersions(applicationDataSource)).containsExactly("1");
+        assertThat(appliedVersions(applicationDataSource)).containsExactly("1", "2");
     }
 
     @Test
@@ -105,7 +105,7 @@ class PostgresSchemaMigrationTest {
         migrate(legacy);
 
         assertThat(snapshot(legacy)).containsExactlyElementsOf(referenceSnapshot());
-        assertThat(appliedVersions(legacy)).containsExactly("0", "1");
+        assertThat(appliedVersions(legacy)).containsExactly("0", "1", "2");
         JdbcTemplate jdbc = new JdbcTemplate(legacy);
         for (String[] table : new String[][] {{"users", "7"}, {"drivers", "5"}, {"vehicles", "8"},
                 {"missions", "1"}, {"fuel_entries", "1"}, {"inspections", "2"},
@@ -129,7 +129,7 @@ class PostgresSchemaMigrationTest {
         migrate(hibernate);
 
         assertThat(snapshot(hibernate)).containsExactlyElementsOf(referenceSnapshot());
-        assertThat(appliedVersions(hibernate)).containsExactly("0", "1");
+        assertThat(appliedVersions(hibernate)).containsExactly("0", "1", "2");
     }
 
     // ----------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { useApiStore } from '@/store/apiStore'
 import { useAuthStore } from '@/store/authStore'
 import type { UserRole } from '@/types'
 import { homeFor } from '@/utils/roles'
+import { useAuthOptions } from '@/hooks/useAuthOptions'
 import { AlertCircle, CheckCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -13,6 +14,7 @@ export function Register() {
   const { fetch, setToken } = useApiStore()
   const { setUser } = useAuthStore()
   const navigate = useNavigate()
+  const { registrationOpen, loaded } = useAuthOptions()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -94,6 +96,32 @@ export function Register() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (loaded && !registrationOpen) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <Link to="/" className="back-home">
+            <ArrowLeft size={15} />
+            Retour au site
+          </Link>
+          <div className="login-logo">
+            <img src="/logo-smartfleet.png" alt="Smart Fleet" />
+          </div>
+          <p style={{ margin: '8px 0 16px', textAlign: 'center' }}>
+            L’inscription en ligne est fermée.
+          </p>
+          <p className="muted" style={{ marginBottom: 24, textAlign: 'center' }}>
+            Votre compte est créé par votre administrateur ou, pour un opérateur, par votre chef de
+            projet. Il vous communique votre identifiant et un mot de passe provisoire.
+          </p>
+          <Link to="/login" className="btn btn-primary btn-block">
+            Se connecter
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (

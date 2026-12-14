@@ -57,7 +57,9 @@ au premier démarrage.
 2. Render lit `render.yaml` et propose `smartfleet-api`, service web Docker
    construit depuis `smartfleet/Dockerfile`.
 3. Render demande les valeurs marquées `sync: false` dans le blueprint, celles
-   qu'un dépôt ne doit jamais contenir. Coller les quatre relevées à l'étape 1.
+   qu'un dépôt ne doit jamais contenir. Coller les quatre relevées à l'étape 1,
+   puis `ADMIN_EMAIL` et `ADMIN_PASSWORD` (8 caractères au moins) : l'adresse
+   et le mot de passe du premier administrateur, créé au premier démarrage.
    La cinquième, `OPENAI_API_KEY`, se laisse **vide** : aucune fonctionnalité
    actuelle ne s'en sert, l'auto-configuration correspondante étant désactivée
    dans `application.yml`.
@@ -84,18 +86,27 @@ curl https://smartfleet-api.onrender.com/actuator/health
 
 curl -X POST https://smartfleet-api.onrender.com/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@smartfleet.com","password":"admin123"}'
+  -d '{"email":"<ADMIN_EMAIL>","password":"<ADMIN_PASSWORD>"}'
 # 200 + un token
 ```
 
-Le second appel confirme que la base est branchée **et** peuplée : les comptes
-de démonstration ne sont créés qu'au premier démarrage sur une base vide.
+Le second appel confirme que la base est branchée **et** que l'administrateur
+existe. Il peut ensuite créer les autres comptes depuis l'écran Utilisateurs,
+et les chefs de projet les opérateurs depuis l'écran Opérateurs.
 
 ### Ce que fait le premier démarrage
 
-Flyway crée le schéma (migrations de `db/migration/postgresql`), Hibernate
-vérifie qu'il correspond aux entités, puis `DataSeeder` insère le jeu de départ
-**uniquement si la table des utilisateurs est vide** :
+Flyway crée le schéma (migrations de `db/migration/postgresql`) et Hibernate
+vérifie qu'il correspond aux entités. Ensuite :
+
+- **en service** (`SEED_ENABLED=false`, réglage de `render.yaml`) : s'il
+  n'existe aucun administrateur actif, celui de `ADMIN_EMAIL` et
+  `ADMIN_PASSWORD` est créé. Une base qui en a déjà un ignore ces deux
+  valeurs : les laisser en place ne recrée ni ne modifie rien ;
+- **en démonstration** (`SEED_ENABLED=true`, réglage par défaut du compose et
+  du poste de développement) : `DataSeeder` insère le jeu de départ,
+  **uniquement si la table des utilisateurs est vide**. L'écran de connexion
+  propose alors ces comptes en raccourci :
 
 | Compte | Mot de passe | Rôle |
 |---|---|---|
@@ -112,9 +123,42 @@ Plus 8 engins (6 internes, 2 en location) et 5 fiches conducteur aux
 habilitations distinctes.
 
 > Ces identifiants sont publics. Ils conviennent à une démonstration, pas à une
-> mise en service : sur un déploiement réel, changer les mots de passe après le
-> premier démarrage ou vider la table des utilisateurs et créer les comptes
-> depuis l'interface.
+> mise en service.
+
+### Une base créée avec le jeu de départ (la base en ligne)
+
+La base en ligne a été créée avec `SEED_ENABLED=true` : elle contient très
+probablement ces comptes, avec ces mots de passe. Couper le jeu de départ ne
+les retire pas. Après la mise à jour :
+
+1. Le journal de Render nomme, au démarrage, les comptes actifs qui ont encore
+   leur mot de passe public (« Comptes encore ouverts avec le mot de passe
+   public du jeu d'essai : … »).
+2. Se connecter en administrateur, puis **Paramètres → Mon mot de passe**.
+3. **Utilisateurs** : les comptes concernés portent la mention « Mot de passe
+   public », et un bandeau les liste. Pour chacun, **Mot de passe** (en fixer
+   un nouveau, à communiquer à la personne) ou **Désactiver**.
+4. Le bandeau disparaît quand plus aucun compte actif n'est exposé ; le
+   journal de Render n'en parle plus au démarrage suivant.
+
+### Comptes et sessions
+
+- **Inscription libre fermée** par défaut : les comptes sont créés par
+  l'administrateur (Utilisateurs) et les opérateurs par le chef de projet
+  (Opérateurs). `REGISTRATION_ENABLED=true` la rouvre ; l'écran de connexion
+  suit ce réglage.
+- **Un compte qui part** se désactive (Utilisateurs → Désactiver) : il ne peut
+  plus se connecter, ses sessions se ferment sur-le-champ, son historique
+  reste. La suppression n'est possible que pour un compte sans historique.
+- **Mot de passe oublié** : l'administrateur en fixe un nouveau
+  (Utilisateurs → Mot de passe) ; la personne le change ensuite depuis son
+  profil. Aucun courriel n'est envoyé.
+- **Sessions** : gardées en base (seule l'empreinte du jeton est stockée),
+  valables 12 heures (`SESSION_HOURS`), elles survivent aux redémarrages et à
+  la mise en veille de Render. Elles se ferment à la déconnexion, à la
+  désactivation du compte et à un changement de mot de passe.
+- **Essais en série** : après 5 mots de passe erronés en 15 minutes sur une
+  même adresse, la connexion à cette adresse est suspendue 15 minutes.
 
 ---
 
@@ -135,6 +179,16 @@ habilitations distinctes.
 
 4. **Deploy**.
 
+`vercel.json` envoie sur chaque page les mêmes en-têtes de sécurité que le
+nginx de la pile Docker (`frontend/nginx-security-headers.conf`) : politique de
+sécurité du contenu, interdiction d'afficher l'application dans un cadre,
+types de fichiers stricts. Une différence : l'API étant sur une autre adresse,
+la politique autorise les appels vers toute adresse HTTPS (`connect-src 'self'
+https:`). Une fois l'adresse de l'API fixée, la restreindre à celle-ci
+(`connect-src 'self' https://smartfleet-api.onrender.com`). Un test de
+l'interface (`deployHeaders.test.ts`) vérifie que les deux fichiers restent
+alignés.
+
 ---
 
 ## 4. Refermer le périmètre CORS
@@ -154,7 +208,8 @@ Plusieurs origines se séparent par une virgule.
 ## 5. Recette après déploiement
 
 Le parcours qui prouve que la chaîne tient — chaque étape échoue visiblement si
-le maillon précédent est cassé :
+le maillon précédent est cassé. Les adresses sont celles du jeu de départ ; en
+service, utiliser des comptes créés par l'administrateur :
 
 1. Connexion `gestion@smartfleet.com` → la flotte affiche 8 engins.
 2. Créer une mission : le sélecteur de conducteur montre les habilitations
@@ -182,7 +237,8 @@ git clone https://github.com/JuniorMinkoSon/SMART-FLLET.git
 cd SMART-FLLET
 cp .env.example .env
 # Dans .env, renseigner POSTGRES_PASSWORD (mot de passe long). Sans lui, le
-# compose refuse de démarrer.
+# compose refuse de démarrer. Pour une mise en service plutôt qu'une
+# démonstration : SEED_ENABLED=false, ADMIN_EMAIL et ADMIN_PASSWORD.
 docker compose up -d --build
 ```
 
@@ -287,10 +343,10 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   (la base en ligne, créée par `main` ; une pile Docker du module 7) n'a pas
   d'historique. Flyway l'inscrit en version 0, puis lui applique `V1`, écrite
   pour l'amener au schéma actuel sans perdre de données : table des dépenses,
-  colonnes d'engin, valeurs permises (rôle DG, événements du journal). Le
-  journal de Render doit montrer
-  `Successfully baselined schema with version: 0`, puis
-  `Successfully applied 1 migration to schema "public", now at version v1`.
+  colonnes d'engin, valeurs permises (rôle DG, événements du journal) ; puis
+  `V2` : table des sessions, nouveaux événements du journal. Le journal de
+  Render doit montrer `Successfully baselined schema with version: 0`, puis
+  `Successfully applied 2 migrations to schema "public", now at version v2`.
   Sur une base neuve, seul ce second message apparaît, précédé de
   « All configured schemas are empty… » : c'est normal.
 - **Avant de fusionner dans `main`** une version qui ajoute une migration,
@@ -299,7 +355,7 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   annulée (PostgreSQL l'exécute dans une transaction) et l'API ne démarre pas ;
   Render garde alors la version précédente en ligne.
 - **Modifier une entité** (colonne, table, valeur d'énumération) demande une
-  nouvelle migration `V2__description.sql`, `V3__…`. Une migration déjà jouée
+  nouvelle migration `V3__description.sql`, `V4__…`. Une migration déjà jouée
   ne se modifie jamais : Flyway compare leur somme de contrôle et refuse de
   démarrer. Pour une valeur ajoutée à une énumération, la migration réécrit sa
   contrainte (`drop constraint` puis `add constraint … check (… in (…))`, sur
@@ -312,5 +368,6 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   (`JPA_DDL_AUTO=update`), sans Flyway.
 
 **Le jeton d'authentification est un identifiant opaque**, pas un jeton signé :
-il est valide tant qu'il existe côté serveur et ne porte ni expiration ni
-signature vérifiable.
+il n'est valide que si sa session existe en base et n'a pas expiré (voir
+« Comptes et sessions »). Le compteur d'essais de connexion est tenu en
+mémoire : il repart de zéro au redémarrage de l'API.

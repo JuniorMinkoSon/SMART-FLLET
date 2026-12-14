@@ -10,32 +10,34 @@ LocaConnecté* (désigné ci-dessous « CDC »).
 
 ## Synthèse finale
 
-Bilan au 10 décembre 2026, à la fin de la mission. Les sections par module,
+Bilan au 14 décembre 2026. Les sections par module,
 plus bas, donnent le détail de chaque essai.
 
 ### En bref
 
 - Les sept modules de la fiche de mission sont livrés en sept pull requests
   chaînées (#1 à #7) ; ce rapport arrive avec la #8. Le versionnement du
-  schéma, demandé ensuite, forme le module 8 (#9). Aucune n'est encore relue
-  ni fusionnée.
-- **76 anomalies corrigées**, chacune vérifiée après correction par un test
+  schéma, demandé ensuite, forme le module 8 (#9) ; les comptes et la sécurité
+  avant ouverture, le module 9 (#10). Aucune n'est encore relue ni fusionnée.
+- **89 anomalies corrigées**, chacune vérifiée après correction par un test
   automatisé ou par la recette. Les plus graves :
   - double réservation d'un engin possible sous accès simultanés (S1) ;
   - interface opérateur vide, quelle que soit sa mission (C10) ;
   - dépenses jamais enregistrées (D1) ;
   - injection de code possible dans l'impression des rapports (P1) ;
-  - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15).
-- **Tests automatisés** : 80 → 212 côté API, 23 → 99 côté interface, tous
+  - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15) ;
+  - mots de passe du jeu d'essai proposés en un clic sur l'écran de connexion
+    en ligne, et inscription ouverte à tous (K4, K5).
+- **Tests automatisés** : 80 → 241 côté API, 23 → 111 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
   production, et 4 de ses tests y vérifient les migrations à chaque exécution
   (Docker requis).
 - **Déploiement** : la pile Docker est vérifiée de bout en bout sur ce poste.
   La version en ligne (API sur Render, interface sur Vercel) sert encore
-  `main` de septembre : elle recevra les sept modules à la fusion des PR.
-- **Avant une mise en service réelle** : retirer les comptes de démonstration
-  de la base en ligne (O34), ajouter l'écran d'annulation et de réaffectation
-  des missions (O19).
+  `main` de septembre : elle recevra les neuf modules à la fusion des PR.
+- **Avant une mise en service réelle** : après la fusion, appliquer sur la base
+  en ligne la procédure des comptes de démonstration (O34, DEPLOIEMENT.md) ;
+  ajouter l'écran d'annulation et de réaffectation des missions (O19).
 
 ### Fiche de mission
 
@@ -47,7 +49,7 @@ plus bas, donnent le détail de chaque essai.
 | Terminer le module Rapports | Fait : coûts par engin, par chantier et par période ; exports CSV et PDF protégés contre l'injection | Module 5, PR #5 |
 | Brancher les écrans sur le backend | Fait : plus aucune donnée fictive. Revue finale : les 38 adresses d'API appelées par l'interface existent toutes côté serveur | Tous les modules |
 | Corriger les incohérences front/back | Fait, au fil des modules : champs perdus en route (F2), checklist jamais envoyée (C1), refus du serveur affichés comme des succès (C3), engin absent des pleins (D7), assistant de réservation contredit par le serveur (S6), détails d'erreur perdus (S12) | Tous les modules |
-| Vérifier les 4 rôles | Fait : Admin, Chef de projet, Opérateur, DG en consultation seule. La matrice des droits est testée sur 48 routes | Module 3, PR #3 |
+| Vérifier les 4 rôles | Fait : Admin, Chef de projet, Opérateur, DG en consultation seule. La matrice des droits est testée sur 52 routes (48 au module 3) | Module 3, PR #3 |
 | Vérifier le moteur anti-surbooking | Fait : 8 réservations simultanées du même engin donnent 1 mission et 7 refus, sur H2 comme sur PostgreSQL. Habilitations et indisponibilités contrôlées, écran Planning | Module 6, PR #6 |
 | Vérifier l'interface mobile opérateur | Fait : mission en cours affichée d'abord, horaires réels, formulaires ouverts seulement quand l'étape le permet ; recette sur écran de téléphone (375 × 812) | Module 6, PR #6 |
 | Tests fonctionnels, d'intégration, de régression | Fait : recette manuelle par rôle à chaque module ; tests d'intégration de l'API (application complète, sécurité comprise) ; suites complètes rejouées à chaque module | Sections « Tests automatisés » |
@@ -57,14 +59,14 @@ plus bas, donnent le détail de chaque essai.
 
 | Livrable | État |
 |---|---|
-| PR revues | 9 PR ouvertes, chacune construite sur la précédente. Aucune relecture humaine à ce jour ; seul le robot Vercel a commenté, en construisant un aperçu de chaque PR (accès réservé aux membres du projet Vercel) |
+| PR revues | 10 PR ouvertes, chacune construite sur la précédente. Aucune relecture humaine à ce jour ; seul le robot Vercel a commenté, en construisant un aperçu de chaque PR (accès réservé aux membres du projet Vercel) |
 | RAPPORT_TESTS.md | Complet : cette synthèse et une section par module |
-| Version déployée | Pile Docker vérifiée sur ce poste (module 7). En ligne : l'API Render répond (après environ 60 s de réveil, formule gratuite), mais l'API et l'interface Vercel servent `main` de septembre, sans les sept modules |
+| Version déployée | Pile Docker vérifiée sur ce poste (module 7). En ligne : l'API Render répond (après environ 60 s de réveil, formule gratuite), mais l'API et l'interface Vercel servent `main` de septembre, sans les neuf modules |
 
 ### Fusionner les PR
 
 1. Relire puis fusionner dans l'ordre : #1 dans `main`, puis #2, et ainsi de
-   suite jusqu'à #9.
+   suite jusqu'à #10.
 2. Fusionner par « Create a merge commit ». « Squash » et « Rebase » recréent
    les commits : la PR suivante, qui contient encore les originaux, afficherait
    en double les changements déjà fusionnés.
@@ -75,8 +77,12 @@ plus bas, donnent le détail de chaque essai.
    modification d'un engin y échouerait. Fusionner la série d'un trait, ou
    suspendre le déploiement automatique de Render le temps des fusions.
 5. Sauvegarder la base en ligne avant la première fusion. Après la fusion de
-   la #9, le journal de Render doit montrer que Flyway a inscrit la base en
-   version 0 puis appliqué la migration 1 (DEPLOIEMENT.md, « Points connus »).
+   la #10, le journal de Render doit montrer que Flyway a inscrit la base en
+   version 0 puis appliqué les migrations 1 et 2 (DEPLOIEMENT.md, « Points
+   connus »).
+6. Appliquer ensuite la procédure des comptes de démonstration (DEPLOIEMENT.md,
+   « Une base créée avec le jeu de départ ») : le journal de Render nomme les
+   comptes encore ouverts avec leur mot de passe public.
 
 ### Couverture du cahier des charges (phase 1)
 
@@ -89,13 +95,14 @@ plus bas, donnent le détail de chaque essai.
 | §5.5 Carburant et dépenses | Couvert : consommation en L/100 km et en L/h, coût réel face au budget. Restent la date d'un plein (O17) et la saisie de dépense par l'opérateur (O13) |
 | §5.6 Tableau de bord et alertes | Couvert : vue direction, alertes de maintenance, d'immobilisation et de fin de location, coûts par engin, chantier et période |
 | §7.1 Hébergement et sauvegardes | Hébergement en place ; sauvegarde documentée et testée, pas encore planifiée (O30) |
-| §7.2 Sécurité et accès | Comptes individuels ; quatre profils au lieu de trois, décidé avec le client ; HTTPS fourni par Render et Vercel |
+| §7.2 Sécurité et accès | Comptes individuels, créés par l'administrateur (inscription libre fermée) ; quatre profils au lieu de trois, décidé avec le client ; désactivation des comptes, changement et réinitialisation des mots de passe ; sessions de 12 heures en base ; connexion suspendue après 5 échecs ; en-têtes de sécurité sur Vercel comme sur nginx ; HTTPS fourni par Render et Vercel |
 | §10 Livrables | Application en ligne à mettre à jour (fusion des PR) ; guide d'utilisation absent (O33) |
 
 ### Points ouverts
 
 Levés pendant la mission : O1, O2, O3, O4 (décision : quatre rôles), O5, O8,
-O14, O15, O16, O22, et O24 au module 8.
+O14, O15, O16, O22, O24 au module 8, et O11, O26, O34 (partie code) au
+module 9.
 
 Nouveaux points de la revue finale :
 
@@ -104,15 +111,15 @@ Nouveaux points de la revue finale :
 | O31 | `auditStore` : journal tenu dans le navigateur, rempli à chaque étape de mission, jamais affiché ni envoyé au serveur, qui tient le vrai journal | À retirer |
 | O32 | `DOCUMENTATION.html` décrit l'état d'avant la mission : trois rôles, routes `/api/login`, `/departure` et `/arrival` qui n'existent pas | À retirer ou réécrire à partir du README et de DEPLOIEMENT.md |
 | O33 | Aucun guide d'utilisation, livrable prévu par le CDC (§10) | À rédiger pour la formation des utilisateurs |
-| O34 | `render.yaml` laisse `SEED_ENABLED=true` et les mots de passe du jeu d'essai sont publics (README, DEPLOIEMENT.md). La base en ligne, créée avec ce réglage, contient très probablement ces comptes ; non vérifié, pour ne pas s'y connecter | Changer ou supprimer ces comptes, puis passer `SEED_ENABLED` à `false` |
+| O34 | `render.yaml` laisse `SEED_ENABLED=true` et les mots de passe du jeu d'essai sont publics (README, DEPLOIEMENT.md). La base en ligne, créée avec ce réglage, contient très probablement ces comptes ; non vérifié, pour ne pas s'y connecter | Code livré au module 9 (`SEED_ENABLED=false`, comptes exposés signalés) ; reste la procédure sur la base en ligne après la fusion |
 
 Tous les points encore ouverts, par priorité :
 
 | Priorité | Points |
 |---|---|
-| Avant d'ouvrir l'application aux utilisateurs | **O34** comptes de démonstration ; **O11** désactivation des comptes, suppression du dernier administrateur ; **O26** en-têtes de sécurité sur Vercel ; **O30** sauvegardes à planifier ; **O25** HTTPS, seulement pour un serveur à soi |
-| Fonctionnel, à planifier | **O19** (avec O7) annuler une mission, changer son opérateur ou son engin ; **O21** alerte de retour en retard ; **O13** dépense saisie par l'opérateur ; **O17** date d'un plein ; **O12** page d'accueil qui annonce des fonctions absentes ; **O33** guide d'utilisation |
-| Technique, sans urgence | **O6** taille du bundle ; **O9** changement d'API de départ et de retour ; **O10** compte DG du jeu d'essai ; **O18** export CSV du serveur inutilisé ; **O20** numérotation des missions ; **O23** réservation à la journée ; **O28** logo de 858 Ko ; **O29** niveau absent du journal ; **O31** journal du navigateur ; **O32** documentation technique obsolète |
+| Avant d'ouvrir l'application aux utilisateurs | **O34** appliquer sur la base en ligne la procédure des comptes de démonstration ; **O30** sauvegardes à planifier ; **O37** limiter la CSP de Vercel à l'adresse de l'API ; **O25** HTTPS, seulement pour un serveur à soi |
+| Fonctionnel, à planifier | **O19** (avec O7) annuler une mission, changer son opérateur ou son engin ; **O21** alerte de retour en retard ; **O13** dépense saisie par l'opérateur ; **O17** date d'un plein ; **O36** mot de passe oublié sans courriel ; **O12** page d'accueil qui annonce des fonctions absentes ; **O33** guide d'utilisation |
+| Technique, sans urgence | **O6** taille du bundle ; **O9** changement d'API de départ et de retour ; **O10** compte DG du jeu d'essai ; **O18** export CSV du serveur inutilisé ; **O20** numérotation des missions ; **O23** réservation à la journée ; **O28** logo de 858 Ko ; **O29** niveau absent du journal ; **O31** journal du navigateur ; **O32** documentation technique obsolète ; **O35** index de la table des missions |
 
 ### Chiffres par module
 
@@ -126,7 +133,8 @@ Tous les points encore ouverts, par priorité :
 | 6 Anti-surbooking et mobile | #6 | 13 (S1-S13) | 190 → 206 | 87 → 98 |
 | 7 Déploiement | #7 | 16 (I1-I16) | 206 → 212 | 98 → 99 |
 | 8 Schéma versionné | #9 | 2 (M1-M2) | 212 → 212 | 99 |
-| **Total** | | **76** | **212 réussis** | **99 réussis** |
+| 9 Comptes et sécurité | #10 | 13 (K1-K13) | 212 → 241 | 99 → 111 |
+| **Total** | | **89** | **241 réussis** | **111 réussis** |
 
 ---
 
@@ -142,7 +150,9 @@ Tous les points encore ouverts, par priorité :
 | PostgreSQL | 16, en conteneur jetable, à partir du module 7 |
 
 Comptes utilisés : comptes de démonstration du jeu d'essai (administrateur,
-chef de projet, opérateur, et direction générale à partir du module 3).
+chef de projet, opérateur, et direction générale à partir du module 3). Au
+module 9, aussi des comptes créés pour la recette sur une base sans jeu
+d'essai.
 
 ---
 
@@ -1233,4 +1243,190 @@ Point levé : **O24**.
 
 | # | Point | Suite prévue |
 |---|---|---|
-| O35 | La table des missions n'a pas d'index sur l'engin, l'opérateur ni les dates, que lit chaque contrôle de chevauchement. Sans effet au volume actuel | Migration `V2` le jour où le nombre de missions le demande |
+| O35 | La table des missions n'a pas d'index sur l'engin, l'opérateur ni les dates, que lit chaque contrôle de chevauchement. Sans effet au volume actuel | Nouvelle migration le jour où le nombre de missions le demande |
+
+---
+
+## Module 9 — Comptes et sécurité avant ouverture (branche `feat/comptes-securite`)
+
+Les points à régler « avant d'ouvrir l'application aux utilisateurs » de la
+synthèse (O11, O26, O34), plus ce que leur examen a fait apparaître sur les
+sessions, la connexion et l'inscription.
+
+### Ce qui a été livré
+
+**Gestion des comptes (écran Utilisateurs, administrateur).**
+- Colonne État (actif, désactivé) et mention « Mot de passe public » pour les
+  comptes qui ont encore le mot de passe du jeu d'essai, avec un bandeau qui
+  les liste.
+- **Désactiver / Réactiver** : un compte désactivé ne se connecte plus et ses
+  sessions ouvertes se ferment sur-le-champ ; son historique reste.
+- **Mot de passe** : l'administrateur en fixe un nouveau (oubli, compte de
+  démonstration) ; les sessions de la personne se ferment.
+- **Supprimer** : seulement un compte sans historique. Son propre compte ne se
+  désactive, ne se réinitialise ni ne se supprime ici ; le dernier
+  administrateur actif est protégé.
+
+**Mon mot de passe** (Paramètres, et Profil sur l'écran opérateur) : changement
+avec le mot de passe actuel ; les autres sessions du compte se ferment, celle
+en cours reste.
+
+**Sessions en base** (table `user_sessions`, migration `V2`) : seule
+l'empreinte SHA-256 du jeton est gardée ; 12 heures de validité
+(`SESSION_HOURS`) ; elles survivent aux redémarrages et à la mise en veille de
+Render. L'interface ramène à l'écran de connexion, avec un message, dès que le
+serveur refuse la session, et « Déconnexion » ferme la session sur le serveur.
+
+**Connexion** : 5 mots de passe erronés en 15 minutes sur une même adresse
+suspendent la connexion à cette adresse 15 minutes (réponse 429), que le compte
+existe ou non. Un compte désactivé n'est signalé qu'après le bon mot de passe.
+
+**Inscription libre fermée par défaut** (`REGISTRATION_ENABLED`) : le CDC
+prévoit des comptes individuels configurés pour l'entreprise (§7.2, §10).
+L'écran de connexion et la page d'accueil n'affichent plus « S'inscrire »,
+et la page d'inscription explique à qui demander un compte. Les opérateurs se
+créent toujours depuis l'écran Opérateurs.
+
+**Jeu d'essai et premier administrateur** :
+- `render.yaml` passe `SEED_ENABLED` à `false` ;
+- sur une base sans administrateur actif, celui de `ADMIN_EMAIL` et
+  `ADMIN_PASSWORD` est créé au démarrage ; ces valeurs sont ignorées ensuite ;
+- les raccourcis vers les comptes de démonstration de l'écran de connexion ne
+  s'affichent plus que si le serveur tourne avec son jeu d'essai
+  (`GET /api/auth/options`) ;
+- au démarrage, le journal nomme les comptes actifs qui ont encore leur mot de
+  passe public, quand le jeu d'essai est coupé ;
+- DEPLOIEMENT.md donne la procédure pour la base en ligne, qui a été créée avec
+  le jeu d'essai.
+
+**En-têtes de sécurité sur Vercel** (`vercel.json`) : les mêmes que le nginx
+de la pile Docker, à une différence près (`connect-src 'self' https:`, l'API
+étant sur Render). Un test de l'interface garde les deux fichiers alignés.
+
+**Journal** : quatre événements de plus (compte désactivé, réactivé, mot de
+passe changé, mot de passe réinitialisé), et les échecs de connexion y
+arrivent enfin (K9).
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend (`mvnw test`, Docker présent) | 212 | 241 | 241 réussis, 0 échec |
+| Frontend (`vitest run`) | 99 | 111 | 111 réussis |
+
+Nouveaux tests de l'API :
+
+- **`AccountSecurityApiTest`** (18 tests, application complète) :
+  - sessions : gardées en base sous forme d'empreinte, refusées une fois
+    expirées, fermées à la déconnexion et à la désactivation du compte ;
+  - connexion : suspendue après 5 échecs, de la même façon pour une adresse
+    inconnue ; compte désactivé signalé seulement avec le bon mot de passe ;
+    mot de passe de plus de 72 octets refusé sans erreur 500 ;
+  - inscription fermée par défaut, et `GET /api/auth/options` qui le dit ;
+  - « Mon mot de passe » : ferme les autres sessions, pas celle en cours ;
+  - administration : désactiver puis réactiver, réinitialiser, suppression
+    avec et sans historique, son propre compte, dernier administrateur,
+    mention « mot de passe public ».
+- **`LoginAuditTest`** (1 test, hors transaction de test) : un échec de
+  connexion arrive bien au journal (K9).
+- **`LoginAttemptGuardTest`** (3 tests) : suspension de 15 minutes après
+  5 échecs, échecs trop espacés qui ne s'additionnent pas, compteur remis à
+  zéro par une connexion réussie.
+- **`AdminBootstrapTest`** (3 tests) : premier administrateur créé, rien de
+  fait si un administrateur actif existe, rien de créé avec des variables
+  incomplètes, un mot de passe court ou une adresse déjà prise.
+- **`RoleMatrixApiTest`** : 4 routes de plus, soit 52.
+- **`PostgresSchemaMigrationTest`** : la migration `V2` est jouée sur les trois
+  sortes de bases (neuve, version en ligne, créée par Hibernate), avec le même
+  schéma à l'arrivée.
+
+Nouveaux tests de l'interface :
+
+- **`accounts.test.ts`** (10 tests) : règles de mot de passe, actions permises
+  sur chaque ligne de l'écran Utilisateurs, retour à la connexion quand le
+  serveur refuse la session, pas de fausse fin de session après un mot de
+  passe erroné, déconnexion qui ferme la session sur le serveur, requêtes
+  parallèles refusées (K12).
+- **`deployHeaders.test.ts`** (2 tests) : `vercel.json` et le nginx de la pile
+  Docker gardent les mêmes en-têtes de sécurité.
+
+**Contre-épreuve** : sans la correction K9, le test `LoginAuditTest` échoue
+(aucun échec de connexion au journal) ; avec, il passe.
+
+### Recette
+
+Faite avec le paquet de l'API (`mvnw package`) sur un PostgreSQL 16 jetable,
+et l'interface construite (`npm run build`) servie par un petit serveur local
+qui imite Vercel : mêmes en-têtes que `vercel.json`, requêtes `/api` relayées
+vers l'API.
+
+1. **Trois démarrages de l'API**, pour les trois situations de déploiement :
+   - base neuve, jeu d'essai actif : Flyway applique les migrations 1 et 2 ;
+     le journal annonce 8 comptes de démonstration ;
+   - même base, jeu d'essai coupé, comme la base en ligne après la fusion :
+     aucune migration ; le journal nomme les 8 comptes encore ouverts avec
+     leur mot de passe public ; `GET /api/auth/options` répond inscription
+     fermée, pas de démonstration ;
+   - base vide, jeu d'essai coupé, `ADMIN_EMAIL` et `ADMIN_PASSWORD` remplis,
+     comme un déploiement neuf sur Render : migrations 1 et 2, administrateur
+     créé et seul compte de la base, sans mention « mot de passe public » ;
+     `admin@smartfleet.com` est refusé (401).
+2. **Accueil, connexion, inscription** (jeu d'essai coupé) : plus de
+   « S'inscrire » sur l'accueil, dont le bouton principal mène à la
+   connexion ; ni raccourcis de démonstration ni lien d'inscription sur
+   l'écran de connexion, qui renvoie vers l'administrateur ; `/register`
+   explique que l'inscription en ligne est fermée.
+3. **Utilisateurs** (administrateur) :
+   - bandeau des 8 comptes exposés, mention sur chaque ligne ;
+   - nouveau mot de passe pour le DG : sa mention disparaît, le bandeau passe
+     à 7 comptes ;
+   - désactivation du chef de projet, après confirmation : la session qu'il
+     avait ouverte à côté est refusée sur-le-champ (401) ; sa reconnexion est
+     refusée avec « Compte désactivé » (403), mais un mauvais mot de passe ne
+     reçoit qu'un refus ordinaire (401).
+4. **Fin de session** : le mot de passe de l'administrateur est changé depuis
+   une autre session. Au chargement suivant, le navigateur revient à l'écran
+   de connexion avec « Votre session a pris fin ».
+5. **Paramètres → Mon mot de passe** : un mot de passe actuel erroné est refusé
+   avec un message, sans déconnecter ; avec le bon, « Mot de passe changé. Vos
+   autres sessions ont été fermées. » et la session en cours reste ouverte.
+6. **Déconnexion** : la session disparaît de la table `user_sessions`.
+7. **Profil opérateur** sur un écran de téléphone (375 × 812) : la carte « Mon
+   mot de passe » s'affiche sous la fiche.
+8. **Console du navigateur** : aucune violation de la politique de sécurité
+   (CSP). Seules erreurs : les refus attendus (401 après la fin de session,
+   400 pour le mot de passe actuel erroné).
+9. Deux défauts trouvés pendant la recette (K12, K13), corrigés, puis le
+   parcours refait : la déconnexion voulue n'affiche plus le message de fin de
+   session, et la liste des comptes garde son ordre après une modification.
+10. **Nettoyage** : API, serveur local et base jetable arrêtés et supprimés.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| K1 | **Comptes impossibles à retirer** (O11) : aucun écran pour désactiver ou supprimer un compte ; l'API laissait supprimer son propre compte et le dernier administrateur ; supprimer un compte qui avait un historique répondait 500 | Désactivation et réactivation, suppression protégée (son compte, dernier administrateur, historique : 409 avec explication) |
+| K2 | **Sessions en mémoire** : effacées à chaque redémarrage de l'API, donc à chaque réveil de Render après 15 minutes sans visite ; aucune expiration ; un compte désactivé gardait ses sessions | Sessions en base, 12 heures, fermées à la désactivation et au changement de mot de passe |
+| K3 | L'interface n'était pas prévenue de la fin d'une session : l'utilisateur restait sur des écrans en erreur jusqu'au rechargement (le second client d'API n'avait aucun destinataire pour ce signal). « Déconnexion » n'appelait pas le serveur | Retour à l'écran de connexion avec un message ; la déconnexion ferme la session côté serveur |
+| K4 | **Inscription ouverte à tous** : n'importe quel visiteur obtenait un compte d'opérateur, proposé ensuite sur les affectations | Fermée par défaut, réglable ; liens retirés de l'accueil et de la connexion |
+| K5 | **Mots de passe du jeu d'essai publiés en ligne** (O34) : l'écran de connexion les proposait en un clic ; `render.yaml` gardait `SEED_ENABLED=true`, faute d'autre moyen d'avoir un premier compte | Raccourcis affichés seulement en démonstration ; premier administrateur depuis l'environnement ; comptes exposés signalés à l'écran et au journal |
+| K6 | Aucun moyen de changer son mot de passe, ni pour l'administrateur d'en fixer un nouveau : un mot de passe provisoire ou de démonstration restait en place | « Mon mot de passe » pour tous ; réinitialisation par l'administrateur |
+| K7 | Connexion sans limite d'essais : un script pouvait essayer des milliers de mots de passe sur un compte | Suspension de 15 minutes après 5 échecs |
+| K8 | La connexion révélait quelles adresses ont un compte : « Compte désactivé » avant même de vérifier le mot de passe, et une réponse plus rapide pour une adresse inconnue (aucun calcul BCrypt) | Mot de passe vérifié d'abord ; même calcul pour une adresse inconnue |
+| K9 | **Échecs de connexion jamais journalisés** : le refus annulait la transaction, et l'inscription au journal avec | Le refus ne l'annule plus (contre-épreuve faite) |
+| K10 | Un mot de passe de plus de 72 octets (limite de BCrypt) faisait répondre 500 à la création comme à la connexion | 400 clair à la création, simple refus à la connexion |
+| K11 | **Interface Vercel sans en-têtes de sécurité** (O26) | Mêmes en-têtes que nginx, testés |
+| K12 | Après une fin de session, une déconnexion voulue affichait plus tard « Votre session a pris fin » : les requêtes parties ensemble revenaient toutes refusées, et chacune reposait la marque que l'écran de connexion venait de lire. Trouvé en recette | La fin de session n'agit qu'une fois ; la déconnexion efface la marque ; 2 tests |
+| K13 | L'écran Utilisateurs changeait d'ordre à chaque modification : l'API rend les comptes dans l'ordre de stockage, et PostgreSQL range une ligne modifiée à la fin. Le compte qu'on venait de désactiver sautait en bas de liste. Trouvé en recette | Liste triée par nom |
+
+### Points levés
+
+O11, O26 et O34 (pour la partie code : la procédure reste à appliquer sur la
+base en ligne après la fusion, voir DEPLOIEMENT.md).
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O36 | Aucun envoi de courriel : un mot de passe oublié passe par l'administrateur, qui en fixe un nouveau et le communique | Réinitialisation par lien envoyé par courriel, si un service d'envoi est retenu |
+| O37 | La politique de sécurité de Vercel autorise les appels vers toute adresse HTTPS, l'adresse de l'API n'étant pas encore fixée | La restreindre à l'adresse de l'API (DEPLOIEMENT.md, partie 3) |

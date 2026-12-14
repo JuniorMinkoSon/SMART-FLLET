@@ -17,6 +17,7 @@ import { SmartFleetLogo } from '@/components/SmartFleetLogo'
 import { Carousel } from '@/components/ui/Carousel'
 import { FLEET_IMAGES } from '@/data/fleetImages'
 import './Landing.css'
+import { useAuthOptions } from '@/hooks/useAuthOptions'
 
 const PILLARS = [
   {
@@ -70,6 +71,9 @@ const WORKFLOW = [
 
 export function Landing() {
   const [menuOpen, setMenuOpen] = useState(false)
+  // Inscription fermée (réglage par défaut) : les liens « S'inscrire » menaient
+  // à un formulaire refusé par le serveur.
+  const { registrationOpen } = useAuthOptions()
 
   return (
     <div className="landing">
@@ -90,7 +94,9 @@ export function Landing() {
             <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
             <div className="landing-links-cta">
               <Link to="/login" className="btn btn-secondary btn-sm">Se connecter</Link>
-              <Link to="/register" className="btn btn-accent btn-sm">S'inscrire</Link>
+              {registrationOpen && (
+                <Link to="/register" className="btn btn-accent btn-sm">S'inscrire</Link>
+              )}
             </div>
           </nav>
 
@@ -120,9 +126,15 @@ export function Landing() {
               prenez vos décisions sur des données remontées du terrain.
             </p>
             <div className="landing-hero-actions">
-              <Link to="/register" className="btn btn-accent btn-lg">
-                Demander un accès <ArrowRight size={18} />
-              </Link>
+              {registrationOpen ? (
+                <Link to="/register" className="btn btn-accent btn-lg">
+                  Demander un accès <ArrowRight size={18} />
+                </Link>
+              ) : (
+                <Link to="/login" className="btn btn-accent btn-lg">
+                  Se connecter <ArrowRight size={18} />
+                </Link>
+              )}
               <a href="#fonctionnalites" className="btn btn-ghost btn-lg">
                 Découvrir la solution
               </a>
@@ -281,7 +293,7 @@ export function Landing() {
           <nav aria-label="Accès">
             <h4>Accès</h4>
             <Link to="/login">Se connecter</Link>
-            <Link to="/register">Créer un compte</Link>
+            {registrationOpen && <Link to="/register">Créer un compte</Link>}
           </nav>
 
           <div>

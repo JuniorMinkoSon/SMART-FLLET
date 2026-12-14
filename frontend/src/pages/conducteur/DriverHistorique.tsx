@@ -45,7 +45,8 @@ type Filter = 'terrain' | 'missions' | 'carburant' | 'controles' | 'tout'
  * qu'on n'a pas fait soi-même.
  */
 const FILTERS: Record<Filter, (t: string) => boolean> = {
-  terrain: (t) => t !== 'LOGIN_SUCCESS' && t !== 'LOGIN_FAILED',
+  // Connexions et changements de mot de passe ne sont pas du travail de terrain.
+  terrain: (t) => !t.startsWith('LOGIN_') && !t.startsWith('PASSWORD_') && !t.startsWith('USER_'),
   missions: (t) => t.startsWith('MISSION_'),
   carburant: (t) => t === 'FUEL_RECORDED',
   controles: (t) => t === 'INSPECTION_RECORDED',

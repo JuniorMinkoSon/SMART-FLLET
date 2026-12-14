@@ -94,6 +94,23 @@ app:
   seed:
     enabled: ${SEED_ENABLED:true}
 
+  # Premier administrateur d'une base sans jeu de depart : cree au demarrage
+  # s'il n'existe aucun administrateur actif, ignore sinon. A renseigner dans
+  # l'hebergeur, jamais dans le depot.
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+
+  # Inscription libre depuis l'ecran de connexion (compte operateur). Fermee
+  # par defaut : les comptes sont crees par l'administrateur (ecran
+  # Utilisateurs) et les operateurs par le chef de projet (ecran Operateurs).
+  registration:
+    enabled: ${REGISTRATION_ENABLED:false}
+
+  # Duree d'une session, en heures, a compter de la connexion.
+  session:
+    hours: ${SESSION_HOURS:12}
+
   cors:
     # Developpement : n'importe quel port de la machine locale et du reseau
     # prive. Les origines etaient auparavant enumerees port par port, et tout

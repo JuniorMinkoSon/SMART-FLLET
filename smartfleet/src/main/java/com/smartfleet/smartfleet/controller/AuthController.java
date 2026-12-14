@@ -1,5 +1,6 @@
 package com.smartfleet.smartfleet.controller;
 
+import com.smartfleet.smartfleet.dto.AccountDtos;
 import com.smartfleet.smartfleet.dto.AuthResponse;
 import com.smartfleet.smartfleet.dto.LoginRequest;
 import com.smartfleet.smartfleet.dto.RegisterRequest;
@@ -45,6 +46,23 @@ public class AuthController {
             HttpStatus.CREATED);
     }
 
+    /** Réglages publics de l'écran de connexion (inscription, jeu d'essai). */
+    @GetMapping("/options")
+    public ResponseEntity<AccountDtos.AuthOptions> options() {
+        return ResponseEntity.ok(new AccountDtos.AuthOptions(
+            authService.isRegistrationOpen(), authService.isDemo()));
+    }
+
+    /** Changement de son propre mot de passe ; les autres sessions sont fermées. */
+    @PutMapping("/password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> changePassword(HttpServletRequest request,
+                                               @Valid @RequestBody AccountDtos.ChangePasswordRequest body) {
+        authService.changePassword(securityUtil.getCurrentUserId(), bearer(request),
+            body.getCurrentPassword(), body.getNewPassword());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<AuthResponse> getCurrentUser() {
@@ -55,10 +73,15 @@ public class AuthController {
     @PostMapping("/logout")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
-            authService.logout(header.substring(7));
+        String token = bearer(request);
+        if (token != null) {
+            authService.logout(token);
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private static String bearer(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        return header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
     }
 }
