@@ -36,7 +36,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # API Spring Boot, sur le profil postgres (application-postgres.yml), comme
-  # sur Render. Le schéma est construit par Hibernate au premier démarrage.
+  # sur Render. Le schéma est créé par les migrations Flyway au démarrage.
   # ---------------------------------------------------------------------------
   backend:
     build:
@@ -53,7 +53,6 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-smartfleet}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant - copier .env.example en .env et le renseigner}
       DB_POOL_SIZE: "10"
-      JPA_DDL_AUTO: update
       LOG_LEVEL_APP: INFO
       H2_CONSOLE_ENABLED: "false"
       # Comptes de démonstration créés sur une base vide. Leurs mots de passe
