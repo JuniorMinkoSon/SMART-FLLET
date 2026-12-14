@@ -35,7 +35,40 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BoundedBCryptPasswordEncoder();
+    }
+
+    /**
+     * BCrypt ne lit que 72 octets : au-delà, Spring refuse de chiffrer et
+     * l'API répondait 500. Un mot de passe trop long reçoit ici un 400, et une
+     * connexion avec un tel mot de passe un simple refus.
+     */
+    static final class BoundedBCryptPasswordEncoder implements PasswordEncoder {
+        static final int MAX_BYTES = 72;
+        private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
+
+        @Override
+        public String encode(CharSequence raw) {
+            if (raw != null && tooLong(raw)) {
+                throw new com.smartfleet.smartfleet.exception.BusinessException("PASSWORD_TOO_LONG",
+                    "Mot de passe trop long : 72 caractères au plus (moins avec des accents).", 400);
+            }
+            return bcrypt.encode(raw);
+        }
+
+        @Override
+        public boolean matches(CharSequence raw, String encoded) {
+            return raw != null && !tooLong(raw) && bcrypt.matches(raw, encoded);
+        }
+
+        @Override
+        public boolean upgradeEncoding(String encoded) {
+            return bcrypt.upgradeEncoding(encoded);
+        }
+
+        private static boolean tooLong(CharSequence raw) {
+            return raw.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_BYTES;
+        }
     }
 
     /**
@@ -82,7 +115,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/options").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated()

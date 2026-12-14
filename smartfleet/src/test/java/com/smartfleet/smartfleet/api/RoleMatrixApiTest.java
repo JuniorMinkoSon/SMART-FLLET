@@ -200,7 +200,12 @@ class RoleMatrixApiTest {
             // Comptes
             route("POST", "/api/users", "{\"email\":\"cpt-{tag}@matrice.test\",\"password\":\"motdepasse\","
                 + "\"name\":\"Compte\",\"role\":\"DG\"}", EnumSet.of(ADMIN)),
-            route("DELETE", "/api/users/absent", null, EnumSet.of(ADMIN))
+            route("DELETE", "/api/users/absent", null, EnumSet.of(ADMIN)),
+            route("PUT", "/api/users/{user}/status", "{\"enabled\":true}", EnumSet.of(ADMIN)),
+            route("PUT", "/api/users/{user}/password", "{\"password\":\"provisoire-1\"}", EnumSet.of(ADMIN)),
+            route("PUT", "/api/auth/password",
+                "{\"currentPassword\":\"faux-mdp-1\",\"newPassword\":\"nouveau-mdp\"}", ALL),
+            route("GET", "/api/auth/options", null, ALL)
         );
     }
 

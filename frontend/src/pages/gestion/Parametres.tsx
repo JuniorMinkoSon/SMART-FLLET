@@ -2,6 +2,7 @@ import { useAuthStore } from '@/store/authStore'
 import { VehicleStatus } from '@/types'
 import { StatusBadge } from '@/components/ui'
 import { roleLabel } from '@/utils/roles'
+import { PasswordChangeForm } from '@/components/account/PasswordChangeForm'
 
 const STATUS_ORDER: VehicleStatus[] = [
   'disponible',
@@ -38,6 +39,11 @@ export function Parametres() {
           <span className="muted">Rôle</span>
           <span>{roleLabel(user?.role)}</span>
         </div>
+      </div>
+
+      <div className="card section">
+        <div className="card-title">Mon mot de passe</div>
+        <PasswordChangeForm />
       </div>
 
       <div className="card section">

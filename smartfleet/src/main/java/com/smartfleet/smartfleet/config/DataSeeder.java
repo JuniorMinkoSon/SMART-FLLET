@@ -13,10 +13,12 @@ import com.smartfleet.smartfleet.repository.UserRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
+@Order(10)
 @RequiredArgsConstructor
 public class DataSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
@@ -33,8 +35,11 @@ public class DataSeeder implements CommandLineRunner {
      * le code : la meme image sert la demonstration et l'exploitation, et
      * fermer l'acces ne demande pas une nouvelle construction.
      *
-     * Reste a `true` par defaut : sans jeu de depart, une base neuve n'a aucun
-     * compte, donc aucun moyen de se connecter pour en creer un.
+     * Reste a `true` par defaut, pour le poste de developpement et la recette.
+     * En service, il est coupe et le premier administrateur vient de
+     * ADMIN_EMAIL et ADMIN_PASSWORD (voir {@link AdminBootstrap}). Les mots de
+     * passe sont lus dans {@link DemoAccounts}, qui repere au demarrage les
+     * comptes qui les ont encore.
      */
     @org.springframework.beans.factory.annotation.Value("${app.seed.enabled:true}")
     private boolean seedEnabled;
@@ -47,7 +52,7 @@ public class DataSeeder implements CommandLineRunner {
         // Comptes de pilotage.
         userRepository.save(User.builder()
             .email("admin@smartfleet.com")
-            .password(passwordEncoder.encode("admin123"))
+            .password(passwordEncoder.encode(DemoAccounts.password("admin@smartfleet.com")))
             .name("Administrateur")
             .role(UserRole.ADMIN)
             .enabled(true)
@@ -55,7 +60,7 @@ public class DataSeeder implements CommandLineRunner {
 
         userRepository.save(User.builder()
             .email("gestion@smartfleet.com")
-            .password(passwordEncoder.encode("gestion123"))
+            .password(passwordEncoder.encode(DemoAccounts.password("gestion@smartfleet.com")))
             .name("Chef de projet")
             .role(UserRole.GESTIONNAIRE)
             .enabled(true)
@@ -64,7 +69,7 @@ public class DataSeeder implements CommandLineRunner {
         // Direction générale : consultation seule.
         userRepository.save(User.builder()
             .email("dg@smartfleet.com")
-            .password(passwordEncoder.encode("direction123"))
+            .password(passwordEncoder.encode(DemoAccounts.password("dg@smartfleet.com")))
             .name("Direction générale")
             .role(UserRole.DG)
             .enabled(true)
@@ -76,21 +81,21 @@ public class DataSeeder implements CommandLineRunner {
         // habilitations diffèrent d'un conducteur à l'autre : c'est ce qui rend
         // le choix d'un opérateur signifiant plutôt qu'indifférent, et ce qui
         // permet de constater qu'un engin ne peut pas être confié à n'importe qui.
-        seedDriver("Moussa Koné", "conducteur@smartfleet.com", "conduct123",
+        seedDriver("Moussa Koné", "conducteur@smartfleet.com",
             "+225 07 01 02 03", "MAT-0001", "C", "[\"Camion\", \"Pelle\"]");
 
-        seedDriver("Jean Kouassi", "jean@smartfleet.com", "jean123",
+        seedDriver("Jean Kouassi", "jean@smartfleet.com",
             "+225 07 05 06 07", "MAT-0002", "B", "[\"Camion\"]");
 
-        seedDriver("Awa Traoré", "awa@smartfleet.com", "awa123",
+        seedDriver("Awa Traoré", "awa@smartfleet.com",
             "+225 05 11 22 33", "MAT-0003", "CE",
             "[\"Pelle\", \"Tractopelle\", \"Chargeuse\"]");
 
-        seedDriver("Bamba Sekou", "bamba@smartfleet.com", "bamba123",
+        seedDriver("Bamba Sekou", "bamba@smartfleet.com",
             "+225 01 44 55 66", "MAT-0004", "CE",
             "[\"Niveleuse\", \"Compacteur\", \"Chargeuse\"]");
 
-        seedDriver("Fatou Diallo", "fatou@smartfleet.com", "fatou123",
+        seedDriver("Fatou Diallo", "fatou@smartfleet.com",
             "+225 07 77 88 99", "MAT-0005", "C",
             "[\"Chariot élévateur\", \"Camion\"]");
 
@@ -143,13 +148,13 @@ public class DataSeeder implements CommandLineRunner {
      * Les deux vont ensemble : une fiche sans compte donne un conducteur qui ne
      * peut pas se connecter, donc ne voit jamais ses missions.
      */
-    private void seedDriver(String name, String email, String password, String phone,
+    private void seedDriver(String name, String email, String phone,
                             String matricule, String license, String categories) {
         // Le compte d'abord : c'est la fiche qui porte la relation
         // (Driver.user), et non l'inverse.
         User account = userRepository.save(User.builder()
             .email(email)
-            .password(passwordEncoder.encode(password))
+            .password(passwordEncoder.encode(DemoAccounts.password(email)))
             .name(name)
             .role(UserRole.CONDUCTEUR)
             .enabled(true)

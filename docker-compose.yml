@@ -56,8 +56,13 @@ services:
       LOG_LEVEL_APP: INFO
       H2_CONSOLE_ENABLED: "false"
       # Comptes de démonstration créés sur une base vide. Leurs mots de passe
-      # sont dans le dépôt : false pour une mise en service réelle.
+      # sont dans le dépôt : false pour une mise en service réelle, avec
+      # ADMIN_EMAIL et ADMIN_PASSWORD pour créer le premier administrateur.
       SEED_ENABLED: ${SEED_ENABLED:-true}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Inscription libre depuis l'écran de connexion : fermée par défaut.
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
       # Le navigateur passe par nginx (même origine) : cette liste ne sert
       # qu'à un appel direct de l'API depuis une autre adresse.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}

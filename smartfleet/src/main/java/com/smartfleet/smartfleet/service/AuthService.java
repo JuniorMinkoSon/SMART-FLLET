@@ -9,17 +9,18 @@ import com.smartfleet.smartfleet.entity.UserRole;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.repository.DriverRepository;
 import com.smartfleet.smartfleet.repository.UserRepository;
+import com.smartfleet.smartfleet.config.DemoAccounts;
+import com.smartfleet.smartfleet.security.LoginAttemptGuard;
 import com.smartfleet.smartfleet.security.TokenStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class AuthService {
 
@@ -28,29 +29,87 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenStore tokenStore;
     private final AuditService auditService;
+    private final LoginAttemptGuard loginGuard;
+    private final DemoAccounts demoAccounts;
 
+    /**
+     * Inscription libre depuis l'écran de connexion.
+     *
+     * <p>Fermée par défaut : le CDC prévoit des comptes individuels configurés
+     * pour l'entreprise (§7.2, §10), et une inscription ouverte donnait à
+     * n'importe quel visiteur un compte d'opérateur, proposé ensuite sur les
+     * affectations. Les opérateurs se créent depuis l'écran Opérateurs.
+     * {@code REGISTRATION_ENABLED=true} la rouvre.
+     */
+    private final boolean registrationOpen;
+
+    /** Jeu d'essai actif : l'écran de connexion peut proposer ses comptes. */
+    private final boolean demo;
+
+    /** Empreinte comparée quand l'adresse n'a pas de compte. */
+    private final String absentAccountHash;
+
+    public AuthService(UserRepository userRepository, DriverRepository driverRepository,
+                       PasswordEncoder passwordEncoder, TokenStore tokenStore,
+                       AuditService auditService, LoginAttemptGuard loginGuard,
+                       DemoAccounts demoAccounts,
+                       @Value("${app.registration.enabled:false}") boolean registrationOpen,
+                       @Value("${app.seed.enabled:true}") boolean demo) {
+        this.userRepository = userRepository;
+        this.driverRepository = driverRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenStore = tokenStore;
+        this.auditService = auditService;
+        this.loginGuard = loginGuard;
+        this.demoAccounts = demoAccounts;
+        this.registrationOpen = registrationOpen;
+        this.demo = demo;
+        this.absentAccountHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+    }
+
+    public boolean isRegistrationOpen() {
+        return registrationOpen;
+    }
+
+    public boolean isDemo() {
+        return demo;
+    }
+
+    /**
+     * Connexion.
+     *
+     * <p>Un refus ne doit pas annuler la transaction : sans
+     * {@code noRollbackFor}, l'erreur l'annulait, et l'échec inscrit au journal
+     * disparaissait avec elle.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
     public AuthResponse login(String email, String password) {
-        User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> {
-                // Message volontairement identique au mot de passe invalide :
-                // ne pas reveler quels emails existent (enumeration de comptes).
-                auditService.log("ANONYMOUS", AuditEventType.LOGIN_FAILED, "User", null,
-                    "Echec de connexion pour " + email);
-                return new BusinessException("INVALID_CREDENTIALS", "Identifiants incorrects", 401);
-            });
+        loginGuard.checkAllowed(email);
 
-        if (!Boolean.TRUE.equals(user.getEnabled())) {
-            throw new BusinessException("USER_DISABLED", "Compte desactive", 403);
-        }
-
-        if (!passwordEncoder.matches(password, user.getPassword())) {
-            auditService.log(user.getId(), AuditEventType.LOGIN_FAILED, "User", user.getId(),
-                "Mot de passe incorrect");
+        User user = userRepository.findByEmail(email).orElse(null);
+        // Une adresse inconnue passe aussi par BCrypt : sans ce calcul, sa
+        // réponse plus rapide révélait qu'aucun compte n'existait.
+        boolean valid = passwordEncoder.matches(password,
+            user == null ? absentAccountHash : user.getPassword()) && user != null;
+        if (!valid) {
+            loginGuard.recordFailure(email);
+            // Même réponse que le compte existe ou non : ne pas révéler quelles
+            // adresses ont un compte.
+            auditService.log(user == null ? "ANONYMOUS" : user.getId(), AuditEventType.LOGIN_FAILED,
+                "User", user == null ? null : user.getId(),
+                user == null ? "Echec de connexion pour " + email : "Mot de passe incorrect");
             throw new BusinessException("INVALID_CREDENTIALS", "Identifiants incorrects", 401);
         }
 
-        String token = UUID.randomUUID().toString();
-        tokenStore.register(token, user);
+        // Après le mot de passe seulement : avant, la réponse révélait qu'un
+        // compte désactivé existait à cette adresse, sans rien savoir de plus.
+        if (!Boolean.TRUE.equals(user.getEnabled())) {
+            throw new BusinessException("USER_DISABLED",
+                "Compte désactivé. Adressez-vous à votre administrateur.", 403);
+        }
+
+        loginGuard.recordSuccess(email);
+        String token = tokenStore.issue(user);
         auditService.log(user.getId(), AuditEventType.LOGIN_SUCCESS, "User", user.getId(),
             "Connexion reussie");
 
@@ -79,6 +138,11 @@ public class AuthService {
         String email, String password, String name,
         String phone, String licenseType, List<String> vehicleCategories
     ) {
+        if (!registrationOpen) {
+            throw new BusinessException("REGISTRATION_CLOSED",
+                "L'inscription est fermée. Votre compte est créé par votre administrateur "
+                    + "ou votre chef de projet.", 403);
+        }
         if (userRepository.findByEmail(email).isPresent()) {
             throw new BusinessException("USER_EMAIL_EXISTS", "Cet email est deja utilise", 409);
         }
@@ -105,8 +169,7 @@ public class AuthService {
             .user(user)
             .build());
 
-        String token = UUID.randomUUID().toString();
-        tokenStore.register(token, user);
+        String token = tokenStore.issue(user);
         auditService.log(user.getId(), AuditEventType.USER_CREATED, "User", user.getId(),
             "Auto-inscription de " + email);
 
@@ -129,6 +192,32 @@ public class AuthService {
 
     public void logout(String token) {
         tokenStore.revoke(token);
+    }
+
+    /**
+     * Changement de son propre mot de passe.
+     *
+     * <p>Ferme les autres sessions du compte : quelqu'un qui connaissait
+     * l'ancien mot de passe perd l'accès. La session d'où vient la demande
+     * reste ouverte.
+     */
+    public void changePassword(String userId, String currentToken,
+                               String currentPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new BusinessException("USER_NOT_FOUND", "Utilisateur non trouve", 404));
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new BusinessException("WRONG_PASSWORD", "Le mot de passe actuel est incorrect.", 400);
+        }
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new BusinessException("SAME_PASSWORD",
+                "Le nouveau mot de passe doit être différent de l'actuel.", 400);
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        tokenStore.revokeAllExcept(userId, currentToken);
+        demoAccounts.passwordChanged(userId);
+        auditService.log(userId, AuditEventType.PASSWORD_CHANGED, "User", userId,
+            "Mot de passe changé par son titulaire");
     }
 
     @Transactional(readOnly = true)

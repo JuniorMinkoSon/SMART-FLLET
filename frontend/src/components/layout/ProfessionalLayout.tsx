@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
+import { useApiStore } from '@/store/apiStore'
 import { useFleetStore } from '@/store/fleetStore'
 import { roleLabel } from '@/utils/roles'
 import { SmartFleetLogo } from '@/components/SmartFleetLogo'
@@ -127,12 +128,13 @@ function Sidebar({
   collapsed: boolean
   onToggleCollapse: () => void
 }) {
-  const { user, logout } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const signOut = useApiStore((s) => s.signOut)
   const navigate = useNavigate()
   const sections = navForRole(user?.role)
 
   const handleLogout = () => {
-    logout()
+    signOut()
     navigate('/login')
   }
 

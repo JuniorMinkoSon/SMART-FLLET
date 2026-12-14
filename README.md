@@ -42,5 +42,8 @@ Créés au premier démarrage sur une base vide (`SEED_ENABLED=true`) :
 / `gestion123` (chef de projet), `conducteur@smartfleet.com` / `conduct123`
 (opérateur), `dg@smartfleet.com` / `direction123` (direction générale).
 
-Ces mots de passe sont publics : à changer, ou `SEED_ENABLED=false`, avant une
-mise en service réelle.
+Ces mots de passe sont publics. En service (`SEED_ENABLED=false`, réglage de
+`render.yaml`), le premier administrateur vient de `ADMIN_EMAIL` et
+`ADMIN_PASSWORD` ; sur une base créée avec ce jeu de départ, changer ces mots
+de passe ou désactiver ces comptes depuis l'écran Utilisateurs, qui les signale
+([DEPLOIEMENT.md](DEPLOIEMENT.md)).

@@ -84,12 +84,21 @@ services:
       - key: LOG_LEVEL_APP
         value: INFO
 
-      # Laisse en `true` pour ce premier deploiement : sans jeu de depart, la
-      # base est vide et aucun compte ne permet de s'y connecter. Les mots de
-      # passe crees figurent dans le depot — passer a `false` des que le
-      # deploiement sort de la recette, apres avoir cree un administrateur.
+      # Pas de jeu de depart en ligne : ses mots de passe figurent dans le
+      # depot, et l'ecran de connexion les proposait. Sur une base neuve, le
+      # premier administrateur est cree a partir des deux valeurs suivantes ;
+      # une base qui a deja un administrateur actif les ignore.
       - key: SEED_ENABLED
-        value: "true"
+        value: "false"
+
+      - key: ADMIN_EMAIL
+        sync: false
+
+      - key: ADMIN_PASSWORD
+        sync: false
+
+      # L'inscription libre reste fermee (valeur par defaut) : les comptes sont
+      # crees depuis les ecrans Utilisateurs et Operateurs.
 
       - key: JAVA_TOOL_OPTIONS
         # 512 Mo sur la formule gratuite : sans plafond, la JVM en reclame plus
