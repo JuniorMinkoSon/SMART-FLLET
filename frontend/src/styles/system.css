@@ -1273,6 +1273,7 @@
   padding: 10px 14px;
   border-right: 1px solid var(--border);
 }
+.planning-label a { color: var(--text); }
 .planning-days,
 .planning-cells {
   display: grid;

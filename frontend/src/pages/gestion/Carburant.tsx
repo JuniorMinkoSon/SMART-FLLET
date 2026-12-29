@@ -204,7 +204,7 @@ export function Carburant() {
               return (
                 <Row key={f.id}>
                   <Cell label="Date">
-                    <Identity title={formatDate(f.date)} meta={f.station ?? undefined} />
+                    <Identity title={formatDate(f.date)} />
                   </Cell>
                   <Cell label="Engin" primary>{v?.code ?? '—'}</Cell>
                   <Cell label="Mission">{m ? m.code : '—'}</Cell>

@@ -386,9 +386,9 @@ public class MissionService {
 
         // Toujours dans le même ordre (engins par identifiant, puis opérateurs) :
         // deux réaffectations croisées s'attendent au lieu de s'interbloquer.
-        Stream.of(previousVehicle, vehicle).distinct()
+        (newVehicle ? Stream.of(previousVehicle, vehicle) : Stream.of(vehicle))
             .sorted(Comparator.comparing(Vehicle::getId)).forEach(this::lock);
-        Stream.of(previousDriver, driver).distinct()
+        (newDriver ? Stream.of(previousDriver, driver) : Stream.of(driver))
             .sorted(Comparator.comparing(Driver::getId)).forEach(this::lock);
 
         if (newVehicle) {

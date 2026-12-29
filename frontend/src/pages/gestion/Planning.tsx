@@ -143,7 +143,7 @@ export function Planning() {
                       <span className="muted small">{vehicle.type}</span>
                       <StatusBadge status={vehicle.status} />
                     </div>
-                    <div className="planning-track" style={{ height: 12 + lanes * LANE }}>
+                    <div className="planning-track" style={{ minHeight: 12 + lanes * LANE }}>
                       <div className="planning-cells">
                         {days.map((d, i) => {
                           const cls = `planning-cell${d.weekend ? ' is-weekend' : ''}${d.iso === today ? ' is-today' : ''}`

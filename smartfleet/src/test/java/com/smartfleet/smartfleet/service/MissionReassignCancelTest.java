@@ -30,6 +30,7 @@ class MissionReassignCancelTest {
     @Autowired MissionRepository missionRepository;
     @Autowired VehicleRepository vehicleRepository;
     @Autowired DriverRepository driverRepository;
+    @Autowired UserRepository userRepository;
 
     private Vehicle pelle;
     private Vehicle autrePelle;
@@ -75,6 +76,23 @@ class MissionReassignCancelTest {
     void sansBudget() {
         assertThat(mission.getBudget()).isZero();
         missionRepository.flush();
+    }
+
+    /** Les vrais opérateurs ont un compte : User et Driver se désignent l'un l'autre. */
+    @Test
+    @DisplayName("Réaffecter un opérateur qui a un compte de connexion")
+    void operateurAvecCompte() {
+        User account = userRepository.save(User.builder().email(UUID.randomUUID() + "@rea.test")
+            .password("x").name("Awa").role(UserRole.CONDUCTEUR).build());
+        account.setDriver(awa);
+        awa.setUser(account);
+        driverRepository.saveAndFlush(awa);
+
+        missions.reassign(mission.getId(), autrePelle.getId(), null, "chef");
+
+        assertThat(mission.getVehicle().getId()).isEqualTo(autrePelle.getId());
+        assertThat(mission.getDriver().getId()).isEqualTo(awa.getId());
+        assertThat(account).hasSameHashCodeAs(account).hasToString(account.toString());
     }
 
     @Test
