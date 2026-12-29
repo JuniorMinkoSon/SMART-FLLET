@@ -35,6 +35,12 @@ Schéma de la base : migrations Flyway dans
 d'entité demande une nouvelle migration (voir DEPLOIEMENT.md, « Points connus »).
 Résultats et recette module par module : [RAPPORT_TESTS.md](RAPPORT_TESTS.md).
 
+## Documentation
+
+- [GUIDE_UTILISATION.md](GUIDE_UTILISATION.md) : mode d'emploi, profil par profil
+- [DEPLOIEMENT.md](DEPLOIEMENT.md) : installation, mise en ligne, sauvegardes
+- [DOCUMENTATION.html](DOCUMENTATION.html) : architecture, rôles et routes de l'API
+
 ## Comptes de démonstration
 
 Créés au premier démarrage sur une base vide (`SEED_ENABLED=true`) :

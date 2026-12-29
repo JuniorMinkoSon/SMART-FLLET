@@ -255,7 +255,7 @@ L'application répond sur `http://<serveur>:8081` (port réglable par
 
 ```bash
 docker compose ps
-# trois services « healthy » : db, backend, frontend
+# quatre services « healthy » : db, backend, frontend, backup
 ```
 
 Puis le parcours de la partie 5, à l'adresse du serveur.
@@ -266,7 +266,17 @@ Le CDC (§7) demande une sauvegarde périodique. La base vit dans le volume
 Docker `smartfleet_smartfleet-db` : elle survit à `docker compose down` et aux
 mises à jour, mais pas à `docker compose down -v` ni à la perte du disque.
 
-Sauvegarde, dans un fichier à copier hors du serveur :
+Le service `backup` du compose s'en charge : une sauvegarde par jour dans le
+dossier `sauvegardes/`, à côté du compose, gardée 14 jours (`BACKUP_KEEP_DAYS`).
+La première est faite au démarrage. Un échec est retenté l'heure suivante, et
+`docker compose ps` affiche `backup` « unhealthy » si la dernière sauvegarde a
+plus de 26 heures.
+
+> Copier ce dossier sur une autre machine (cron, `rsync`, disque externe) :
+> une sauvegarde restée sur le serveur disparaît avec lui. Elle contient toutes
+> les données de l'entreprise, ne pas la rendre accessible.
+
+Sauvegarde immédiate, avant une mise à jour par exemple :
 
 ```bash
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/sauvegarde.dump'
@@ -277,7 +287,7 @@ Restauration, qui remplace le contenu de la base par celui du fichier :
 
 ```bash
 docker compose stop backend
-docker compose cp ./smartfleet-AAAA-MM-JJ.dump db:/tmp/restauration.dump
+docker compose cp ./sauvegardes/smartfleet-AAAA-MM-JJ.dump db:/tmp/restauration.dump
 docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner /tmp/restauration.dump'
 docker compose start backend
 ```
@@ -286,9 +296,8 @@ Le fichier est écrit dans le conteneur puis copié : une redirection
 (`pg_dump ... > fichier`) abîme la sauvegarde sous Windows PowerShell, qui
 réencode ce qu'il reçoit.
 
-Pour une sauvegarde quotidienne, planifier les deux commandes de sauvegarde
-(cron sous Linux, Planificateur de tâches sous Windows ; `-T` les rend
-utilisables sans terminal) et copier les fichiers sur une autre machine. Une sauvegarde restée sur le serveur disparaît avec lui.
+**La base en ligne (Neon) n'est pas couverte par ce service.** La sauvegarder
+par `pg_dump` avec l'adresse de connexion Neon, ou par une branche dans la console Neon.
 
 ### Mettre à jour
 
@@ -344,9 +353,10 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   d'historique. Flyway l'inscrit en version 0, puis lui applique `V1`, écrite
   pour l'amener au schéma actuel sans perdre de données : table des dépenses,
   colonnes d'engin, valeurs permises (rôle DG, événements du journal) ; puis
-  `V2` : table des sessions, nouveaux événements du journal. Le journal de
+  `V2` : table des sessions, nouveaux événements du journal ; `V3` : missions
+  annulées ; `V4` : date et compteur des pleins. Le journal de
   Render doit montrer `Successfully baselined schema with version: 0`, puis
-  `Successfully applied 2 migrations to schema "public", now at version v2`.
+  `Successfully applied 4 migrations to schema "public", now at version v4`.
   Sur une base neuve, seul ce second message apparaît, précédé de
   « All configured schemas are empty… » : c'est normal.
 - **Avant de fusionner dans `main`** une version qui ajoute une migration,
@@ -355,7 +365,7 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   annulée (PostgreSQL l'exécute dans une transaction) et l'API ne démarre pas ;
   Render garde alors la version précédente en ligne.
 - **Modifier une entité** (colonne, table, valeur d'énumération) demande une
-  nouvelle migration `V3__description.sql`, `V4__…`. Une migration déjà jouée
+  nouvelle migration `V5__description.sql`, `V6__…`. Une migration déjà jouée
   ne se modifie jamais : Flyway compare leur somme de contrôle et refuse de
   démarrer. Pour une valeur ajoutée à une énumération, la migration réécrit sa
   contrainte (`drop constraint` puis `add constraint … check (… in (…))`, sur

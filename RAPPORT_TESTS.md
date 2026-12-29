@@ -10,7 +10,7 @@ LocaConnecté* (désigné ci-dessous « CDC »).
 
 ## Synthèse finale
 
-Bilan au 14 décembre 2026. Les sections par module,
+Bilan au 29 décembre 2026, modules 10 à 12 compris. Les sections par module,
 plus bas, donnent le détail de chaque essai.
 
 ### En bref
@@ -18,8 +18,11 @@ plus bas, donnent le détail de chaque essai.
 - Les sept modules de la fiche de mission sont livrés en sept pull requests
   chaînées (#1 à #7) ; ce rapport arrive avec la #8. Le versionnement du
   schéma, demandé ensuite, forme le module 8 (#9) ; les comptes et la sécurité
-  avant ouverture, le module 9 (#10). Aucune n'est encore relue ni fusionnée.
-- **89 anomalies corrigées**, chacune vérifiée après correction par un test
+  avant ouverture, le module 9 (#10). Les points restés ouverts face au cahier
+  des charges sont traités par les modules 10 à 12, sur la branche
+  `claude/finalisation-cdc`, sans PR à ce jour. Rien n'est encore relu ni
+  fusionné.
+- **105 anomalies corrigées**, chacune vérifiée après correction par un test
   automatisé ou par la recette. Les plus graves :
   - double réservation d'un engin possible sous accès simultanés (S1) ;
   - interface opérateur vide, quelle que soit sa mission (C10) ;
@@ -28,16 +31,16 @@ plus bas, donnent le détail de chaque essai.
   - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15) ;
   - mots de passe du jeu d'essai proposés en un clic sur l'écran de connexion
     en ligne, et inscription ouverte à tous (K4, K5).
-- **Tests automatisés** : 80 → 241 côté API, 23 → 111 côté interface, tous
+- **Tests automatisés** : 80 → 266 côté API, 23 → 122 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
   production, et 4 de ses tests y vérifient les migrations à chaque exécution
   (Docker requis).
 - **Déploiement** : la pile Docker est vérifiée de bout en bout sur ce poste.
   La version en ligne (API sur Render, interface sur Vercel) sert encore
-  `main` de septembre : elle recevra les neuf modules à la fusion des PR.
+  `main` de septembre : elle recevra tous les modules à la fusion.
 - **Avant une mise en service réelle** : après la fusion, appliquer sur la base
-  en ligne la procédure des comptes de démonstration (O34, DEPLOIEMENT.md) ;
-  ajouter l'écran d'annulation et de réaffectation des missions (O19).
+  en ligne la procédure des comptes de démonstration (O34, DEPLOIEMENT.md) et
+  y organiser la sauvegarde de la base Neon (O30).
 
 ### Fiche de mission
 
@@ -78,8 +81,9 @@ plus bas, donnent le détail de chaque essai.
    suspendre le déploiement automatique de Render le temps des fusions.
 5. Sauvegarder la base en ligne avant la première fusion. Après la fusion de
    la #10, le journal de Render doit montrer que Flyway a inscrit la base en
-   version 0 puis appliqué les migrations 1 et 2 (DEPLOIEMENT.md, « Points
-   connus »).
+   version 0 puis appliqué les migrations 1 et 2 ; la branche
+   `claude/finalisation-cdc`, à fusionner ensuite, ajoute les 3 et 4
+   (DEPLOIEMENT.md, « Points connus »).
 6. Appliquer ensuite la procédure des comptes de démonstration (DEPLOIEMENT.md,
    « Une base créée avec le jeu de départ ») : le journal de Render nomme les
    comptes encore ouverts avec leur mot de passe public.
@@ -90,21 +94,23 @@ plus bas, donnent le détail de chaque essai.
 |---|---|
 | §5.1 Parc et engins | Couvert : fiche interne et externe, contrat de location, statuts, vue calendrier par engin (Planning) |
 | §5.2 Conducteurs et opérateurs | Couvert : fiche, habilitations par catégorie d'engin, vérifiées par le serveur |
-| §5.3 Missions et affectations | Couvert, sauf annulation et réaffectation depuis l'écran (O19) |
+| §5.3 Missions et affectations | Couvert, annulation et réaffectation comprises (module 10) |
 | §5.4 Départs, retours et compteurs | Couvert : compteurs, carburant, checklist, écart calculé |
-| §5.5 Carburant et dépenses | Couvert : consommation en L/100 km et en L/h, coût réel face au budget. Restent la date d'un plein (O17) et la saisie de dépense par l'opérateur (O13) |
-| §5.6 Tableau de bord et alertes | Couvert : vue direction, alertes de maintenance, d'immobilisation et de fin de location, coûts par engin, chantier et période |
-| §7.1 Hébergement et sauvegardes | Hébergement en place ; sauvegarde documentée et testée, pas encore planifiée (O30) |
+| §5.5 Carburant et dépenses | Couvert : consommation en L/100 km et en L/h, coût réel face au budget ; date et compteur du plein, saisie par l'opérateur (module 11) |
+| §5.6 Tableau de bord et alertes | Couvert : vue direction, alertes de retard, de maintenance, d'immobilisation et de fin de location (module 12), coûts par engin, chantier et période |
+| §7.1 Hébergement et sauvegardes | Hébergement en place ; sauvegarde quotidienne automatique avec Docker (module 12) ; reste à organiser pour la base en ligne (O30) |
 | §7.2 Sécurité et accès | Comptes individuels, créés par l'administrateur (inscription libre fermée) ; quatre profils au lieu de trois, décidé avec le client ; désactivation des comptes, changement et réinitialisation des mots de passe ; sessions de 12 heures en base ; connexion suspendue après 5 échecs ; en-têtes de sécurité sur Vercel comme sur nginx ; HTTPS fourni par Render et Vercel |
-| §10 Livrables | Application en ligne à mettre à jour (fusion des PR) ; guide d'utilisation absent (O33) |
+| §10 Livrables | Guide d'utilisation livré (GUIDE_UTILISATION.md) ; application en ligne à mettre à jour (fusion) |
 
 ### Points ouverts
 
 Levés pendant la mission : O1, O2, O3, O4 (décision : quatre rôles), O5, O8,
-O14, O15, O16, O22, O24 au module 8, et O11, O26, O34 (partie code) au
-module 9.
+O14, O15, O16, O22, O24 au module 8, O11, O26, O34 (partie code) au module 9,
+et O6, O7, O12, O13, O17, O19, O21, O28, O29, O31, O32, O33, O35 et O30
+(pour Docker) aux modules 10 à 12.
 
-Nouveaux points de la revue finale :
+Points de la revue finale, tels que relevés au module 9 (O31, O32 et O33 sont
+levés depuis) :
 
 | # | Point | Suite prévue |
 |---|---|---|
@@ -117,9 +123,9 @@ Tous les points encore ouverts, par priorité :
 
 | Priorité | Points |
 |---|---|
-| Avant d'ouvrir l'application aux utilisateurs | **O34** appliquer sur la base en ligne la procédure des comptes de démonstration ; **O30** sauvegardes à planifier ; **O37** limiter la CSP de Vercel à l'adresse de l'API ; **O25** HTTPS, seulement pour un serveur à soi |
-| Fonctionnel, à planifier | **O19** (avec O7) annuler une mission, changer son opérateur ou son engin ; **O21** alerte de retour en retard ; **O13** dépense saisie par l'opérateur ; **O17** date d'un plein ; **O36** mot de passe oublié sans courriel ; **O12** page d'accueil qui annonce des fonctions absentes ; **O33** guide d'utilisation |
-| Technique, sans urgence | **O6** taille du bundle ; **O9** changement d'API de départ et de retour ; **O10** compte DG du jeu d'essai ; **O18** export CSV du serveur inutilisé ; **O20** numérotation des missions ; **O23** réservation à la journée ; **O28** logo de 858 Ko ; **O29** niveau absent du journal ; **O31** journal du navigateur ; **O32** documentation technique obsolète ; **O35** index de la table des missions |
+| Avant d'ouvrir l'application aux utilisateurs | **O34** appliquer sur la base en ligne la procédure des comptes de démonstration ; **O30** organiser la sauvegarde de la base Neon ; **O37** limiter la CSP de Vercel à l'adresse de l'API ; **O25** HTTPS, seulement pour un serveur à soi |
+| Fonctionnel, à planifier | **O36** mot de passe oublié sans courriel ; **O23** réservation à la journée |
+| Technique, sans urgence | **O9** changement d'API de départ et de retour ; **O10** compte DG du jeu d'essai ; **O18** export CSV du serveur inutilisé ; **O20** numérotation des missions |
 
 ### Chiffres par module
 
@@ -134,7 +140,10 @@ Tous les points encore ouverts, par priorité :
 | 7 Déploiement | #7 | 16 (I1-I16) | 206 → 212 | 98 → 99 |
 | 8 Schéma versionné | #9 | 2 (M1-M2) | 212 → 212 | 99 |
 | 9 Comptes et sécurité | #10 | 13 (K1-K13) | 212 → 241 | 99 → 111 |
-| **Total** | | **89** | **241 réussis** | **111 réussis** |
+| 10 Annulation et réaffectation | — | 5 (A1-A5) | 241 → 253 | 111 → 115 |
+| 11 Frais de terrain | — | 6 (E1-E6) | 253 → 263 | 115 → 122 |
+| 12 Alertes, exploitation, documentation | — | 5 (T1-T5) | 263 → 266 | 122 |
+| **Total** | | **105** | **266 réussis** | **122 réussis** |
 
 ---
 
@@ -1430,3 +1439,84 @@ base en ligne après la fusion, voir DEPLOIEMENT.md).
 |---|---|---|
 | O36 | Aucun envoi de courriel : un mot de passe oublié passe par l'administrateur, qui en fixe un nouveau et le communique | Réinitialisation par lien envoyé par courriel, si un service d'envoi est retenu |
 | O37 | La politique de sécurité de Vercel autorise les appels vers toute adresse HTTPS, l'adresse de l'API n'étant pas encore fixée | La restreindre à l'adresse de l'API (DEPLOIEMENT.md, partie 3) |
+
+---
+
+## Modules 10 à 12 — Finalisation du CDC (branche `claude/finalisation-cdc`)
+
+Les points du cahier des charges encore ouverts après le module 9. La branche
+part de `feat/comptes-securite`.
+
+### Ce qui a été livré
+
+**Module 10 — Annulation et réaffectation (CDC §5.3 ; O7, O19, O35).**
+- Avant le départ, le chef de projet change l'engin, l'opérateur, ou les deux
+  ensemble. Mêmes contrôles qu'à la création : disponibilité, habilitation,
+  chevauchement.
+- Annulation avec motif obligatoire. L'engin et l'opérateur sont libérés, sauf
+  s'ils sont attendus sur une autre mission ; la mission reste dans l'historique.
+- Budget facultatif. Migration `V3`, avec les index de la table des missions.
+
+**Module 11 — Frais de terrain (CDC §5.5 ; O12, O13, O17, O31).**
+- Écran **Frais** de l'opérateur : pleins et dépenses, sur sa propre mission et
+  tant qu'elle est ouverte. Laisser l'opérateur saisir les dépenses est un choix
+  fait ici, à confirmer avec le client.
+- Un plein porte sa date et son compteur ; les rapports se fondent sur cette
+  date. Suppression par le chef de projet, inscrite au journal. Migration `V4`.
+- Page d'accueil ramenée aux fonctions existantes ; `auditStore` retiré.
+
+**Module 12 — Alertes, exploitation, documentation (CDC §5.6, §7.1, §10 ; O6,
+O21, O28, O29, O30, O32, O33).**
+- L'alerte de retard dit ce qui manque : départ, retour ou validation. Elle
+  devient urgente si l'engin est attendu sur une mission qui part sous 2 jours.
+- Nouvelle alerte : mission à venir dont l'engin est immobilisé.
+- Service `backup` du compose : une sauvegarde par jour, vérifiée, gardée 14 jours.
+- Écrans chargés à la demande : 557 Ko en un fichier → 240 Ko au premier
+  chargement. Logo de 858 à 184 Ko. Niveau et origine dans le journal.
+- `GUIDE_UTILISATION.md` ; `DOCUMENTATION.html` réécrite.
+
+### Tests automatisés
+
+266 tests API, 122 tests interface, tous réussis, aucun ignoré (migrations sur
+PostgreSQL 16 comprises). `npm run lint` et la construction passent sans
+avertissement.
+
+### Recette
+
+API et base PostgreSQL 16 neuve (service `db` du compose), interface construite
+pour la production, pilotées dans Chromium par un script.
+
+| Essai | Résultat |
+|---|---|
+| Remplacer l'engin d'une mission à venir | OK après correction de A5 |
+| Annuler avec motif | OK, mission « Annulée », motif affiché |
+| Opérateur, écran de 375 × 812 : départ, plein, dépense, retour | OK, sans débordement horizontal |
+| Validation du retour | OK, mission clôturée, coût réel et consommation justes (60 L pour 300 km : 20 L/100 km) |
+| Retour en retard, engin attendu le lendemain ; engin immobilisé | Deux alertes urgentes, missions nommées |
+| Direction générale | Aucun bouton d'action sur la mission |
+| Sauvegarde, puis restauration dans une seconde base | Mêmes nombres de missions, de pleins et d'événements |
+| Erreurs du navigateur ou de l'API sur le parcours | Aucune |
+
+Non vérifié : construction des images Docker de l'API et de l'interface avec ces
+changements ; mise à jour de la base en ligne.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| A1 | Une mission ne pouvait être ni annulée ni changée depuis l'écran (O19) | Deux actions sur la fiche de mission |
+| A2 | Budget obligatoire à la création, et refusé à 0 | Facultatif |
+| A3 | La fiche d'un engin pouvait présenter une mission à venir comme la mission en cours | Mission qui roule d'abord, puis celle à contrôler |
+| A4 | La fiche de mission comparait les compteurs avant le départ, ou après une autre mission | Écarts calculés sur les relevés de la mission |
+| A5 | La réaffectation répondait 500 dès que l'opérateur avait un compte : `User` et `Driver` s'incluaient l'un l'autre dans `hashCode`. Trouvé en recette, les tests n'utilisant que des opérateurs sans compte | Relation exclue ; test avec un compte |
+| E1 | **Un opérateur pouvait imputer un plein à la mission d'un autre** par l'API ; l'auteur n'était pas journalisé | Appartenance vérifiée, auteur au journal |
+| E2 | Le compteur saisi avec un plein n'était pas enregistré par le serveur | Colonne ajoutée |
+| E3 | L'écran Carburant se fermait même si le serveur refusait le plein | Il reste ouvert avec le motif |
+| E4 | L'opérateur n'avait aucun écran pour saisir un plein | Écran Frais |
+| E5 | La consommation comptait des missions sans aucun plein, donc trop basse | Missions avec plein seulement |
+| E6 | Un plein était daté de sa saisie : un oubli rattrapé le mois suivant changeait de mois dans les rapports (O17) | Date du plein |
+| T1 | L'alerte de retard ne disait pas ce qui manquait, ni si l'engin était attendu ailleurs (O21) | Titre par étape, mission suivante nommée |
+| T2 | Rien ne signalait une mission à venir dont l'engin était entre-temps immobilisé | Nouvelle alerte |
+| T3 | « Missions du jour » listait aussi les missions des semaines suivantes | Missions déjà commencées ou prévues ce jour |
+| T4 | Sur Vercel, un fichier d'une ancienne version était remplacé par la page d'accueil et gardé en cache un an | Réponse 404, et rechargement automatique de la page |
+| T5 | Planning : jours cliquables sur la moitié de la ligne seulement | Ligne entière |
