@@ -120,13 +120,14 @@ export interface ArchiveVehicleInput {
   exitEngineHours?: number
 }
 
-export type MissionStatus = 'affectee' | 'en_cours' | 'controle' | 'cloturee'
+export type MissionStatus = 'affectee' | 'en_cours' | 'controle' | 'cloturee' | 'annulee'
 
 export const MISSION_STATUS_LABELS: Record<MissionStatus, string> = {
   affectee: 'Affectée',
   en_cours: 'En cours',
   controle: 'Contrôle en attente',
   cloturee: 'Clôturée',
+  annulee: 'Annulée',
 }
 
 export interface ChecklistState {
@@ -177,6 +178,8 @@ export interface Mission {
   endDate: string
   budget: number
   status: MissionStatus
+  /** Motif, pour une mission annulée. */
+  cancelReason?: string
   departure?: CounterReading
   arrival?: CounterReading
   timeline: TimelineEvent[]
@@ -347,7 +350,7 @@ export interface MissionCost {
   site?: string | null
   client?: string | null
   vehicleCode?: string | null
-  /** Code serveur : AFFECTEE, EN_COURS, CONTROLE, CLOTUREE. */
+  /** Code serveur : AFFECTEE, EN_COURS, CONTROLE, CLOTUREE, ANNULEE. */
   status?: string | null
   startDate?: string | null
   endDate?: string | null

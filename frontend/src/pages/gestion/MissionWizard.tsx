@@ -60,7 +60,7 @@ export function MissionWizard() {
 
   const periodInverted = !!startDate && !!endDate && endDate < startDate
   const periodOk = !!startDate && !!endDate && !periodInverted
-  const step1Valid = site.trim() && periodOk && budget !== ''
+  const step1Valid = site.trim() && periodOk
 
   // La disponibilité est celle de la période saisie, pas l'état du jour : un
   // engin en mission aujourd'hui peut être libre la semaine prochaine.
@@ -243,7 +243,7 @@ export function MissionWizard() {
               </p>
             )}
             <div className="field">
-              <label htmlFor="mw-budget">Budget (FCFA)</label>
+              <label htmlFor="mw-budget">Budget (FCFA, optionnel)</label>
               <input
                 id="mw-budget"
                 type="number"
@@ -387,7 +387,7 @@ export function MissionWizard() {
             </div>
             <div className="stat-row">
               <span className="muted">Budget</span>
-              <strong>{formatAmount(Number(budget))}</strong>
+              <strong>{Number(budget) > 0 ? formatAmount(Number(budget)) : 'Non fixé'}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
               <button className="btn btn-secondary" onClick={() => setStep(2)} disabled={busy}>

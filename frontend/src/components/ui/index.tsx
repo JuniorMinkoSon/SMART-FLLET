@@ -35,6 +35,7 @@ const MISSION_TONES: Record<MissionStatus, PillTone> = {
   en_cours: 'accent',
   controle: 'warning',
   cloturee: 'success',
+  annulee: 'neutral',
 }
 
 export function StatusBadge({ status }: { status: VehicleStatus | string }) {

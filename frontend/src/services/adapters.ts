@@ -37,6 +37,7 @@ export const MISSION_STATUS: Record<string, MissionStatus> = {
   EN_COURS: 'en_cours',
   CONTROLE: 'controle',
   CLOTUREE: 'cloturee',
+  ANNULEE: 'annulee',
 }
 
 const DRIVER_STATUS: Record<string, Driver['status']> = {
@@ -285,6 +286,7 @@ interface MissionDto {
   arrivalKm?: number | null
   arrivalEngineHours?: number | null
   arrivalFuel?: number | null
+  cancelReason?: string | null
   createdAt?: string
   updatedAt?: string
 }
@@ -304,6 +306,7 @@ export function toMission(dto: MissionDto): Mission {
     endDate: dto.endDate,
     budget: dto.budget ?? 0,
     status: MISSION_STATUS[dto.status] ?? 'affectee',
+    cancelReason: dto.cancelReason ?? undefined,
     departure,
     arrival,
     timeline: buildTimeline(dto, departure, arrival),
@@ -356,6 +359,9 @@ function buildTimeline(
   }
   if (dto.status === 'CLOTUREE' && dto.updatedAt) {
     events.push({ label: 'Mission clôturée', time: dto.updatedAt })
+  }
+  if (dto.status === 'ANNULEE' && dto.updatedAt) {
+    events.push({ label: 'Mission annulée', time: dto.updatedAt })
   }
   return events
 }

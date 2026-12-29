@@ -54,6 +54,7 @@ public class AuditEventResponse {
         return switch (e.getEventType()) {
             case MISSION_CREATED -> "Mission creee";
             case MISSION_ASSIGNED -> "Mission affectee";
+            case MISSION_CANCELLED -> "Mission annulee";
             case MISSION_STARTED -> "Depart de mission";
             case MISSION_RETURNED -> "Retour de mission";
             case MISSION_VALIDATED -> "Retour valide";

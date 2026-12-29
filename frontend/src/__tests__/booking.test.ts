@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays, conflictLabel, daysBetween, departureTiming, driverAgenda, isBookedOn, isQualified,
-  mondayOf, planningBars,
+  activeMission, isFreeFor, isOpen, mondayOf, planningBars,
 } from '@/utils/booking'
 import type { Mission, MissionStatus } from '@/types'
 
@@ -106,5 +106,37 @@ describe('planning', () => {
   it('décrit une mission en conflit', () => {
     expect(conflictLabel({ missionCode: 'MS-4', site: 'Nord', startDate: '2026-12-12T00:00:00', endDate: '2026-12-14T23:59:59' }))
       .toBe('MS-4 · Nord · du 12 au 14 décembre 2026')
+  })
+})
+
+describe('missions annulées', () => {
+  const cancelled = mission('MS-9', 'annulee', '2026-12-08', '2026-12-10')
+
+  it('n’occupent ni le planning ni l’opérateur', () => {
+    expect(isOpen(cancelled)).toBe(false)
+    expect(planningBars([cancelled], 'v1', '2026-12-07', 14)).toEqual([])
+    expect(driverAgenda([cancelled], 'd1').current).toBeUndefined()
+  })
+
+  it('la mission active d’un engin est celle qui roule, pas la suivante', () => {
+    const next = mission('MS-1', 'affectee', '2027-01-10', '2027-01-12')
+    const now = mission('MS-2', 'en_cours', '2026-12-09', '2026-12-11')
+    expect(activeMission([cancelled, next, now], 'v1')?.code).toBe('MS-2')
+    expect(activeMission([cancelled, next], 'v1')?.code).toBe('MS-1')
+    expect(activeMission([cancelled], 'v1')).toBeUndefined()
+  })
+})
+
+describe('réaffectation : disponibilité hors de la mission elle-même', () => {
+  const own = {
+    missionId: 'm1', missionCode: 'MS-1', site: 'A', startDate: '', endDate: '', status: 'AFFECTEE',
+  }
+  it('ignore sa propre réservation, pas celle d’une autre mission', () => {
+    expect(isFreeFor({ free: false, status: 'RESERVE', conflicts: [own] }, 'm1')).toBe(true)
+    expect(isFreeFor({ free: false, status: 'RESERVE', conflicts: [own, { ...own, missionId: 'm2' }] }, 'm1')).toBe(false)
+  })
+  it('un engin immobilisé reste indisponible', () => {
+    expect(isFreeFor({ free: false, status: 'MAINTENANCE', conflicts: [own] }, 'm1')).toBe(false)
+    expect(isFreeFor({ free: false, status: 'HORS_SERVICE', conflicts: [] }, 'm1')).toBe(false)
   })
 })

@@ -168,6 +168,8 @@ class RoleMatrixApiTest {
             route("POST", "/api/missions", "{\"vehicleId\":\"{vehicle}\",\"driverId\":\"{driver}\","
                 + "\"startDate\":\"2027-09-01\",\"endDate\":\"2027-09-02\",\"site\":\"Matrice\",\"budget\":100000}", MANAGE),
             route("POST", "/api/missions/{mission}/assign-driver/{driver}", null, MANAGE),
+            route("POST", "/api/missions/{mission}/reassign", "{\"driverId\":\"{driver}\"}", MANAGE),
+            route("POST", "/api/missions/{mission}/cancel", "{\"reason\":\"Chantier reporté\"}", MANAGE),
             route("POST", "/api/missions/{mission}/start", reading, EnumSet.of(CONDUCTEUR)),
             route("POST", "/api/missions/{mission}/return", reading, EnumSet.of(CONDUCTEUR)),
             route("POST", "/api/missions/{mission}/validate", "{\"conform\":true}", MANAGE),

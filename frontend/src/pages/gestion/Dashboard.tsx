@@ -1,3 +1,4 @@
+import { isOpen } from '@/utils/booking'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { useFleetStore } from '@/store/fleetStore'
@@ -39,7 +40,7 @@ export function Dashboard() {
   const monthCosts = periodCosts({ expenses, fuelEntries, maintenances }, month)
 
   const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-  const activeMissions = missions.filter((m) => m.status !== 'cloturee').slice(0, 5)
+  const activeMissions = missions.filter(isOpen).slice(0, 5)
 
   const parcStatuses: VehicleStatus[] = ['disponible', 'reserve', 'en_mission', 'controle', 'maintenance', 'hors_service']
 

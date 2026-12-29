@@ -6,7 +6,7 @@ import { useCanManage } from '@/hooks/useCanManage'
 import { Blank, Panel, SearchField, StatusBadge, Toolbar, ToolbarSpacer } from '@/components/ui'
 import { MISSION_STATUS_LABELS } from '@/types'
 import type { MissionStatus } from '@/types'
-import { addDays, isBookedOn, mondayOf, planningBars } from '@/utils/booking'
+import { addDays, isBookedOn, isOpen, mondayOf, planningBars } from '@/utils/booking'
 import { formatDateLong, formatPeriod } from '@/utils/format'
 import { todayIso } from '@/utils/expenses'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
@@ -54,7 +54,7 @@ export function Planning() {
         .map((vehicle) => ({ vehicle, bars: planningBars(missions, vehicle.id, first, DAYS) })),
     [vehicles, missions, first, search],
   )
-  const booked = rows.filter((r) => r.bars.some((b) => b.mission.status !== 'cloturee')).length
+  const booked = rows.filter((r) => r.bars.some((b) => isOpen(b.mission))).length
   const columns = { '--planning-days': DAYS } as CSSProperties
 
   return (
@@ -98,7 +98,7 @@ export function Planning() {
                 deux semaines
                 {canManage && ' · cliquez un jour libre pour réserver l’engin'}
               </span>
-              {(Object.keys(MISSION_STATUS_LABELS) as MissionStatus[]).map((s) => (
+              {(Object.keys(MISSION_STATUS_LABELS) as MissionStatus[]).filter((s) => s !== 'annulee').map((s) => (
                 <span key={s}>
                   <span className={`swatch is-${s}`} />
                   {MISSION_STATUS_LABELS[s]}

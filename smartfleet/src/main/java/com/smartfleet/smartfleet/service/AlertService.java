@@ -250,7 +250,7 @@ public class AlertService {
     }
 
     private void addOverdueMissionAlert(List<FleetAlertResponse> alerts, Mission m, LocalDateTime now) {
-        if (m.getEndDate() == null || m.getStatus() == MissionStatus.CLOTUREE) {
+        if (m.getEndDate() == null || m.getStatus().isFinished()) {
             return;
         }
         LocalDateTime deadline = m.getEndDate().plus(MISSION_OVERDUE_GRACE);

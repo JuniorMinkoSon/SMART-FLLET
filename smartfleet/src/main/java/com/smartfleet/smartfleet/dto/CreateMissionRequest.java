@@ -32,7 +32,7 @@ public class CreateMissionRequest {
 
     private String client;
 
-    @NotNull(message = "Le budget est obligatoire")
+    /** Facultatif (CDC §5.3 : « le cas échéant ») : absent, la mission est enregistrée sans budget. */
     @PositiveOrZero(message = "Le budget doit etre positif")
     private Long budget;
 

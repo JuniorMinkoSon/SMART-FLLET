@@ -1,8 +1,10 @@
 package com.smartfleet.smartfleet.controller;
 
 import com.smartfleet.smartfleet.dto.AvailabilityResponse;
+import com.smartfleet.smartfleet.dto.CancelMissionRequest;
 import com.smartfleet.smartfleet.dto.CreateMissionRequest;
 import com.smartfleet.smartfleet.dto.MissionResponse;
+import com.smartfleet.smartfleet.dto.ReassignMissionRequest;
 import com.smartfleet.smartfleet.dto.ReturnMissionRequest;
 import com.smartfleet.smartfleet.dto.StartMissionRequest;
 import com.smartfleet.smartfleet.dto.ValidateMissionRequest;
@@ -95,6 +97,24 @@ public class MissionController {
                                                         @PathVariable String driverId) {
         Mission mission = missionService.assignDriver(id, driverId, securityUtil.getCurrentUserId());
         return ResponseEntity.ok(MissionResponse.from(mission));
+    }
+
+    /** Change l'engin, l'opérateur, ou les deux, avant le départ. Un champ absent garde l'actuel. */
+    @PostMapping("/{id}/reassign")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    public ResponseEntity<MissionResponse> reassign(@PathVariable String id,
+                                                    @Valid @RequestBody ReassignMissionRequest body) {
+        return ResponseEntity.ok(MissionResponse.from(missionService.reassign(
+            id, body.getVehicleId(), body.getDriverId(), securityUtil.getCurrentUserId())));
+    }
+
+    /** Annule une mission pas encore partie ; le motif est obligatoire. */
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    public ResponseEntity<MissionResponse> cancel(@PathVariable String id,
+                                                  @Valid @RequestBody CancelMissionRequest body) {
+        return ResponseEntity.ok(MissionResponse.from(missionService.cancelMission(
+            id, body.getReason(), securityUtil.getCurrentUserId())));
     }
 
     @PostMapping("/{id}/start")

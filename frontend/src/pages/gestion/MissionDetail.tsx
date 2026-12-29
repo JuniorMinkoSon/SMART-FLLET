@@ -2,9 +2,11 @@ import { Link, useParams } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { MissionBadge } from '@/components/ui'
 import { formatAmount, formatDate, formatNumber, formatPeriod } from '@/utils/format'
+import { MissionActions } from '@/components/fleet/MissionActions'
+import { useCanManage } from '@/hooks/useCanManage'
 import { missionCost } from '@/utils/expenses'
 import { EXPENSE_CATEGORY_LABELS } from '@/types'
-import { AlertTriangle, CheckCircle2, Circle, CircleDot } from 'lucide-react'
+import { AlertTriangle, Ban, CheckCircle2, Circle, CircleDot } from 'lucide-react'
 
 const FLOW_STEPS = [
   'Mission créée',
@@ -18,6 +20,7 @@ const FLOW_STEPS = [
 
 export function MissionDetail() {
   const { id } = useParams()
+  const canAct = useCanManage()
   const { missions, vehicles, drivers, expenses, fuelEntries } = useFleetStore()
   const mission = missions.find((m) => m.id === id)
 
@@ -35,11 +38,13 @@ export function MissionDetail() {
   const vehicle = vehicles.find((v) => v.id === mission.vehicleId)
   const driver = drivers.find((d) => d.id === mission.driverId)
 
+  const cancelled = mission.status === 'annulee'
+  const immobilized =
+    mission.status === 'affectee' && (vehicle?.status === 'maintenance' || vehicle?.status === 'hors_service')
   const progress: Record<string, number> = {
-    planifiee: 1,
+    annulee: 2,
     affectee: 2,
     en_cours: 4,
-    retour: 5,
     controle: 6,
     cloturee: 7,
   }
@@ -51,7 +56,9 @@ export function MissionDetail() {
   // comptées, et le carburant, premier poste d'un chantier, manquait.
   const cost = missionCost(mission.id, mission.budget, expenses, fuelEntries)
   const missionExpenses = expenses.filter((e) => e.missionId === mission.id)
-  const current = arr ?? (vehicle ? { km: vehicle.km, engineHours: vehicle.engineHours, fuelLevel: vehicle.fuelLevel } : undefined)
+  // Une fois la mission rentrée, l'engin repart ailleurs : seul le relevé de
+  // retour vaut. Avant le départ, il n'y a rien à comparer.
+  const current = arr ?? (dep && vehicle ? { km: vehicle.km, engineHours: vehicle.engineHours, fuelLevel: vehicle.fuelLevel } : undefined)
 
   return (
     <div className="page">
@@ -69,7 +76,26 @@ export function MissionDetail() {
             <MissionBadge status={mission.status} />
           </div>
         </div>
+        {canAct && <MissionActions mission={mission} />}
       </div>
+
+      {cancelled && (
+        <div className="notice" role="status" style={{ marginBottom: 16 }}>
+          <Ban size={16} />
+          <span>
+            Mission annulée avant son départ{mission.cancelReason && <> : {mission.cancelReason}</>}
+          </span>
+        </div>
+      )}
+      {immobilized && (
+        <div className="notice is-danger" role="alert" style={{ marginBottom: 16 }}>
+          <AlertTriangle size={16} />
+          <span>
+            L'engin {vehicle?.code} est immobilisé : le départ sera refusé.
+            {canAct && " Changez l'engin, ou annulez la mission."}
+          </span>
+        </div>
+      )}
 
       <div className="grid-70-30">
         <div>
@@ -144,7 +170,7 @@ export function MissionDetail() {
           <div className="card section">
             <div className="card-title">Timeline</div>
             <ul className="timeline">
-              {FLOW_STEPS.map((s, i) => (
+              {(cancelled ? [...FLOW_STEPS.slice(0, 2), 'Mission annulée'] : FLOW_STEPS).map((s, i) => (
                 <li key={s} className={i < done ? 'done' : i === done ? 'current' : ''}>
                   <div className={i < done ? 'strong' : 'muted'} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     {i < done ? <CheckCircle2 size={14} color="var(--green)" /> : i === done ? <CircleDot size={14} /> : <Circle size={14} />}
@@ -171,7 +197,7 @@ export function MissionDetail() {
             )}
             <div className="stat-row">
               <span className="muted">Budget prévu</span>
-              <span>{formatAmount(mission.budget)}</span>
+              <span>{mission.budget > 0 ? formatAmount(mission.budget) : 'Non fixé'}</span>
             </div>
             <div className="stat-row">
               <span className="muted">Carburant</span>

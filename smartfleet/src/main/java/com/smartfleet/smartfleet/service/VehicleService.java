@@ -320,7 +320,7 @@ public class VehicleService {
     }
 
     private boolean hasOpenMission(String vehicleId) {
-        return missionRepository.existsByVehicle_IdAndStatusNot(vehicleId, MissionStatus.CLOTUREE);
+        return missionRepository.existsByVehicle_IdAndStatusNotIn(vehicleId, MissionStatus.FINISHED);
     }
 
     private void assertCodeFree(String code, String selfId) {

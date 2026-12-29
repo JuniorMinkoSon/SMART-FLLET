@@ -1,4 +1,4 @@
-import type { Mission } from '@/types'
+import type { DriverSlot, Mission, VehicleSlot } from '@/types'
 import type { ConflictDetail } from '@/services/apiClient'
 import { formatPeriod } from './format'
 
@@ -17,6 +17,37 @@ export function dayOf(value: string): string {
 function utc(day: string): number {
   const [y, m, d] = day.split('-').map(Number)
   return Date.UTC(y, m - 1, d)
+}
+
+/** Mission qui engage encore son engin et son opérateur : ni clôturée, ni annulée. */
+export function isOpen(m: Pick<Mission, 'status'>): boolean {
+  return m.status !== 'cloturee' && m.status !== 'annulee'
+}
+
+/**
+ * Mission qui occupe l'engin maintenant : celle qui roule, sinon celle qui
+ * attend son contrôle, sinon la prochaine à partir.
+ */
+export function activeMission(missions: readonly Mission[], vehicleId: string): Mission | undefined {
+  const open = missions.filter((m) => m.vehicleId === vehicleId && isOpen(m)).sort(byStart)
+  return (
+    open.find((m) => m.status === 'en_cours') ??
+    open.find((m) => m.status === 'controle') ??
+    open[0]
+  )
+}
+
+/**
+ * Disponibilité d'un engin ou d'un opérateur pour une mission qui existe déjà :
+ * la réservation de cette mission elle-même ne compte pas comme un conflit.
+ */
+export function isFreeFor(
+  slot: Pick<VehicleSlot | DriverSlot, 'free' | 'status' | 'conflicts'>,
+  missionId: string,
+): boolean {
+  if (slot.free) return true
+  if (['MAINTENANCE', 'HORS_SERVICE', 'INDISPONIBLE'].includes(slot.status)) return false
+  return slot.conflicts.length > 0 && slot.conflicts.every((c) => c.missionId === missionId)
 }
 
 /** Ajoute (ou retire) des jours à un jour de calendrier. */
@@ -125,7 +156,8 @@ export interface PlanningBar {
 /**
  * Barres d'un engin sur la fenêtre de `days` jours qui commence à `first`.
  * Les missions clôturées restent affichées : le planning sert aussi à relire
- * qui a eu l'engin, et quand.
+ * qui a eu l'engin, et quand. Les missions annulées n'ont jamais occupé
+ * l'engin : elles n'y figurent pas.
  */
 export function planningBars(
   missions: readonly Mission[],
@@ -136,6 +168,7 @@ export function planningBars(
   const last = addDays(first, days - 1)
   const laneEnds: number[] = []
   return missions
+    .filter((m) => m.status !== 'annulee')
     .filter((m) => m.vehicleId === vehicleId && dayOf(m.startDate) <= last && dayOf(m.endDate) >= first)
     .sort(byStart)
     .map((mission) => {
@@ -153,6 +186,6 @@ export function planningBars(
 /** Vrai si une mission encore ouverte occupe l'engin ce jour-là. */
 export function isBookedOn(bars: readonly PlanningBar[], column: number): boolean {
   return bars.some(
-    (b) => b.mission.status !== 'cloturee' && column >= b.from && column < b.from + b.span,
+    (b) => isOpen(b.mission) && column >= b.from && column < b.from + b.span,
   )
 }

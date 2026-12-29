@@ -122,6 +122,9 @@ public class ReportService {
 
             if (status == MissionStatus.CLOTUREE) {
                 completed++;
+            } else if (status == MissionStatus.ANNULEE) {
+                // Ni en cours, ni réalisée : son budget ne sera pas dépensé.
+                continue;
             } else {
                 active++;
                 // Même tolérance que les alertes : quelques heures de

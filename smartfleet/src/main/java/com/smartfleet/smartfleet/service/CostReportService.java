@@ -250,6 +250,8 @@ public class CostReportService {
         }
         Function<LocalDateTime, LocalDate> day = t -> t == null ? null : t.toLocalDate();
         return missionRepository.findAll().stream()
+            // Une mission annulée n'a de place ici que si elle a coûté quelque chose.
+            .filter(m -> m.getStatus() != MissionStatus.ANNULEE || sums.containsKey(m.getId()))
             .filter(m -> overlaps(day.apply(m.getStartDate()), day.apply(m.getEndDate()), from, to))
             .sorted(Comparator.comparing(Mission::getStartDate,
                 Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder())))

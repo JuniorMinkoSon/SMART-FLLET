@@ -1,3 +1,4 @@
+import { activeMission } from '@/utils/booking'
 import { useEffect, useState } from 'react'
 import { useCanManage } from '@/hooks/useCanManage'
 import type { ReactNode } from 'react'
@@ -195,7 +196,7 @@ export function FicheEngin() {
   }
 
   const vMissions = missions.filter((m) => m.vehicleId === vehicle.id)
-  const currentMission = vMissions.find((m) => m.status !== 'cloturee')
+  const currentMission = activeMission(vMissions, vehicle.id)
   const driver = drivers.find((d) => d.id === vehicle.driverId)
   const vFuel = fuelEntries.filter((f) => f.vehicleId === vehicle.id)
   const vExpenses = expenses.filter((e) => e.vehicleId === vehicle.id)

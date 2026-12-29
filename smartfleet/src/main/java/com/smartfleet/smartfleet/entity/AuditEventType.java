@@ -3,6 +3,7 @@ package com.smartfleet.smartfleet.entity;
 public enum AuditEventType {
     MISSION_CREATED,
     MISSION_ASSIGNED,
+    MISSION_CANCELLED,
     MISSION_STARTED,
     MISSION_RETURNED,
     MISSION_VALIDATED,

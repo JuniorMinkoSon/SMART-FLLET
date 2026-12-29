@@ -99,6 +99,13 @@ interface FleetState {
   recordReturn: (missionId: string, reading: ReadingInput) => Promise<void>
   /** Validation du retour. Lève le message du serveur en cas de refus. */
   validateReturn: (missionId: string) => Promise<void>
+  /** Change l'engin ou l'opérateur avant le départ. Lève l'erreur du serveur en cas de refus. */
+  reassignMission: (
+    missionId: string,
+    changes: { vehicleId?: string; driverId?: string },
+  ) => Promise<void>
+  /** Annule une mission pas encore partie. Lève l'erreur du serveur en cas de refus. */
+  cancelMission: (missionId: string, reason: string) => Promise<void>
   /** Retour non conforme : ouvre une intervention avec le motif. */
   sendToMaintenance: (missionId: string, reason?: string) => Promise<void>
   addFuelEntry: (f: Omit<FuelEntry, 'id'>) => Promise<void>
@@ -390,6 +397,22 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     await useApiStore.getState().fetch(`/missions/${missionId}/validate`, {
       method: 'POST',
       body: JSON.stringify({ isConform: true }),
+    })
+    await get().refresh()
+  },
+
+  reassignMission: async (missionId, changes) => {
+    await useApiStore.getState().fetch(`/missions/${missionId}/reassign`, {
+      method: 'POST',
+      body: JSON.stringify(changes),
+    })
+    await get().refresh()
+  },
+
+  cancelMission: async (missionId, reason) => {
+    await useApiStore.getState().fetch(`/missions/${missionId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason.trim() }),
     })
     await get().refresh()
   },
