@@ -4,8 +4,8 @@
 #   docker compose up -d --build
 #   → http://localhost:8081
 #
-# Trois services : la base PostgreSQL, l'API Spring Boot et l'interface servie
-# par nginx, qui relaie /api vers l'API. Même moteur de base que la production
+# Quatre services : la base PostgreSQL, l'API Spring Boot, l'interface servie
+# par nginx, qui relaie /api vers l'API, et la sauvegarde quotidienne. Même moteur de base que la production
 # en ligne (Neon, voir DEPLOIEMENT.md) : ce qui est vérifié ici vaut là-bas.
 # Sauvegarde et restauration de la base : DEPLOIEMENT.md, partie Docker.
 
@@ -108,6 +108,38 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Sauvegarde quotidienne (CDC §7.1). Écrit dans ./sauvegardes, sur le
+  # serveur : copier ce dossier sur une autre machine, une sauvegarde restée
+  # ici disparaît avec le disque.
+  # ---------------------------------------------------------------------------
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    init: true
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-smartfleet}
+      PGUSER: ${POSTGRES_USER:-smartfleet}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant - copier .env.example en .env et le renseigner}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./sauvegardes:/sauvegardes
+      - ./docker/sauvegarde.sh:/sauvegarde.sh:ro
+    entrypoint: ["sh", "/sauvegarde.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - smartfleet-net
+    healthcheck:
+      # « unhealthy » si la dernière sauvegarde réussie a plus de 26 heures.
+      test: ["CMD-SHELL", "find /sauvegardes -name 'smartfleet-*.dump' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 5s
+      retries: 2
+      start_period: 1m
 
 networks:
   smartfleet-net:

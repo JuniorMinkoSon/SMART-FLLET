@@ -76,7 +76,7 @@ logging:
     com.smartfleet: ${LOG_LEVEL_APP:DEBUG}
     org.springframework.security: INFO
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{0} - %msg%n"
 
 server:
   # PORT est impose par l'hebergeur et n'est pas negociable : un service qui
