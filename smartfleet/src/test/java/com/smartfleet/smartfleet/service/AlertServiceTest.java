@@ -231,6 +231,54 @@ class AlertServiceTest {
         }
 
         @Test
+        @DisplayName("Une mission annulée n'alerte pas")
+        void missionAnnulee() {
+            when(missions.findAll()).thenReturn(List.of(
+                mission(LocalDateTime.now().minusDays(10), MissionStatus.ANNULEE)));
+
+            assertFalse(hasRule(service.currentAlerts(), "MISSION_OVERDUE"));
+        }
+
+        @Test
+        @DisplayName("Un retour en retard devient urgent si l'engin est attendu ailleurs")
+        void enginAttendu() {
+            Vehicle v = vehicle(80, VehicleStatus.EN_MISSION, VehicleCondition.BON);
+            Mission late = mission(LocalDateTime.now().minusHours(20), MissionStatus.EN_COURS);
+            late.setVehicle(v);
+            Mission next = mission(LocalDateTime.now().plusDays(5), MissionStatus.AFFECTEE);
+            next.setId("mis-2");
+            next.setCode("MS-2000");
+            next.setVehicle(v);
+            next.setStartDate(LocalDateTime.now().plusDays(1));
+            when(missions.findAll()).thenReturn(List.of(late, next));
+
+            var alert = byRule(service.currentAlerts(), "MISSION_OVERDUE");
+            assertEquals(FleetAlertResponse.URGENT, alert.getSeverity());
+            assertEquals("Retour en retard", alert.getTitle());
+            assertTrue(alert.getDetail().contains("MS-2000"));
+
+            next.setStartDate(LocalDateTime.now().plusDays(4));
+            assertEquals(FleetAlertResponse.ATTENTION,
+                byRule(service.currentAlerts(), "MISSION_OVERDUE").getSeverity());
+        }
+
+        @Test
+        @DisplayName("Une mission à venir dont l'engin est immobilisé est signalée")
+        void enginImmobilise() {
+            Vehicle v = vehicle(80, VehicleStatus.MAINTENANCE, VehicleCondition.BON);
+            Mission m = mission(LocalDateTime.now().plusDays(9), MissionStatus.AFFECTEE);
+            m.setVehicle(v);
+            m.setStartDate(LocalDateTime.now().plusDays(1));
+            when(missions.findAll()).thenReturn(List.of(m));
+
+            assertEquals(FleetAlertResponse.URGENT,
+                byRule(service.currentAlerts(), "MISSION_VEHICLE_IMMOBILIZED").getSeverity());
+
+            v.setStatus(VehicleStatus.RESERVE);
+            assertFalse(hasRule(service.currentAlerts(), "MISSION_VEHICLE_IMMOBILIZED"));
+        }
+
+        @Test
         @DisplayName("Une mission sans échéance n'alerte pas")
         void sansEcheance() {
             when(missions.findAll()).thenReturn(List.of(

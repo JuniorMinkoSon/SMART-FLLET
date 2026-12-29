@@ -64,6 +64,11 @@ public class AlertService {
      */
     static final int CONTRACT_WARNING_DAYS = 15;
 
+    /** Une mission qui part dans ce délai est touchée par l'indisponibilité de son engin. */
+    static final int NEXT_BOOKING_DAYS = 2;
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private final VehicleRepository vehicleRepository;
     private final MissionRepository missionRepository;
     private final DriverRepository driverRepository;
@@ -85,8 +90,10 @@ public class AlertService {
             addRentalContractAlert(alerts, vehicle, now);
         }
 
-        for (Mission mission : missionRepository.findAll()) {
-            addOverdueMissionAlert(alerts, mission, now);
+        List<Mission> missions = missionRepository.findAll();
+        for (Mission mission : missions) {
+            addOverdueMissionAlert(alerts, mission, missions, now);
+            addBlockedMissionAlert(alerts, mission, now);
         }
 
         for (Driver driver : driverRepository.findAll()) {
@@ -106,9 +113,10 @@ public class AlertService {
         List<FleetAlertResponse> alerts = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
 
-        for (Mission mission : missionRepository.findAll()) {
+        List<Mission> missions = missionRepository.findAll();
+        for (Mission mission : missions) {
             if (mission.getDriver() != null && driverId.equals(mission.getDriver().getId())) {
-                addOverdueMissionAlert(alerts, mission, now);
+                addOverdueMissionAlert(alerts, mission, missions, now);
             }
         }
 
@@ -249,7 +257,15 @@ public class AlertService {
         return n + (n > 1 ? " jours" : " jour");
     }
 
-    private void addOverdueMissionAlert(List<FleetAlertResponse> alerts, Mission m, LocalDateTime now) {
+    /**
+     * Mission qui dépasse sa période. Le titre dit ce qui manque : un départ,
+     * un retour ou une validation, qui ne relèvent pas de la même personne.
+     *
+     * Si le même engin est attendu ailleurs, le retard devient urgent : le
+     * départ suivant sera refusé tant que celui-ci n'est pas réglé.
+     */
+    private void addOverdueMissionAlert(List<FleetAlertResponse> alerts, Mission m, List<Mission> all,
+                                        LocalDateTime now) {
         if (m.getEndDate() == null || m.getStatus().isFinished()) {
             return;
         }
@@ -259,17 +275,63 @@ public class AlertService {
         }
 
         long daysLate = Duration.between(m.getEndDate(), now).toDays();
+        String title = switch (m.getStatus()) {
+            case EN_COURS -> "Retour en retard";
+            case CONTROLE -> "Retour à valider";
+            default -> "Départ jamais enregistré";
+        };
+        String vehicle = m.getVehicle() == null ? "" : " (" + m.getVehicle().getCode() + ")";
+        Mission next = m.getStatus() == MissionStatus.AFFECTEE ? null : nextBooking(m, all, now);
+
         alerts.add(FleetAlertResponse.builder()
             .id("mission-overdue:" + m.getId())
-            .severity(daysLate >= 3 ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
-            .title("Mission en retard")
-            .detail("Mission " + m.getCode() + " non clôturée, échéance dépassée de "
-                + (daysLate <= 0 ? "moins d'un jour" : daysLate + " jour(s)") + ".")
+            .severity(daysLate >= 3 || next != null ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
+            .title(title)
+            .detail("Mission " + m.getCode() + vehicle + " non clôturée, échéance dépassée de "
+                + (daysLate <= 0 ? "moins d'un jour" : days(daysLate)) + "."
+                + (next == null ? "" : " L'engin est attendu sur la mission " + next.getCode() + " le "
+                    + next.getStartDate().format(DAY) + "."))
             .time(iso(now))
             .read(false)
             .resourceType("MISSION")
             .resourceId(m.getId())
             .rule("MISSION_OVERDUE")
+            .build());
+    }
+
+    /** Prochaine mission du même engin qui part sous peu, ou aurait déjà dû partir. */
+    private static Mission nextBooking(Mission late, List<Mission> all, LocalDateTime now) {
+        if (late.getVehicle() == null) {
+            return null;
+        }
+        return all.stream()
+            .filter(o -> o.getStatus() == MissionStatus.AFFECTEE && o.getVehicle() != null
+                && o.getStartDate() != null
+                && o.getVehicle().getId().equals(late.getVehicle().getId())
+                && !o.getStartDate().isAfter(now.plusDays(NEXT_BOOKING_DAYS)))
+            .min(Comparator.comparing(Mission::getStartDate))
+            .orElse(null);
+    }
+
+    /** Mission à venir dont l'engin est immobilisé : son départ sera refusé, il faut agir avant. */
+    private void addBlockedMissionAlert(List<FleetAlertResponse> alerts, Mission m, LocalDateTime now) {
+        Vehicle v = m.getVehicle();
+        if (m.getStatus() != MissionStatus.AFFECTEE || v == null || m.getStartDate() == null
+            || (v.getStatus() != VehicleStatus.MAINTENANCE && v.getStatus() != VehicleStatus.HORS_SERVICE)) {
+            return;
+        }
+        boolean soon = !m.getStartDate().isAfter(now.plusDays(NEXT_BOOKING_DAYS));
+        alerts.add(FleetAlertResponse.builder()
+            .id("mission-blocked:" + m.getId())
+            .severity(soon ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
+            .title("Mission sans engin disponible")
+            .detail("Mission " + m.getCode() + ", départ prévu le " + m.getStartDate().format(DAY) + " : l'engin "
+                + v.getCode() + " est immobilisé. Changez l'engin ou annulez la mission.")
+            .time(iso(now))
+            .read(false)
+            .resourceType("MISSION")
+            .resourceId(m.getId())
+            .rule("MISSION_VEHICLE_IMMOBILIZED")
             .build());
     }
 
