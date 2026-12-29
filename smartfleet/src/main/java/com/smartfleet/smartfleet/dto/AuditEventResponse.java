@@ -65,6 +65,8 @@ public class AuditEventResponse {
             case EXPENSE_RECORDED -> "Depense saisie";
             case EXPENSE_DELETED -> "Depense supprimee";
             case INSPECTION_RECORDED -> "Controle effectue";
+            case DOCUMENT_ADDED -> "Document ajoute";
+            case DOCUMENT_DELETED -> "Document supprime";
             case USER_CREATED -> "Compte cree";
             case USER_DELETED -> "Compte supprime";
             case USER_DISABLED -> "Compte desactive";

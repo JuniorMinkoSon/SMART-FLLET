@@ -7,6 +7,7 @@ import { AlertCircle, Archive, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useFleetStore } from '@/store/fleetStore'
 import { useAuthStore } from '@/store/authStore'
 import { Drawer, MissionBadge, Modal, StatusBadge } from '@/components/ui'
+import { VehicleDocuments } from '@/components/fleet/VehicleDocuments'
 import { VehicleForm } from '@/components/fleet/VehicleForm'
 import { vehicleToInput } from '@/services/adapters'
 import { formatAmount, formatDate, formatDateTime, formatFCFA, formatNumber, formatPeriod } from '@/utils/format'
@@ -14,11 +15,12 @@ import { CHARGE_BEARER_LABELS, EXPENSE_CATEGORY_LABELS, RENTAL_RATE_UNIT_LABELS 
 import { periodCosts } from '@/utils/expenses'
 import type { Vehicle } from '@/types'
 
-type Tab = 'general' | 'missions' | 'carburant' | 'depenses' | 'historique'
+type Tab = 'general' | 'missions' | 'documents' | 'carburant' | 'depenses' | 'historique'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'general', label: 'Vue générale' },
   { id: 'missions', label: 'Missions' },
+  { id: 'documents', label: 'Documents' },
   { id: 'carburant', label: 'Carburant' },
   { id: 'depenses', label: 'Dépenses' },
   { id: 'historique', label: 'Historique' },
@@ -471,6 +473,8 @@ export function FicheEngin() {
           )}
         </div>
       )}
+
+      {tab === 'documents' && <VehicleDocuments vehicle={vehicle} />}
 
       {tab === 'carburant' && (
         <div className="card section" style={{ marginTop: 20 }}>

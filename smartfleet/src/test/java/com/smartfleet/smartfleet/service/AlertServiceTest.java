@@ -4,6 +4,7 @@ import com.smartfleet.smartfleet.dto.FleetAlertResponse;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.repository.DriverRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
+import com.smartfleet.smartfleet.repository.VehicleDocumentRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +31,7 @@ class AlertServiceTest {
     private VehicleRepository vehicles;
     private MissionRepository missions;
     private DriverRepository drivers;
+    private VehicleDocumentRepository documents;
     private AlertService service;
 
     @BeforeEach
@@ -37,12 +39,13 @@ class AlertServiceTest {
         vehicles = Mockito.mock(VehicleRepository.class);
         missions = Mockito.mock(MissionRepository.class);
         drivers = Mockito.mock(DriverRepository.class);
+        documents = Mockito.mock(VehicleDocumentRepository.class);
 
         when(vehicles.findByArchivedAtIsNull()).thenReturn(List.of());
         when(missions.findAll()).thenReturn(List.of());
         when(drivers.findAll()).thenReturn(List.of());
 
-        service = new AlertService(vehicles, missions, drivers);
+        service = new AlertService(vehicles, missions, drivers, documents);
     }
 
     private Vehicle vehicle(int fuel, VehicleStatus status, VehicleCondition condition) {
@@ -54,6 +57,54 @@ class AlertServiceTest {
         v.setStatus(status);
         v.setCondition(condition);
         return v;
+    }
+
+    private VehicleDocument document(String id, VehicleDocumentType type, LocalDate expiry) {
+        return VehicleDocument.builder().id(id).type(type).expiryDate(expiry)
+            .vehicle(vehicle(80, VehicleStatus.DISPONIBLE, VehicleCondition.BON)).build();
+    }
+
+    @Nested
+    @DisplayName("Documents des engins")
+    class Documents {
+
+        private List<FleetAlertResponse> alerts(VehicleDocument... all) {
+            when(documents.findAll()).thenReturn(List.of(all));
+            return service.currentAlerts().stream().filter(a -> "VEHICLE_DOCUMENT_EXPIRY".equals(a.getRule())).toList();
+        }
+
+        @Test
+        @DisplayName("Préavis de 30 jours, dernier jour encore valide, urgent une fois échu")
+        void seuils() {
+            LocalDate today = LocalDate.now();
+            assertTrue(alerts(document("a", VehicleDocumentType.ASSURANCE, today.plusDays(31))).isEmpty());
+            assertEquals(FleetAlertResponse.ATTENTION,
+                alerts(document("a", VehicleDocumentType.ASSURANCE, today.plusDays(30))).get(0).getSeverity());
+            assertEquals(FleetAlertResponse.ATTENTION,
+                alerts(document("a", VehicleDocumentType.ASSURANCE, today)).get(0).getSeverity());
+            FleetAlertResponse expired =
+                alerts(document("a", VehicleDocumentType.ASSURANCE, today.minusDays(1))).get(0);
+            assertEquals(FleetAlertResponse.URGENT, expired.getSeverity());
+            assertTrue(expired.getDetail().startsWith("Assurance de Toyota Hilux (VH-0042)"));
+        }
+
+        @Test
+        @DisplayName("Un renouvellement éteint l'alerte de l'ancien document, pas celle d'un autre type")
+        void renouvellement() {
+            LocalDate today = LocalDate.now();
+            assertEquals(1, alerts(
+                document("ancienne", VehicleDocumentType.ASSURANCE, today.minusDays(5)),
+                document("nouvelle", VehicleDocumentType.ASSURANCE, today.plusYears(1)),
+                document("visite", VehicleDocumentType.VISITE_TECHNIQUE, today.minusDays(5))).size());
+        }
+
+        @Test
+        @DisplayName("Ni un document sans échéance, ni un engin retiré du parc n'alertent")
+        void silencieux() {
+            VehicleDocument archived = document("a", VehicleDocumentType.ASSURANCE, LocalDate.now().minusDays(5));
+            archived.getVehicle().setArchivedAt(LocalDateTime.now());
+            assertTrue(alerts(archived, document("b", VehicleDocumentType.CARTE_GRISE, null)).isEmpty());
+        }
     }
 
     private Driver driver(DriverStatus status) {

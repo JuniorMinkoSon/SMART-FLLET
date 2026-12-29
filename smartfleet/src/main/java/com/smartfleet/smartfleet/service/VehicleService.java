@@ -16,6 +16,7 @@ import com.smartfleet.smartfleet.repository.ExpenseRepository;
 import com.smartfleet.smartfleet.repository.InspectionRepository;
 import com.smartfleet.smartfleet.repository.MaintenanceRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
+import com.smartfleet.smartfleet.repository.VehicleDocumentRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,7 @@ public class VehicleService {
     private final InspectionRepository inspectionRepository;
     private final MaintenanceRepository maintenanceRepository;
     private final ExpenseRepository expenseRepository;
+    private final VehicleDocumentRepository documentRepository;
     private final AuditService auditService;
 
     /* ================================================================== */
@@ -225,13 +227,15 @@ public class VehicleService {
         long inspections = inspectionRepository.countByVehicle_Id(id);
         long maintenances = maintenanceRepository.countByVehicle_Id(id);
         long expenses = expenseRepository.countByVehicle_Id(id);
+        long documents = documentRepository.countByVehicle_Id(id);
 
-        if (missions + inspections + maintenances + expenses > 0) {
+        if (missions + inspections + maintenances + expenses + documents > 0) {
             List<String> parts = new ArrayList<>();
             if (missions > 0) parts.add(plural(missions, "mission", "missions"));
             if (inspections > 0) parts.add(plural(inspections, "contrôle", "contrôles"));
             if (maintenances > 0) parts.add(plural(maintenances, "intervention", "interventions"));
             if (expenses > 0) parts.add(plural(expenses, "dépense", "dépenses"));
+            if (documents > 0) parts.add(plural(documents, "document", "documents"));
             throw new BusinessException("VEHICLE_HAS_HISTORY",
                 "L'engin " + vehicle.getCode() + " a un historique (" + String.join(", ", parts)
                     + ") : retirez-le du parc pour le conserver dans les rapports.",

@@ -4,6 +4,7 @@ import com.smartfleet.smartfleet.dto.FleetAlertResponse;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.repository.DriverRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
+import com.smartfleet.smartfleet.repository.VehicleDocumentRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Alertes de flotte, dérivées de l'état réel du parc.
@@ -72,6 +74,7 @@ public class AlertService {
     private final VehicleRepository vehicleRepository;
     private final MissionRepository missionRepository;
     private final DriverRepository driverRepository;
+    private final VehicleDocumentRepository documentRepository;
 
     /**
      * Alertes courantes de la flotte, les plus graves en tête.
@@ -89,6 +92,8 @@ public class AlertService {
             addConditionAlert(alerts, vehicle, now);
             addRentalContractAlert(alerts, vehicle, now);
         }
+
+        addDocumentAlerts(alerts, now);
 
         List<Mission> missions = missionRepository.findAll();
         for (Mission mission : missions) {
@@ -251,6 +256,39 @@ public class AlertService {
             .resourceId(v.getId())
             .rule("VEHICLE_RENTAL_CONTRACT_END")
             .build());
+    }
+
+    /**
+     * Assurance, visite technique ou autre document échu, ou qui le sera sous
+     * 30 jours. Un document renouvelé n'alerte plus, ni un engin retiré du parc.
+     */
+    private void addDocumentAlerts(List<FleetAlertResponse> alerts, LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
+        List<VehicleDocument> documents = documentRepository.findAll().stream()
+            .filter(d -> d.getVehicle().getArchivedAt() == null).toList();
+        Map<String, VehicleDocumentStatus> statuses = VehicleDocumentRules.statuses(documents, today);
+        for (VehicleDocument d : documents) {
+            VehicleDocumentStatus status = statuses.get(d.getId());
+            if (status != VehicleDocumentStatus.EXPIRE && status != VehicleDocumentStatus.EXPIRE_BIENTOT) {
+                continue;
+            }
+            boolean expired = status == VehicleDocumentStatus.EXPIRE;
+            long daysLeft = ChronoUnit.DAYS.between(today, d.getExpiryDate());
+            String when = expired ? "échéance dépassée depuis " + days(-daysLeft)
+                : daysLeft == 0 ? "dernier jour de validité aujourd'hui" : "échéance dans " + days(daysLeft);
+            alerts.add(FleetAlertResponse.builder()
+                .id("document:" + d.getId())
+                .severity(expired ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
+                .title(expired ? "Document expiré" : "Document à renouveler")
+                .detail(d.title() + " de " + label(d.getVehicle()) + " : " + when
+                    + " (" + d.getExpiryDate().format(DAY) + ").")
+                .time(iso(now))
+                .read(false)
+                .resourceType("VEHICLE")
+                .resourceId(d.getVehicle().getId())
+                .rule("VEHICLE_DOCUMENT_EXPIRY")
+                .build());
+        }
     }
 
     private static String days(long n) {

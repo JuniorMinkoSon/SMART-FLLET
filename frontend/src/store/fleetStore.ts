@@ -151,6 +151,8 @@ interface FleetState {
   cancelMaintenance: (id: string) => Promise<boolean>
 
   markAlertsRead: () => void
+  /** Relit les alertes après une action qui les change sans toucher au reste. */
+  refreshAlerts: () => Promise<void>
 }
 
 /** Message lisible : l'écran affiche cette chaîne telle quelle. */
@@ -513,6 +515,15 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     } catch (err) {
       set({ error: describe(err) })
       return false
+    }
+  },
+
+  refreshAlerts: async () => {
+    try {
+      const alerts = await useApiStore.getState().fetch<unknown[]>('/alerts')
+      set({ alerts: alerts.map((a) => toAlert(a as never)) })
+    } catch {
+      // L'action a réussi : des alertes en retard d'une lecture ne la remettent pas en cause.
     }
   },
 

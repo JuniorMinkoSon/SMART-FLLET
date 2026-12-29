@@ -103,6 +103,11 @@ signalés :
   réunit ses missions, ses pleins, ses dépenses et son coût cumulé.
 - Un engin vendu ou rendu se **retire du parc** depuis sa fiche : son historique
   reste.
+- **Documents** (onglet de la fiche d'un engin) : carte grise, assurance, visite
+  technique ou autre, avec le fichier scanné (PDF, JPEG ou PNG, 5 Mo maximum).
+  Une alerte prévient 30 jours avant l'échéance. Pour un renouvellement, ajoutez
+  le nouveau document sans supprimer l'ancien : il passe en « Remplacé » et
+  n'alerte plus.
 - **Atelier** : planifiez une intervention, puis clôturez-la avec son coût réel
   et l'état de l'engin.
 
@@ -136,6 +141,7 @@ d'elles-mêmes une fois la cause réglée.
 | Carburant faible (30 % ou moins) | Prévoir un plein |
 | Engin en maintenance, hors service ou en mauvais état | Atelier |
 | Fin de location (15 jours avant) | Prolonger le contrat ou rendre l'engin |
+| Document à renouveler (30 jours avant) ou expiré | Renouveler, puis ajouter le nouveau document sur la fiche de l'engin |
 | Permis bientôt expiré (30 jours avant) | Demander le renouvellement |
 
 ---
@@ -143,7 +149,7 @@ d'elles-mêmes une fois la cause réglée.
 ## Direction générale
 
 Ce profil consulte sans rien modifier : tableau de bord, alertes, rapports,
-missions, planning, flotte, carburant et dépenses. **Rapports** donne les coûts
+missions, planning, flotte et documents des engins, carburant et dépenses. **Rapports** donne les coûts
 par engin, par chantier et par période, avec export CSV et impression.
 
 ---

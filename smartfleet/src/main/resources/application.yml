@@ -8,6 +8,12 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:sa}
     password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:org.h2.Driver}
+  # Fichiers joints aux documents des engins. nginx.conf porte la même limite.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   h2:
     console:
       enabled: ${H2_CONSOLE_ENABLED:false}

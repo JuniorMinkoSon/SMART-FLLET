@@ -202,6 +202,11 @@ class RoleMatrixApiTest {
             route("GET", "/api/expenses/me", null, EnumSet.of(CONDUCTEUR)),
             route("DELETE", "/api/expenses/absent", null, MANAGE),
 
+            // Documents des engins
+            route("GET", "/api/vehicle-documents?vehicleId={vehicle}", null, READ),
+            route("GET", "/api/vehicle-documents/absent/file", null, READ),
+            route("DELETE", "/api/vehicle-documents/absent", null, MANAGE),
+
             // Comptes
             route("POST", "/api/users", "{\"email\":\"cpt-{tag}@matrice.test\",\"password\":\"motdepasse\","
                 + "\"name\":\"Compte\",\"role\":\"DG\"}", EnumSet.of(ADMIN)),

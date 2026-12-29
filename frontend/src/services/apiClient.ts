@@ -106,10 +106,12 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   /** Ne pas déclencher la redirection globale sur 401 (écran de login). */
   skipAuthRedirect?: boolean
+  /** Rend le contenu du fichier au lieu de lire du JSON. */
+  asBlob?: boolean
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, skipAuthRedirect, headers, ...rest } = options
+  const { body, skipAuthRedirect, asBlob, headers, ...rest } = options
   const token = getToken()
 
   let response: Response
@@ -117,17 +119,19 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     response = await fetch(`${API_BASE}${path}`, {
       ...rest,
       headers: {
-        'Content-Type': 'application/json',
+        // Un formulaire avec fichier : le navigateur pose lui-même le type et sa frontière.
+        ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     })
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', 'Serveur injoignable. Vérifiez votre connexion.')
   }
 
   if (response.status === 204) return undefined as T
+  if (response.ok && asBlob) return (await response.blob()) as T
 
   const payload = await response.json().catch(() => null)
 
@@ -183,6 +187,7 @@ export const api = {
     apiFetch<T>(path, { ...options, method: 'POST', body }),
   put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     apiFetch<T>(path, { ...options, method: 'PUT', body }),
+  blob: (path: string) => apiFetch<Blob>(path, { method: 'GET', asBlob: true }),
   del: <T>(path: string, options?: RequestOptions) =>
     apiFetch<T>(path, { ...options, method: 'DELETE' }),
 }

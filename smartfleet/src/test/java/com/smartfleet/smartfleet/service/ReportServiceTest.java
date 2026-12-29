@@ -43,7 +43,8 @@ class ReportServiceTest {
         when(drivers.findAll()).thenReturn(List.of());
         when(fuelEntries.findAll()).thenReturn(List.of());
 
-        AlertService alertService = new AlertService(vehicles, missions, drivers);
+        AlertService alertService = new AlertService(vehicles, missions, drivers,
+            Mockito.mock(com.smartfleet.smartfleet.repository.VehicleDocumentRepository.class));
         service = new ReportService(vehicles, missions, drivers, fuelEntries, alertService);
     }
 
