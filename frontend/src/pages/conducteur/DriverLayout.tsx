@@ -1,13 +1,14 @@
 import { ReactNode, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Home, ListChecks, Wrench, History, User } from 'lucide-react'
+import { Home, ListChecks, Receipt, Wrench, History, User } from 'lucide-react'
 import { SmartFleetLogo } from '@/components/SmartFleetLogo'
 import { useFleetStore } from '@/store/fleetStore'
 
 const NAV = [
   { to: '/conducteur', label: 'Accueil', Icon: Home, end: true },
   { to: '/conducteur/mission', label: 'Mission', Icon: ListChecks, end: false },
-  { to: '/conducteur/engin', label: 'Mon engin', Icon: Wrench, end: false },
+  { to: '/conducteur/frais', label: 'Frais', Icon: Receipt, end: false },
+  { to: '/conducteur/engin', label: 'Engin', Icon: Wrench, end: false },
   { to: '/conducteur/historique', label: 'Historique', Icon: History, end: false },
   { to: '/conducteur/profil', label: 'Profil', Icon: User, end: false },
 ]

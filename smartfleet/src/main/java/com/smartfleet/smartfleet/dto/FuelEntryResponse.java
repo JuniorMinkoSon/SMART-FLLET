@@ -3,6 +3,7 @@ package com.smartfleet.smartfleet.dto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
@@ -19,5 +20,7 @@ public class FuelEntryResponse {
     private Integer cost;
     private String station;
     private String receiptUrl;
+    private LocalDate date;
+    private Integer km;
     private LocalDateTime createdAt;
 }

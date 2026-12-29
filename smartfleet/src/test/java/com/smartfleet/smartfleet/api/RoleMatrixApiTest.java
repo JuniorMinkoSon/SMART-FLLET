@@ -182,6 +182,8 @@ class RoleMatrixApiTest {
             // Terrain : carburant et contrôles
             route("POST", "/api/fuel-entries?missionId={mission}",
                 "{\"quantity\":20,\"cost\":15000,\"station\":\"Station test\"}", FIELD),
+            route("GET", "/api/fuel-entries/me", null, EnumSet.of(CONDUCTEUR)),
+            route("DELETE", "/api/fuel-entries/absent", null, MANAGE),
             route("POST", "/api/inspections", "{\"vehicleId\":\"{vehicle}\",\"type\":\"QUOTIDIEN\","
                 + "\"tyresOk\":true,\"brakesOk\":true,\"lightsOk\":true,\"bodyworkOk\":true,"
                 + "\"kmReading\":1000}", FIELD),
@@ -196,7 +198,8 @@ class RoleMatrixApiTest {
             // Dépenses
             route("GET", "/api/expenses", null, READ),
             route("POST", "/api/expenses", "{\"vehicleId\":\"{vehicle}\",\"category\":\"PEAGE\","
-                + "\"label\":\"Péage\",\"amount\":2500,\"date\":\"2026-01-15\"}", MANAGE),
+                + "\"label\":\"Péage\",\"amount\":2500,\"date\":\"2026-01-15\"}", FIELD),
+            route("GET", "/api/expenses/me", null, EnumSet.of(CONDUCTEUR)),
             route("DELETE", "/api/expenses/absent", null, MANAGE),
 
             // Comptes

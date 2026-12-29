@@ -546,6 +546,23 @@ public class MissionService {
         }
     }
 
+    /**
+     * Un opérateur ne saisit un plein ou une dépense que sur sa mission, tant
+     * que le chef de projet ne l'a pas clôturée : après, les comptes sont arrêtés.
+     */
+    @Transactional(readOnly = true)
+    public void assertDriverCanCharge(String missionId, String userId) {
+        if (isBlank(missionId)) {
+            throw new BusinessException("MISSION_REQUIRED",
+                "Votre saisie se rattache à votre mission.", 400);
+        }
+        assertAssignedToDriver(missionId, userId);
+        if (require(missionId).getStatus().isFinished()) {
+            throw new BusinessException("INVALID_STATE",
+                "Cette mission est terminée : transmettez le reçu à votre chef de projet.", 409);
+        }
+    }
+
     // ------------------------------------------------------------------
     // Départ, retour, validation (CDC §5.3 et §5.4)
     // ------------------------------------------------------------------

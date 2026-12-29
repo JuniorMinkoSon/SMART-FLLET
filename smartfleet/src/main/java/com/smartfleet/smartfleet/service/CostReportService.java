@@ -117,7 +117,7 @@ public class CostReportService {
         for (FuelEntry f : fuelEntryRepository.findAll()) {
             Mission m = f.getMission();
             costs.add(new Cost(Kind.FUEL,
-                f.getCreatedAt() == null ? null : f.getCreatedAt().toLocalDate(),
+                f.getFuelDate(),
                 m == null ? null : m.getVehicle(), m, f.getCost() == null ? 0 : f.getCost()));
         }
         for (Expense e : expenseRepository.findAll()) {

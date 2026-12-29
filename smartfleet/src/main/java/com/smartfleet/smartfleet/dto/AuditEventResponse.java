@@ -61,6 +61,7 @@ public class AuditEventResponse {
             case MISSION_SENT_TO_MAINTENANCE -> "Engin envoye en atelier";
             case MISSION_CONFLICT_REJECTED -> "Affectation refusee";
             case FUEL_RECORDED -> "Ravitaillement";
+            case FUEL_DELETED -> "Ravitaillement supprime";
             case EXPENSE_RECORDED -> "Depense saisie";
             case EXPENSE_DELETED -> "Depense supprimee";
             case INSPECTION_RECORDED -> "Controle effectue";

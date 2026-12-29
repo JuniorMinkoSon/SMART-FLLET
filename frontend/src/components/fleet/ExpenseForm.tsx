@@ -14,16 +14,21 @@ export function ExpenseForm({
   missions,
   onSubmit,
   onCancel,
+  field = false,
+  initialMissionId = '',
 }: {
   vehicles: Vehicle[]
   missions: Mission[]
   onSubmit: (input: ExpenseInput) => Promise<Expense>
   onCancel: () => void
+  /** Saisie par l'opérateur : toujours sur sa mission, sans la location d'engin. */
+  field?: boolean
+  initialMissionId?: string
 }) {
   const today = todayIso()
   const [form, setForm] = useState<ExpenseInput>({
     vehicleId: '',
-    missionId: '',
+    missionId: initialMissionId,
     category: '',
     label: '',
     amount: '',
@@ -40,7 +45,7 @@ export function ExpenseForm({
 
   // Les missions récentes d'abord : c'est presque toujours l'une d'elles.
   const sortedMissions = useMemo(
-    () => [...missions].sort((a, b) => b.startDate.localeCompare(a.startDate)),
+    () => missions.filter((m) => m.status !== 'annulee').sort((a, b) => b.startDate.localeCompare(a.startDate)),
     [missions],
   )
   const sortedVehicles = useMemo(
@@ -78,7 +83,7 @@ export function ExpenseForm({
       <div className="field">
         <label htmlFor="exp-mission">Mission</label>
         <select id="exp-mission" value={form.missionId} onChange={(e) => pickMission(e.target.value)}>
-          <option value="">Hors mission</option>
+          <option value="">{field ? 'Choisir une mission…' : 'Hors mission'}</option>
           {sortedMissions.map((m) => {
             const v = vehicles.find((x) => x.id === m.vehicleId)
             return (
@@ -94,6 +99,7 @@ export function ExpenseForm({
         </span>
       </div>
 
+      {!field && (
       <div className="field">
         <label htmlFor="exp-vehicle">Engin *</label>
         <select
@@ -111,6 +117,7 @@ export function ExpenseForm({
         </select>
         {mission && <span className="muted small">Engin de la mission {mission.code}.</span>}
       </div>
+      )}
 
       <div className="form-row">
         <div className="field">
@@ -121,7 +128,7 @@ export function ExpenseForm({
             onChange={(e) => set('category', e.target.value as ExpenseCategory | '')}
           >
             <option value="">Choisir…</option>
-            {EXPENSE_CATEGORIES.map((c) => (
+            {EXPENSE_CATEGORIES.filter((c) => !field || c !== 'LOCATION').map((c) => (
               <option key={c} value={c}>
                 {EXPENSE_CATEGORY_LABELS[c]}
               </option>
@@ -140,7 +147,7 @@ export function ExpenseForm({
         </div>
       </div>
 
-      {form.category === 'REPARATION' && (
+      {!field && form.category === 'REPARATION' && (
         <div className="notice is-info" role="note">
           <Info size={18} aria-hidden="true" />
           <span>

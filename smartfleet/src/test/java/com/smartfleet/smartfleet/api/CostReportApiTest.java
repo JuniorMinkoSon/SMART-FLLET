@@ -85,13 +85,10 @@ class CostReportApiTest {
         Mission mission1 = missionRepository.findById(m1).orElseThrow();
         Mission mission2 = missionRepository.findById(m2).orElseThrow();
 
-        // Un plein est daté de sa saisie : on le recule en mars 2031.
-        FuelEntry fuel = fuelEntryRepository.saveAndFlush(FuelEntry.builder()
-            .mission(mission1).quantity(50.0).cost(40_000).station("Total").build());
-        em.createNativeQuery("update fuel_entries set created_at = ? where id = ?")
-            .setParameter(1, LocalDateTime.of(2031, 3, 2, 10, 0))
-            .setParameter(2, fuel.getId())
-            .executeUpdate();
+        // Saisi aujourd'hui, daté du 2 mars 2031 : c'est la date du plein qui compte.
+        fuelEntryRepository.saveAndFlush(FuelEntry.builder()
+            .mission(mission1).quantity(50.0).cost(40_000).station("Total")
+            .fuelDate(LocalDate.of(2031, 3, 2)).build());
 
         expense(a, mission1, ExpenseCategory.PEAGE, 5_000, LocalDate.of(2031, 3, 2));
         expense(b, null, ExpenseCategory.LAVAGE, 7_000, LocalDate.of(2031, 4, 15));

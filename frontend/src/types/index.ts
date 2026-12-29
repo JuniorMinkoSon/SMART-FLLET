@@ -211,7 +211,9 @@ export interface FuelEntry {
   liters: number
   amount: number
   station?: string
+  /** Compteur relevé à la pompe. */
   km?: number
+  /** Date du plein (AAAA-MM-JJ), qui le range dans sa période. */
   date: string
 }
 
@@ -262,6 +264,16 @@ export interface ExpenseInput {
   amount: string
   date: string
   reference: string
+}
+
+/** Saisie d'un ravitaillement, telle que tapée. */
+export interface FuelInput {
+  missionId: string
+  liters: string
+  amount: string
+  station: string
+  km: string
+  date: string
 }
 
 export type AlertSeverity = 'urgent' | 'attention' | 'info'

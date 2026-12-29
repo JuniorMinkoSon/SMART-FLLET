@@ -14,6 +14,7 @@ export const VEHICLE_TYPES = [
   'Compacteur',
   'Chargeuse',
   'Tractopelle',
+  'Chariot élévateur',
   'Véhicule léger',
 ] as const
 

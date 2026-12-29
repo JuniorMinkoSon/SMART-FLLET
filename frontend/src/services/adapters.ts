@@ -2,7 +2,7 @@ import type {
   Vehicle, Driver, Mission, FleetAlert, FuelEntry,
   VehicleStatus, MissionStatus, CounterReading, TimelineEvent, ChecklistState,
   ChargeBearer, VehicleInput, Inspection, ReadingInput,
-  Expense, ExpenseCategory, ExpenseInput,
+  Expense, ExpenseCategory, ExpenseInput, FuelInput,
 } from '@/types'
 
 /**
@@ -405,6 +405,8 @@ interface FuelEntryDto {
   quantity?: number | null
   cost?: number | null
   station?: string | null
+  date?: string | null
+  km?: number | null
   createdAt?: string
 }
 
@@ -413,12 +415,24 @@ export function toFuelEntry(dto: FuelEntryDto): FuelEntry {
     id: dto.id,
     vehicleId: dto.vehicleId ?? '',
     missionId: dto.missionId ?? undefined,
-    date: dto.createdAt ?? '',
+    date: dto.date ?? dto.createdAt ?? '',
+    km: dto.km ?? undefined,
     liters: dto.quantity ?? 0,
     // Le serveur nomme ce champ « cost », l'interface « amount » : même montant,
     // deux vocabulaires.
     amount: dto.cost ?? 0,
     station: dto.station ?? undefined,
+  }
+}
+
+/** Corps de requête d'un plein ; le compteur est facultatif. */
+export function toFuelPayload(input: FuelInput): Record<string, unknown> {
+  return {
+    quantity: Number(input.liters.replace(',', '.')),
+    cost: Number(input.amount),
+    station: input.station.trim(),
+    date: input.date,
+    km: input.km.trim() === '' ? null : Number(input.km),
   }
 }
 

@@ -4,6 +4,7 @@ import com.smartfleet.smartfleet.dto.ExpenseDtos;
 import com.smartfleet.smartfleet.entity.AuditEventType;
 import com.smartfleet.smartfleet.entity.Expense;
 import com.smartfleet.smartfleet.entity.Mission;
+import com.smartfleet.smartfleet.entity.MissionStatus;
 import com.smartfleet.smartfleet.entity.Vehicle;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.repository.ExpenseRepository;
@@ -41,6 +42,10 @@ public class ExpenseService {
                 .orElseThrow(() -> new BusinessException("MISSION_NOT_FOUND", "Mission non trouvée", 404));
         Vehicle vehicle = resolveVehicle(blankToNull(request.getVehicleId()), mission);
 
+        if (mission != null && mission.getStatus() == MissionStatus.ANNULEE) {
+            throw new BusinessException("INVALID_STATE",
+                "La mission " + mission.getCode() + " est annulée : rattachez la dépense à l'engin.", 409);
+        }
         if (request.getDate().isAfter(LocalDate.now())) {
             throw new BusinessException("FUTURE_DATE",
                 "La date de la dépense ne peut pas être dans le futur.", 400);
@@ -83,6 +88,17 @@ public class ExpenseService {
             .filter(e -> to == null || !e.getExpenseDate().isAfter(to))
             .sorted(Comparator.comparing(Expense::getExpenseDate)
                 .thenComparing(Expense::getCreatedAt).reversed())
+            .toList();
+    }
+
+    /**
+     * Dépenses saisies par l'opérateur connecté. Celles que le chef de projet
+     * a imputées à ses missions (location, pièces) ne le regardent pas.
+     */
+    @Transactional(readOnly = true)
+    public List<Expense> listRecordedBy(String userId) {
+        return list(null, null, null, null).stream()
+            .filter(e -> e.getCreatedBy() != null && e.getCreatedBy().getId().equals(userId))
             .toList();
     }
 

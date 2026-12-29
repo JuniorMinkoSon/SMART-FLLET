@@ -5,6 +5,7 @@ import { formatAmount, formatDate, formatNumber, formatPeriod } from '@/utils/fo
 import { MissionActions } from '@/components/fleet/MissionActions'
 import { useCanManage } from '@/hooks/useCanManage'
 import { missionCost } from '@/utils/expenses'
+import { consumption, consumptionUnit, formatConsumption } from '@/utils/fuel'
 import { EXPENSE_CATEGORY_LABELS } from '@/types'
 import { AlertTriangle, Ban, CheckCircle2, Circle, CircleDot } from 'lucide-react'
 
@@ -55,6 +56,8 @@ export function MissionDetail() {
   // Coût réel : pleins et dépenses de la mission. Seules les dépenses étaient
   // comptées, et le carburant, premier poste d'un chantier, manquait.
   const cost = missionCost(mission.id, mission.budget, expenses, fuelEntries)
+  const unit = consumptionUnit(vehicle?.type ?? '')
+  const consumed = consumption([mission], fuelEntries, unit)
   const missionExpenses = expenses.filter((e) => e.missionId === mission.id)
   // Une fois la mission rentrée, l'engin repart ailleurs : seul le relevé de
   // retour vaut. Avant le départ, il n'y a rien à comparer.
@@ -203,6 +206,12 @@ export function MissionDetail() {
               <span className="muted">Carburant</span>
               <span>{formatAmount(cost.fuel)}</span>
             </div>
+            {consumed !== null && (
+              <div className="stat-row">
+                <span className="muted">Consommation</span>
+                <span>{formatConsumption(consumed, unit)}</span>
+              </div>
+            )}
             <div className="stat-row">
               <span className="muted">Autres dépenses</span>
               <span>{formatAmount(cost.expenses)}</span>

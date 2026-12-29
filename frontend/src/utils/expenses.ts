@@ -95,17 +95,17 @@ export interface MissionCost {
   ratio?: number
 }
 
-/** Coût réel d'une mission (pleins et dépenses rattachés), comparé à son budget. */
 /**
- * Insère une dépense à sa place : la plus récente en tête, comme le serveur
+ * Insère une dépense ou un plein à sa place : la plus récente en tête, comme le serveur
  * trie. Une dépense saisie après coup (un lavage du mois dernier) ne doit pas
  * passer devant celles d'aujourd'hui. À date égale, la nouvelle passe devant.
  */
-export function insertByDate(list: Expense[], expense: Expense): Expense[] {
+export function insertByDate<T extends { date: string }>(list: T[], expense: T): T[] {
   const at = list.findIndex((e) => e.date <= expense.date)
   return at === -1 ? [...list, expense] : [...list.slice(0, at), expense, ...list.slice(at)]
 }
 
+/** Coût réel d'une mission (pleins et dépenses rattachés), comparé à son budget. */
 export function missionCost(
   missionId: string,
   budget: number | undefined,

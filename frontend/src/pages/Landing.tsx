@@ -22,8 +22,8 @@ import { useAuthOptions } from '@/hooks/useAuthOptions'
 const PILLARS = [
   {
     Icon: MapPin,
-    title: 'Suivi en temps réel',
-    text: "Position, compteurs et statut de chaque engin, mis à jour à chaque départ et chaque retour.",
+    title: 'Suivi du parc',
+    text: "Chantier, compteurs et statut de chaque engin, mis à jour à chaque départ et chaque retour.",
   },
   {
     Icon: ClipboardList,
@@ -33,7 +33,7 @@ const PILLARS = [
   {
     Icon: FileCheck2,
     title: 'Contrôles & rapports',
-    text: 'Rapports journaliers signés par les opérateurs, validés par le chef de projet.',
+    text: 'Checklist au départ et au retour, validation par le chef de projet, coûts par engin et par chantier.',
   },
   {
     Icon: ShieldCheck,
@@ -53,7 +53,7 @@ const WORKFLOW = [
     Icon: Fuel,
     role: 'Opérateur',
     title: 'Exécute sur le terrain',
-    text: 'Depuis son téléphone : départ, compteurs, carburant, état de l’engin, photos et incidents.',
+    text: 'Depuis son téléphone : départ, compteurs, carburant, dépenses et état de l’engin.',
   },
   {
     Icon: FileCheck2,
@@ -65,7 +65,7 @@ const WORKFLOW = [
     Icon: BarChart3,
     role: 'Direction',
     title: 'Décide sur des chiffres',
-    text: 'Disponibilité de la flotte, coûts, consommation et incidents consolidés en un tableau de bord.',
+    text: 'Disponibilité de la flotte, coûts, consommation et alertes réunis en un tableau de bord.',
   },
 ]
 

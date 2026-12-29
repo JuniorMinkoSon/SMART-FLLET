@@ -3,14 +3,14 @@ import { useApiStore } from './apiStore'
 import { useAuthStore } from './authStore'
 import {
   toVehicle, toDriver, toMission, toAlert, toFuelEntry, toVehiclePayload, toReadingPayload, attachChecks,
-  toExpense, toExpensePayload,
+  toExpense, toExpensePayload, toFuelPayload,
 } from '@/services/adapters'
 import type { ExpenseDto } from '@/services/adapters'
 import { insertByDate } from '@/utils/expenses'
 import type {
   Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, ReadingInput,
   Inspection, Maintenance, InspectionType, InspectionResult,
-  MaintenanceType, VehicleCondition, VehicleInput, ArchiveVehicleInput, ExpenseInput,
+  MaintenanceType, VehicleCondition, VehicleInput, ArchiveVehicleInput, ExpenseInput, FuelInput,
 } from '@/types'
 
 /**
@@ -108,9 +108,10 @@ interface FleetState {
   cancelMission: (missionId: string, reason: string) => Promise<void>
   /** Retour non conforme : ouvre une intervention avec le motif. */
   sendToMaintenance: (missionId: string, reason?: string) => Promise<void>
-  addFuelEntry: (f: Omit<FuelEntry, 'id'>) => Promise<void>
-  /** Charge les pleins. Réservé aux rôles de gestion. */
-  loadFuelEntries: () => Promise<void>
+  /** Enregistre un plein. Lève le message du serveur en cas de refus. */
+  addFuelEntry: (input: FuelInput) => Promise<void>
+  /** Supprime un plein erroné. Lève le message du serveur en cas de refus. */
+  deleteFuelEntry: (id: string) => Promise<void>
   /** Enregistre une dépense. Lève le message du serveur en cas de refus. */
   addExpense: (input: ExpenseInput) => Promise<Expense>
   /** Supprime une saisie erronée. Lève le message du serveur en cas de refus. */
@@ -201,10 +202,10 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     // compteurs. Les routes personnelles (`/me`) portent les mêmes données
     // pour la seule personne connectée.
     const isDriver = useAuthStore.getState().user?.role === 'conducteur'
+    const optional = (path: string): Promise<unknown[]> =>
+      api.fetch<unknown[]>(path).catch(() => [] as unknown[])
     const managed = (path: string): Promise<unknown[]> =>
-      isDriver
-        ? Promise.resolve([])
-        : api.fetch<unknown[]>(path).catch(() => [] as unknown[])
+      isDriver ? Promise.resolve([]) : optional(path)
 
     try {
       // Les lectures partent ensemble : elles sont indépendantes, et les
@@ -222,14 +223,14 @@ export const useFleetStore = create<FleetState>((set, get) => ({
         isDriver
           ? api.fetch<unknown[]>('/missions/me')
           : api.fetch<unknown[]>('/missions'),
-        // Alertes, pleins, contrôles, atelier et dépenses ne sont lisibles que par les
-        // rôles de gestion : un conducteur ne les demande pas (quatre refus
-        // 403 à chaque chargement), et un refus ne doit pas vider la flotte.
+        // Alertes, contrôles et atelier ne sont lisibles que par les rôles de
+        // gestion : un conducteur ne les demande pas. Pour les pleins et les
+        // dépenses, il lit les siens. Un refus ne doit pas vider la flotte.
         managed('/alerts'),
-        managed('/fuel-entries'),
+        optional(isDriver ? '/fuel-entries/me' : '/fuel-entries'),
         managed('/inspections'),
         managed('/maintenances'),
-        managed('/expenses'),
+        optional(isDriver ? '/expenses/me' : '/expenses'),
       ])
 
       set({
@@ -426,40 +427,19 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     await get().refresh()
   },
 
-  addFuelEntry: async (f) => {
-    // Un plein s'impute à une mission : c'est elle qui porte le véhicule et la
-    // période. Sans elle, la consommation ne se rattache à aucun engin et le
-    // coût au kilomètre devient faux.
-    if (!f.missionId) {
-      set({ error: 'Un plein doit être rattaché à une mission.' })
-      return
-    }
-
-    const api = useApiStore.getState()
-    try {
-      await api.fetch(`/fuel-entries?missionId=${encodeURIComponent(f.missionId)}`, {
+  addFuelEntry: async (input) => {
+    const dto = await useApiStore
+      .getState()
+      .fetch<unknown>(`/fuel-entries?missionId=${encodeURIComponent(input.missionId)}`, {
         method: 'POST',
-        body: JSON.stringify({
-          quantity: f.liters,
-          cost: f.amount,
-          station: f.station,
-        }),
+        body: JSON.stringify(toFuelPayload(input)),
       })
-      await get().loadFuelEntries()
-    } catch (err) {
-      set({ error: describe(err) })
-    }
+    set({ fuelEntries: insertByDate(get().fuelEntries, toFuelEntry(dto as never)) })
   },
 
-  loadFuelEntries: async () => {
-    const api = useApiStore.getState()
-    try {
-      const rows = await api.fetch<unknown[]>('/fuel-entries')
-      set({ fuelEntries: (rows ?? []).map((e) => toFuelEntry(e as never)) })
-    } catch {
-      // Réservé aux rôles de gestion : un conducteur ne voit pas la liste
-      // complète, ce qui n'est pas une erreur à afficher.
-    }
+  deleteFuelEntry: async (id) => {
+    await useApiStore.getState().fetch(`/fuel-entries/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    set({ fuelEntries: get().fuelEntries.filter((f) => f.id !== id) })
   },
 
   addExpense: async (input) => {

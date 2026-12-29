@@ -23,6 +23,7 @@ import { Utilisateurs } from '@/pages/gestion/Utilisateurs'
 import { Parametres } from '@/pages/gestion/Parametres'
 import { DriverHome } from '@/pages/conducteur/DriverHome'
 import { DriverMission } from '@/pages/conducteur/DriverMission'
+import { DriverFrais } from '@/pages/conducteur/DriverFrais'
 import { DriverEngin } from '@/pages/conducteur/DriverEngin'
 import { DriverProfil } from '@/pages/conducteur/DriverProfil'
 import { DriverHistorique } from '@/pages/conducteur/DriverHistorique'
@@ -103,6 +104,7 @@ export function App() {
 
         <Route path="/conducteur" element={<DriverOnly><DriverHome /></DriverOnly>} />
         <Route path="/conducteur/mission" element={<DriverOnly><DriverMission /></DriverOnly>} />
+        <Route path="/conducteur/frais" element={<DriverOnly><DriverFrais /></DriverOnly>} />
         <Route path="/conducteur/engin" element={<DriverOnly><DriverEngin /></DriverOnly>} />
         <Route path="/conducteur/depart" element={<DriverOnly><CounterForm mode="depart" /></DriverOnly>} />
         <Route path="/conducteur/retour" element={<DriverOnly><CounterForm mode="retour" /></DriverOnly>} />

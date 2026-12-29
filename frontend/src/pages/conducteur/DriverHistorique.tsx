@@ -10,6 +10,7 @@ import {
   Fuel,
   History,
   LogIn,
+  Receipt,
   RotateCcw,
   Wrench,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ const EVENT_STYLE: Record<string, { Icon: LucideIcon; tone: PillTone }> = {
   MISSION_VALIDATED: { Icon: ClipboardCheck, tone: 'success' },
   MISSION_SENT_TO_MAINTENANCE: { Icon: Wrench, tone: 'danger' },
   MISSION_ASSIGNED: { Icon: Flag, tone: 'info' },
+  EXPENSE_RECORDED: { Icon: Receipt, tone: 'warning' },
   FUEL_RECORDED: { Icon: Fuel, tone: 'warning' },
   INSPECTION_RECORDED: { Icon: ClipboardCheck, tone: 'success' },
   LOGIN_SUCCESS: { Icon: LogIn, tone: 'neutral' },
@@ -48,7 +50,7 @@ const FILTERS: Record<Filter, (t: string) => boolean> = {
   // Connexions et changements de mot de passe ne sont pas du travail de terrain.
   terrain: (t) => !t.startsWith('LOGIN_') && !t.startsWith('PASSWORD_') && !t.startsWith('USER_'),
   missions: (t) => t.startsWith('MISSION_'),
-  carburant: (t) => t === 'FUEL_RECORDED',
+  carburant: (t) => t === 'FUEL_RECORDED' || t === 'EXPENSE_RECORDED',
   controles: (t) => t === 'INSPECTION_RECORDED',
   tout: () => true,
 }
@@ -120,7 +122,7 @@ export function DriverHistorique() {
   const options: ChipOption<Filter>[] = [
     { value: 'terrain', label: 'Mon activité', count: counts.terrain },
     { value: 'missions', label: 'Missions', count: counts.missions },
-    { value: 'carburant', label: 'Carburant', count: counts.carburant },
+    { value: 'carburant', label: 'Frais', count: counts.carburant },
     { value: 'controles', label: 'Contrôles', count: counts.controles },
     { value: 'tout', label: 'Tout', count: counts.tout },
   ]
