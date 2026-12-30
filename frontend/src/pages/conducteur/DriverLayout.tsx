@@ -1,6 +1,7 @@
 import { ReactNode, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Home, ListChecks, Receipt, Wrench, History, User } from 'lucide-react'
+import { PendingEntries } from './PendingEntries'
 import { SmartFleetLogo } from '@/components/SmartFleetLogo'
 import { useFleetStore } from '@/store/fleetStore'
 
@@ -35,7 +36,10 @@ export function DriverLayout({ children, title }: { children: ReactNode; title?:
         </div>
         {title && <h1>{title}</h1>}
       </div>
-      <div className="driver-content">{children}</div>
+      <div className="driver-content">
+        <PendingEntries />
+        {children}
+      </div>
       <nav className="driver-nav">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>

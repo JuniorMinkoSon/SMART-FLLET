@@ -542,12 +542,23 @@ export function attachChecks(missions: Mission[], inspections: Inspection[]): Mi
           result: i.result,
           anomaly: i.anomaly ?? undefined,
           inspectorName: i.inspectorName ?? undefined,
+          // Enregistré avec le relevé, le contrôle en porte l'heure réelle ; la
+          // mission ne donne que des dates prévues.
+          time: i.createdAt,
         }
       : r
 
-  return missions.map((m) => ({
-    ...m,
-    departure: withCheck(m.departure, latest(m.id, 'AVANT_DEPART')),
-    arrival: withCheck(m.arrival, latest(m.id, 'APRES_MISSION')),
-  }))
+  return missions.map((m) => {
+    const departure = withCheck(m.departure, latest(m.id, 'AVANT_DEPART'))
+    const arrival = withCheck(m.arrival, latest(m.id, 'APRES_MISSION'))
+    return {
+      ...m,
+      departure,
+      arrival,
+      timeline: m.timeline.map((e) => {
+        const reading = { 'Départ enregistré': departure, 'Retour enregistré': arrival }[e.label]
+        return reading ? { ...e, time: reading.time } : e
+      }),
+    }
+  })
 }

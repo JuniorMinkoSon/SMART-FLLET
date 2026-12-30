@@ -4,6 +4,7 @@ import { useDriverData } from './useDriverData'
 import { ExpenseForm } from '@/components/fleet/ExpenseForm'
 import { FuelForm } from '@/components/fleet/FuelForm'
 import { useFleetStore } from '@/store/fleetStore'
+import { useOfflineStore } from '@/store/offlineStore'
 import { isOpen } from '@/utils/booking'
 import { formatAmount, formatDate, formatNumber } from '@/utils/format'
 import { CheckCircle2, Fuel, Receipt } from 'lucide-react'
@@ -30,13 +31,14 @@ export function DriverFrais() {
   const saveFuel = async (input: FuelInput) => {
     await addFuelEntry(input)
     setForm(null)
-    setNotice('Plein enregistré.')
+    // Sans réseau, le bandeau « en attente » dit déjà ce qu'il advient du plein.
+    const waiting = useOfflineStore.getState().queue.some((e) => !e.error)
+    setNotice(waiting ? null : 'Plein enregistré.')
   }
   const saveExpense = async (input: ExpenseInput) => {
     const saved = await addExpense(input)
     setForm(null)
-    setNotice(`Dépense enregistrée : ${saved.label}.`)
-    return saved
+    setNotice(saved && `Dépense enregistrée : ${saved.label}.`)
   }
 
   const rows = [

@@ -6,7 +6,13 @@ import {
   toExpense, toExpensePayload, toFuelPayload,
 } from '@/services/adapters'
 import type { ExpenseDto } from '@/services/adapters'
+import { ApiError } from '@/services/apiClient'
+import { useOfflineStore } from '@/store/offlineStore'
+import { expectedResult } from '@/utils/checklist'
 import { insertByDate } from '@/utils/expenses'
+import { clearSnapshot, readSnapshot, withPending, writeSnapshot } from '@/utils/offline'
+import type { IncidentInput } from '@/utils/incidents'
+import type { PendingEntry } from '@/utils/offline'
 import type {
   Vehicle, Driver, Mission, FuelEntry, Expense, FleetAlert, ReadingInput,
   Inspection, Maintenance, InspectionType, InspectionResult,
@@ -50,6 +56,8 @@ interface FleetState {
 
   /** Charge l'ensemble de la flotte. Appelé au montage de l'espace connecté. */
   load: () => Promise<void>
+  /** Envoie les saisies faites sans réseau, puis relit l'état du serveur. */
+  sync: () => Promise<void>
   /** Recharge sans repasser par l'état de chargement initial. */
   refresh: () => Promise<void>
 
@@ -112,10 +120,12 @@ interface FleetState {
   addFuelEntry: (input: FuelInput) => Promise<void>
   /** Supprime un plein erroné. Lève le message du serveur en cas de refus. */
   deleteFuelEntry: (id: string) => Promise<void>
-  /** Enregistre une dépense. Lève le message du serveur en cas de refus. */
-  addExpense: (input: ExpenseInput) => Promise<Expense>
+  /** Enregistre une dépense ; null si elle attend le réseau. Lève le message du serveur en cas de refus. */
+  addExpense: (input: ExpenseInput) => Promise<Expense | null>
   /** Supprime une saisie erronée. Lève le message du serveur en cas de refus. */
   deleteExpense: (id: string) => Promise<void>
+  /** Signale un incident pendant la mission. Lève le message du serveur en cas de refus. */
+  reportIncident: (input: IncidentInput) => Promise<void>
   /** Enregistre un contrôle. Un verdict critique immobilise le véhicule côté serveur. */
   recordInspection: (input: {
     vehicleId: string
@@ -168,6 +178,41 @@ function toDateOnly(value: string): string {
   return value.length > 10 ? value.slice(0, 10) : value
 }
 
+const isDriver = () => useAuthStore.getState().user?.role === 'conducteur'
+
+const readMyMissions = async () =>
+  ((await useApiStore.getState().fetch<unknown[]>('/missions/me')) ?? []).map((m) => toMission(m as never))
+
+/**
+ * Envoi d'une saisie. Sans réseau, celle de l'opérateur est gardée sur le
+ * téléphone et la fonction rend null. Le bureau reçoit l'erreur : il travaille
+ * connecté.
+ */
+async function sendOrKeep<T>(
+  entry: Pick<PendingEntry, 'label' | 'path' | 'body' | 'reading'>,
+  /** Lève si la saisie ne doit pas attendre. */
+  beforeKeeping: () => void = () => undefined,
+): Promise<T | null> {
+  const offline = useOfflineStore.getState()
+  // Ce qui attend part d'abord : un retour ne doit pas arriver avant son départ.
+  if (isDriver() && offline.queue.some((e) => !e.error)) {
+    await offline.flush(readMyMissions)
+    if (useOfflineStore.getState().queue.some((e) => !e.error)) {
+      beforeKeeping()
+      offline.add(entry)
+      return null
+    }
+  }
+  try {
+    return await useApiStore.getState().fetch<T>(entry.path, { method: 'POST', body: JSON.stringify(entry.body) })
+  } catch (err) {
+    if (!isDriver() || !(err instanceof ApiError) || !err.isNetwork) throw err
+    beforeKeeping()
+    offline.add(entry)
+    return null
+  }
+}
+
 /** État vide : au démarrage, et à chaque changement de compte. */
 const EMPTY = {
   vehicles: [] as Vehicle[],
@@ -193,6 +238,10 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     set({ loading: false, loaded: true })
   },
 
+  sync: async () => {
+    if (await useOfflineStore.getState().flush(readMyMissions)) await get().refresh()
+  },
+
   refresh: async () => {
     const api = useApiStore.getState()
 
@@ -205,11 +254,12 @@ export const useFleetStore = create<FleetState>((set, get) => ({
     // vide — pas seulement ses collègues, mais sa mission, son engin et ses
     // compteurs. Les routes personnelles (`/me`) portent les mêmes données
     // pour la seule personne connectée.
-    const isDriver = useAuthStore.getState().user?.role === 'conducteur'
+    const driver = isDriver()
+    const userId = useAuthStore.getState().user?.id
     const optional = (path: string): Promise<unknown[]> =>
       api.fetch<unknown[]>(path).catch(() => [] as unknown[])
     const managed = (path: string): Promise<unknown[]> =>
-      isDriver ? Promise.resolve([]) : optional(path)
+      driver ? Promise.resolve([]) : optional(path)
 
     try {
       // Les lectures partent ensemble : elles sont indépendantes, et les
@@ -217,27 +267,27 @@ export const useFleetStore = create<FleetState>((set, get) => ({
       const [vehicles, drivers, missions, alerts, fuel, inspections, maintenances, expenses] =
         await Promise.all([
         api.fetch<unknown[]>('/vehicles'),
-        isDriver
+        driver
           // Sa fiche seule, présentée comme une liste d'un élément : les écrans
           // résolvent le conducteur de la même façon quel que soit le rôle.
           ? api.fetch<unknown>('/drivers/me')
               .then((d) => (d ? [d] : []))
               .catch(() => [] as unknown[])
           : api.fetch<unknown[]>('/drivers'),
-        isDriver
+        driver
           ? api.fetch<unknown[]>('/missions/me')
           : api.fetch<unknown[]>('/missions'),
         // Alertes, contrôles et atelier ne sont lisibles que par les rôles de
         // gestion : un conducteur ne les demande pas. Pour les pleins et les
         // dépenses, il lit les siens. Un refus ne doit pas vider la flotte.
         managed('/alerts'),
-        optional(isDriver ? '/fuel-entries/me' : '/fuel-entries'),
+        optional(driver ? '/fuel-entries/me' : '/fuel-entries'),
         managed('/inspections'),
         managed('/maintenances'),
-        optional(isDriver ? '/expenses/me' : '/expenses'),
+        optional(driver ? '/expenses/me' : '/expenses'),
       ])
 
-      set({
+      const received = {
         vehicles: (vehicles ?? []).map((v) => toVehicle(v as never)),
         drivers: (drivers ?? []).map((d) => toDriver(d as never)),
         // La checklist de chaque départ et retour vient des contrôles, lisibles
@@ -253,9 +303,22 @@ export const useFleetStore = create<FleetState>((set, get) => ({
         inspections: (inspections ?? []) as Inspection[],
         maintenances: (maintenances ?? []) as Maintenance[],
         expenses: (expenses ?? []).map((e) => toExpense(e as ExpenseDto)),
-        error: null,
-      })
+      }
+      // Le compte a changé pendant la lecture : ces données ne sont pas les siennes.
+      if (useAuthStore.getState().user?.id !== userId) return
+      if (driver && userId) {
+        writeSnapshot(userId, received)
+        set({ ...withPending(received, useOfflineStore.getState().queue), error: null })
+      } else {
+        set({ ...received, error: null })
+      }
     } catch (err) {
+      // Sans réseau, l'opérateur retrouve sa mission telle qu'il l'a vue en dernier.
+      const kept = driver && userId && err instanceof ApiError && err.isNetwork ? readSnapshot(userId) : null
+      if (kept) {
+        set({ ...withPending(kept, useOfflineStore.getState().queue), error: null })
+        return
+      }
       // L'état précédent est conservé : effacer la flotte sur un incident
       // réseau ferait croire à une flotte vide.
       set({ error: describe(err) })
@@ -379,10 +442,19 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   recordDeparture: async (missionId, reading) => {
+    const label = `Départ ${get().missions.find((m) => m.id === missionId)?.code ?? ''}`
     // Pas de bandeau global : le formulaire affiche le motif du refus.
-    await useApiStore.getState().fetch(`/missions/${missionId}/start`, {
-      method: 'POST',
-      body: JSON.stringify(toReadingPayload(reading)),
+    await sendOrKeep({
+      label,
+      path: `/missions/${missionId}/start`,
+      body: toReadingPayload(reading),
+      reading: { kind: 'depart', missionId, values: reading },
+    }, () => {
+      // Le serveur refuserait ce départ : le garder pour plus tard laisserait
+      // partir un engin sans freins.
+      if (expectedResult(reading.checklist) === 'CRITIQUE') {
+        throw new Error('Freins en défaut : ne partez pas. Prévenez votre chef de projet, puis refaites la saisie avec du réseau.')
+      }
     }).finally(() =>
       // Rechargé même après un refus : un départ bloqué par le contrôle a
       // tout de même immobilisé l'engin.
@@ -391,9 +463,11 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   recordReturn: async (missionId, reading) => {
-    await useApiStore.getState().fetch(`/missions/${missionId}/return`, {
-      method: 'POST',
-      body: JSON.stringify(toReadingPayload(reading)),
+    await sendOrKeep({
+      label: `Retour ${get().missions.find((m) => m.id === missionId)?.code ?? ''}`,
+      path: `/missions/${missionId}/return`,
+      body: toReadingPayload(reading),
+      reading: { kind: 'retour', missionId, values: reading },
     })
     await get().refresh()
   },
@@ -432,13 +506,12 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   addFuelEntry: async (input) => {
-    const dto = await useApiStore
-      .getState()
-      .fetch<unknown>(`/fuel-entries?missionId=${encodeURIComponent(input.missionId)}`, {
-        method: 'POST',
-        body: JSON.stringify(toFuelPayload(input)),
-      })
-    set({ fuelEntries: insertByDate(get().fuelEntries, toFuelEntry(dto as never)) })
+    const dto = await sendOrKeep<unknown>({
+      label: `Plein de ${input.liters} L`,
+      path: `/fuel-entries?missionId=${encodeURIComponent(input.missionId)}`,
+      body: toFuelPayload(input),
+    })
+    if (dto) set({ fuelEntries: insertByDate(get().fuelEntries, toFuelEntry(dto as never)) })
   },
 
   deleteFuelEntry: async (id) => {
@@ -447,10 +520,12 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   addExpense: async (input) => {
-    const dto = await useApiStore.getState().fetch<ExpenseDto>('/expenses', {
-      method: 'POST',
-      body: JSON.stringify(toExpensePayload(input)),
+    const dto = await sendOrKeep<ExpenseDto>({
+      label: `Dépense ${input.label.trim()}`,
+      path: '/expenses',
+      body: toExpensePayload(input),
     })
+    if (!dto) return null
     const expense = toExpense(dto)
     set({ expenses: insertByDate(get().expenses, expense) })
     return expense
@@ -459,6 +534,10 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   deleteExpense: async (id) => {
     await useApiStore.getState().fetch(`/expenses/${id}`, { method: 'DELETE' })
     set({ expenses: get().expenses.filter((e) => e.id !== id) })
+  },
+
+  reportIncident: async (input) => {
+    await sendOrKeep({ label: `Incident : ${input.description}`, path: '/incidents', body: { ...input } })
   },
 
   recordInspection: async (input) => {
@@ -532,6 +611,7 @@ export const useFleetStore = create<FleetState>((set, get) => ({
  */
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id) {
+    if (previous.user) clearSnapshot(previous.user.id)
     useFleetStore.setState({ ...EMPTY })
   }
 })

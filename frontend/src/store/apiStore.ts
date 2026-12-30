@@ -54,6 +54,8 @@ export const useApiStore = create<ApiState>((set, get) => ({
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
+    }).catch(() => {
+      throw new ApiError(0, 'NETWORK_ERROR', 'Serveur injoignable. Vérifiez votre connexion.')
     })
 
     if (res.status === 401 && token) {

@@ -31,7 +31,7 @@ plus bas, donnent le détail de chaque essai.
   - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15) ;
   - mots de passe du jeu d'essai proposés en un clic sur l'écran de connexion
     en ligne, et inscription ouverte à tous (K4, K5).
-- **Tests automatisés** : 80 → 300 côté API, 23 → 134 côté interface, tous
+- **Tests automatisés** : 80 → 300 côté API, 23 → 142 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
   production, et 4 de ses tests y vérifient les migrations à chaque exécution
   (Docker requis).
@@ -145,7 +145,8 @@ Tous les points encore ouverts, par priorité :
 | 12 Alertes, exploitation, documentation | — | 5 (T1-T5) | 263 → 266 | 122 |
 | 13 Documents des engins (phase 2) | — | — | 266 → 278 | 122 → 126 |
 | 14 Doublons, incidents, entretiens, locations (phase 2) | — | — | 278 → 300 | 126 → 134 |
-| **Total** | | **105** | **300 réussis** | **134 réussis** |
+| 15 Rapport de clôture et saisie hors connexion | — | — | 300 | 134 → 142 |
+| **Total** | | **105** | **300 réussis** | **142 réussis** |
 
 ---
 
@@ -1608,3 +1609,32 @@ puis confirmés, relevé de location, consultation par la direction, écran de 3
 
 Suivi GPS (boîtiers et fournisseur à choisir), application mobile hors connexion,
 envoi programmé des rapports.
+
+---
+
+## Module 15 — Rapport de clôture et saisie hors connexion (branche `claude/phase-2-suite`)
+
+### Ce qui a été livré
+
+- **Rapport de clôture** (CDC §5.3.1) : les écarts étaient calculés, mais aucun
+  rapport n'existait. Il s'imprime depuis la fiche de la mission.
+- **Saisie hors connexion** (CDC §6) : application installable sur le téléphone,
+  qui s'ouvre sans réseau. Les saisies sont gardées par compte, envoyées dans
+  l'ordre, une seule fois. Un départ avec des freins en défaut n'est pas gardé.
+
+Limite : l'heure d'un départ ou d'un retour est celle de l'envoi. Un envoi le
+lendemain décale d'un jour l'usage compté pour un engin loué à la journée.
+
+### Tests et recette
+
+142 tests interface (8 nouveaux), tous réussis ; le serveur n'a pas changé.
+Recette dans Chromium, réseau coupé, sur PostgreSQL 16 et nginx : application
+rouverte, départ, plein et retour saisis sans réseau, puis envoyés seuls au retour
+du réseau (mission en contrôle, un seul plein). Non essayé sur un vrai téléphone.
+
+### Reste du CDC §6
+
+| Fonction | Ce qui manque |
+|---|---|
+| Suivi GPS et télématique | Boîtiers et fournisseur, à choisir par le client |
+| Rapports envoyés automatiquement | Une adresse d'envoi et les destinataires |

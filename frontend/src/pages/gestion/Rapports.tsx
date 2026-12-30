@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
+import { openPrintable } from '@/utils/print'
 import { useCostReport, useFleetReport } from '@/hooks/useReports'
 import { Blank, Cell, ListTable, Panel, Row, SelectField, Tile, TileGrid, Toolbar } from '@/components/ui'
 import { formatDateTime, formatFCFA } from '@/utils/format'
@@ -12,7 +13,6 @@ import {
   fuelTable,
   missionCostTable,
   numericColumn,
-  printableHtml,
   reportPeriods,
   synthesisTable,
   toCsv,
@@ -53,15 +53,6 @@ function downloadCsv(filename: string, table: ReportTable) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
-}
-
-function openPrintable(title: string, subtitle: string, table: ReportTable) {
-  const win = window.open('', '_blank')
-  if (!win) return
-  win.document.write(
-    printableHtml({ title, subtitle, table, logoUrl: `${window.location.origin}/logo-smartfleet.png` }),
-  )
-  win.document.close()
 }
 
 export function Rapports() {

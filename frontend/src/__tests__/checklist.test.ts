@@ -130,6 +130,8 @@ describe('Checklist rattachée aux relevés', () => {
       check({ id: 'autorise', createdAt: '2027-03-01T09:00:00' }),
     ])
     expect(m.departure?.result).toBe('OK')
+    // L'heure du départ est celle du contrôle, pas la date prévue.
+    expect(m.departure?.time).toBe('2027-03-01T09:00:00')
   })
 
   it('ignore les contrôles d’une autre mission', () => {

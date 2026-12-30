@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, Info } from 'lucide-react'
-import type { Expense, ExpenseCategory, ExpenseInput, Mission, Vehicle } from '@/types'
+import type { ExpenseCategory, ExpenseInput, Mission, Vehicle } from '@/types'
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@/types'
 import { isPossibleDuplicate } from '@/utils/duplicates'
 import { todayIso, validateExpense } from '@/utils/expenses'
@@ -20,7 +20,7 @@ export function ExpenseForm({
 }: {
   vehicles: Vehicle[]
   missions: Mission[]
-  onSubmit: (input: ExpenseInput) => Promise<Expense>
+  onSubmit: (input: ExpenseInput) => Promise<unknown>
   onCancel: () => void
   /** Saisie par l'opérateur : toujours sur sa mission, sans la location d'engin. */
   field?: boolean

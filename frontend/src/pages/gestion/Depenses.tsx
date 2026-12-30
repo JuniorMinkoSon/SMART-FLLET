@@ -115,12 +115,12 @@ export function Depenses() {
 
   const record = async (input: ExpenseInput) => {
     const created = await addExpense(input)
+    if (!created) return
     setAddOpen(false)
     setNotice(
       `Dépense enregistrée : ${created.label}, ${formatAmount(created.amount)}.` +
         (inPeriod(created.date, period) ? '' : ` Elle est rangée en ${monthLabel(monthKey(created.date))}.`),
     )
-    return created
   }
 
   const confirmDelete = async () => {

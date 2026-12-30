@@ -23,6 +23,11 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
+// Garde l'application sur le téléphone pour l'ouvrir sans réseau.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
