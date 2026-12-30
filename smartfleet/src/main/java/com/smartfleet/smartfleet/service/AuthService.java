@@ -143,7 +143,7 @@ public class AuthService {
                 "L'inscription est fermée. Votre compte est créé par votre administrateur "
                     + "ou votre chef de projet.", 403);
         }
-        if (userRepository.findByEmail(email).isPresent()) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("USER_EMAIL_EXISTS", "Cet email est deja utilise", 409);
         }
 

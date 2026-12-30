@@ -73,7 +73,10 @@ class MaintenanceWorkflowTest {
 
         inspectionService = new InspectionService(inspections, maintenances, vehicles, missions, audit,
             Mockito.mock(com.smartfleet.smartfleet.repository.UserRepository.class));
-        maintenanceService = new MaintenanceService(maintenances, vehicles, missions);
+        maintenanceService = new MaintenanceService(maintenances, vehicles, missions,
+            Mockito.mock(com.smartfleet.smartfleet.repository.MaintenancePlanRepository.class),
+            Mockito.mock(com.smartfleet.smartfleet.repository.IncidentRepository.class),
+            Mockito.mock(DuplicateGuard.class));
     }
 
     private Inspection inspect(boolean tyres, boolean brakes, boolean lights, boolean body,
@@ -233,7 +236,7 @@ class MaintenanceWorkflowTest {
             vehicle.setStatus(VehicleStatus.MAINTENANCE);
             vehicle.setCondition(VehicleCondition.MAUVAIS);
 
-            maintenanceService.complete("mnt-1", 420000, "Atelier central", "Freins remplacés", null);
+            maintenanceService.complete("mnt-1", 420000, "Atelier central", "Freins remplacés", null, false);
 
             assertEquals(VehicleStatus.DISPONIBLE, vehicle.getStatus());
             assertEquals(VehicleCondition.BON, vehicle.getCondition());
@@ -247,7 +250,7 @@ class MaintenanceWorkflowTest {
             // Une intervention close sans coût disparaît des indicateurs de
             // flotte sans qu'on s'en aperçoive.
             var e = assertThrows(BusinessException.class, () ->
-                maintenanceService.complete("mnt-1", null, null, null, null));
+                maintenanceService.complete("mnt-1", null, null, null, null, false));
             assertEquals("COST_REQUIRED", e.getCode());
         }
 
@@ -256,7 +259,7 @@ class MaintenanceWorkflowTest {
         void coutNegatif() {
             planned();
             assertThrows(BusinessException.class, () ->
-                maintenanceService.complete("mnt-1", -100, null, null, null));
+                maintenanceService.complete("mnt-1", -100, null, null, null, false));
         }
 
         @Test
@@ -272,7 +275,7 @@ class MaintenanceWorkflowTest {
                 .build();
             when(maintenances.findByVehicle_IdAndStatusIn(any(), any())).thenReturn(List.of(autre));
 
-            maintenanceService.complete("mnt-1", 120000, null, null, null);
+            maintenanceService.complete("mnt-1", 120000, null, null, null, false);
 
             // Libérer l'engin après la première réparation le rendrait affectable
             // alors qu'il est encore à l'atelier.
@@ -286,7 +289,7 @@ class MaintenanceWorkflowTest {
             vehicle.setStatus(VehicleStatus.MAINTENANCE);
 
             maintenanceService.complete("mnt-1", 90000, null, "Réparation provisoire",
-                VehicleCondition.MOYEN);
+                VehicleCondition.MOYEN, false);
 
             assertEquals(VehicleCondition.MOYEN, vehicle.getCondition());
         }
@@ -298,7 +301,7 @@ class MaintenanceWorkflowTest {
             m.setStatus(MaintenanceStatus.TERMINEE);
 
             var e = assertThrows(BusinessException.class, () ->
-                maintenanceService.complete("mnt-1", 1000, null, null, null));
+                maintenanceService.complete("mnt-1", 1000, null, null, null, false));
             assertEquals("ALREADY_COMPLETED", e.getCode());
         }
 

@@ -433,6 +433,7 @@ export function toFuelPayload(input: FuelInput): Record<string, unknown> {
     station: input.station.trim(),
     date: input.date,
     km: input.km.trim() === '' ? null : Number(input.km),
+    ...(input.confirmDuplicate && { confirmDuplicate: true }),
   }
 }
 
@@ -484,6 +485,7 @@ export function toExpensePayload(input: ExpenseInput): Record<string, unknown> {
     amount: Number(input.amount),
     date: input.date,
     reference: input.reference.trim() || null,
+    ...(input.confirmDuplicate && { confirmDuplicate: true }),
   }
 }
 

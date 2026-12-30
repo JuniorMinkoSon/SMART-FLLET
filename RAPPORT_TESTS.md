@@ -31,7 +31,7 @@ plus bas, donnent le détail de chaque essai.
   - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15) ;
   - mots de passe du jeu d'essai proposés en un clic sur l'écran de connexion
     en ligne, et inscription ouverte à tous (K4, K5).
-- **Tests automatisés** : 80 → 266 côté API, 23 → 122 côté interface, tous
+- **Tests automatisés** : 80 → 300 côté API, 23 → 134 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
   production, et 4 de ses tests y vérifient les migrations à chaque exécution
   (Docker requis).
@@ -143,7 +143,9 @@ Tous les points encore ouverts, par priorité :
 | 10 Annulation et réaffectation | — | 5 (A1-A5) | 241 → 253 | 111 → 115 |
 | 11 Frais de terrain | — | 6 (E1-E6) | 253 → 263 | 115 → 122 |
 | 12 Alertes, exploitation, documentation | — | 5 (T1-T5) | 263 → 266 | 122 |
-| **Total** | | **105** | **266 réussis** | **122 réussis** |
+| 13 Documents des engins (phase 2) | — | — | 266 → 278 | 122 → 126 |
+| 14 Doublons, incidents, entretiens, locations (phase 2) | — | — | 278 → 300 | 126 → 134 |
+| **Total** | | **105** | **300 réussis** | **134 réussis** |
 
 ---
 
@@ -1520,3 +1522,89 @@ changements ; mise à jour de la base en ligne.
 | T3 | « Missions du jour » listait aussi les missions des semaines suivantes | Missions déjà commencées ou prévues ce jour |
 | T4 | Sur Vercel, un fichier d'une ancienne version était remplacé par la page d'accueil et gardé en cache un an | Réponse 404, et rechargement automatique de la page |
 | T5 | Planning : jours cliquables sur la moitié de la ligne seulement | Ligne entière |
+
+---
+
+## Module 13 — Documents des engins (branche `claude/documents-engins`)
+
+Premier module de la phase 2 (CDC §6, « Gestion documentaire »). Il est hors du
+périmètre de la phase 1 : le CDC (§12) prévoit un avenant chiffré à part. La
+branche part de `claude/finalisation-cdc`.
+
+### Ce qui a été livré
+
+- Onglet **Documents** de la fiche d'un engin : carte grise, assurance, visite
+  technique, autre ; numéro, organisme, dates, fichier joint.
+- Échéance obligatoire pour l'assurance et la visite technique.
+- Alerte 30 jours avant l'échéance, urgente une fois celle-ci passée. Un document
+  renouvelé n'alerte plus, ni un engin retiré du parc.
+- Fichiers en base (table à part, migration `V5`) : le disque de Render est
+  recréé à chaque déploiement, et la sauvegarde les emporte.
+- Fichier de 5 Mo au plus, PDF, JPEG ou PNG, reconnu à son contenu et non à son
+  nom. Toujours servi en téléchargement.
+- Administrateur et chef de projet saisissent, la direction consulte, l'opérateur
+  n'y a pas accès. Ajouts et suppressions sont au journal.
+
+Un document expiré alerte mais **n'empêche pas** l'engin de partir : choix à
+confirmer avec le client.
+
+### Tests et recette
+
+278 tests API (12 nouveaux, migrations PostgreSQL comprises) et 126 tests
+interface (4 nouveaux), tous réussis.
+
+Recette dans Chromium, sur PostgreSQL 16 et derrière nginx avec la configuration
+et les en-têtes de production :
+
+| Essai | Résultat |
+|---|---|
+| Assurance expirée, puis renouvelée | « Expiré » puis « Remplacé » ; l'alerte disparaît |
+| PDF de 4,5 Mo envoyé puis retéléchargé | Identique à l'octet près |
+| Page HTML renommée en `.pdf` | Refusée, le formulaire reste ouvert |
+| Visite technique sans échéance | Refusée |
+| Direction générale | Consulte et télécharge, aucun bouton d'action |
+| Écran de 375 px | Pas de débordement de la page ; le tableau défile |
+
+nginx limitait les envois à 1 Mo par défaut : `client_max_body_size` passe à 6 Mo.
+
+---
+
+## Module 14 — Doublons, incidents, entretiens, locations (branche `claude/phase-2`)
+
+Suite de la phase 2 (CDC §6). La branche contient aussi le module 13.
+
+### Doublons
+
+| Cas | Règle |
+|---|---|
+| Marque, prestataire, chantier, client écrits de plusieurs façons | Une seule orthographe ; `V6` réunit aussi l'existant |
+| Plaque ou code ne différant que par un espace ou un tiret | Refusé |
+| Opérateur : matricule, email, ou nom et téléphone déjà connus | Refusé |
+| Plein ou dépense identique, même facture | Signalé, accepté si confirmé |
+| Réparation comptée à l'atelier et en dépense (7 jours d'écart au plus) | Signalé, accepté si confirmé |
+| Intervention ou document identique | Refusé |
+| Deux contrôles critiques avant réparation | Une seule intervention, complétée |
+
+### Ce qui a été livré
+
+- **Incidents** : signalés par l'opérateur en mission ou par le bureau. La clôture
+  de l'intervention règle l'incident, son annulation le rouvre.
+- **Entretiens programmés** en kilomètres ou en heures moteur : une seule
+  intervention ouverte par échéance, sans immobiliser l'engin.
+- **Locations** des engins externes selon l'usage réel. Le relevé est une dépense
+  « Location » ; deux relevés d'un engin ne peuvent pas se chevaucher.
+
+Corrigé au passage : annuler une intervention pendant une mission rendait l'engin
+« disponible ».
+
+### Tests et recette
+
+300 tests API (22 nouveaux, migrations PostgreSQL comprises) et 134 tests
+interface (8 nouveaux), tous réussis. Recette dans Chromium, sur PostgreSQL 16 et
+derrière nginx : entretien échu, incident jusqu'à sa clôture, doublons signalés
+puis confirmés, relevé de location, consultation par la direction, écran de 375 px.
+
+### Hors de ce module
+
+Suivi GPS (boîtiers et fournisseur à choisir), application mobile hors connexion,
+envoi programmé des rapports.

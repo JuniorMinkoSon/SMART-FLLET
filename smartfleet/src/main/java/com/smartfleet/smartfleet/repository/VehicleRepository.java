@@ -10,17 +10,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, String> {
     Optional<Vehicle> findByCode(String code);
     Optional<Vehicle> findByLicensePlate(String licensePlate);
 
-    /**
-     * Recherche insensible à la casse, pour le contrôle d'unicité.
-     *
-     * Une liste plutôt qu'un Optional : des saisies antérieures ne différant
-     * que par la casse peuvent coexister, et un Optional lèverait une erreur au
-     * lieu de signaler le doublon.
-     */
-    List<Vehicle> findAllByCodeIgnoreCase(String code);
-
-    List<Vehicle> findAllByLicensePlateIgnoreCase(String licensePlate);
-
     /** Engins du parc d'un statut donné, hors engins retirés. */
     List<Vehicle> findByStatusAndArchivedAtIsNull(VehicleStatus status);
 

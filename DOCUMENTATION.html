@@ -111,6 +111,20 @@ serveur ; l’interface les annonce avant l’envoi.</p>
 <tr><td><code>DELETE</code></td><td><code>/api/users/{id}</code></td><td>Administrateur</td></tr>
 <tr><td><code>PUT</code></td><td><code>/api/users/{id}/status</code></td><td>Administrateur</td></tr>
 <tr><td><code>PUT</code></td><td><code>/api/users/{id}/password</code></td><td>Administrateur</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/incidents</code></td><td>Administrateur, Chef de projet, Opérateur</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/incidents</code></td><td>Administrateur, Chef de projet, Direction</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/incidents/me</code></td><td>Opérateur</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/incidents/{id}/workshop</code></td><td>Administrateur, Chef de projet</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/incidents/{id}/resolve</code></td><td>Administrateur, Chef de projet</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/maintenance-plans</code></td><td>Administrateur, Chef de projet, Direction</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/maintenance-plans</code></td><td>Administrateur, Chef de projet</td></tr>
+<tr><td><code>DELETE</code></td><td><code>/api/maintenance-plans/{id}</code></td><td>Administrateur, Chef de projet</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/rentals?from&amp;to</code></td><td>Administrateur, Chef de projet, Direction</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/rentals</code></td><td>Administrateur, Chef de projet</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/vehicle-documents</code></td><td>Administrateur, Chef de projet</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/vehicle-documents</code></td><td>Administrateur, Chef de projet, Direction</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/vehicle-documents/{id}/file</code></td><td>Administrateur, Chef de projet, Direction</td></tr>
+<tr><td><code>DELETE</code></td><td><code>/api/vehicle-documents/{id}</code></td><td>Administrateur, Chef de projet</td></tr>
 <tr><td><code>POST</code></td><td><code>/api/vehicles</code></td><td>Administrateur, Chef de projet</td></tr>
 <tr><td><code>GET</code></td><td><code>/api/vehicles</code></td><td>Administrateur, Chef de projet, Opérateur, Direction</td></tr>
 <tr><td><code>GET</code></td><td><code>/api/vehicles/available</code></td><td>Administrateur, Chef de projet, Opérateur, Direction</td></tr>
@@ -123,7 +137,7 @@ serveur ; l’interface les annonce avant l’envoi.</p>
 
 <h2>Modifier le schéma</h2>
 <p>Toute modification d’entité demande une nouvelle migration
-<code>V5__description.sql</code> et suivantes dans
+<code>V7__description.sql</code> et suivantes dans
 <code>smartfleet/src/main/resources/db/migration/postgresql</code>. Une migration déjà
 jouée ne se modifie jamais. <code>PostgresSchemaMigrationTest</code> vérifie que les
 migrations et les entités concordent.</p>

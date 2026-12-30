@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
 import { EmptyState, Modal, Pill } from '@/components/ui'
 import type { PillTone } from '@/components/ui'
+import { IncidentsPanel } from '@/components/fleet/IncidentsPanel'
+import { MaintenancePlans } from '@/components/fleet/MaintenancePlans'
 import { formatDate, formatNumber } from '@/utils/format'
+import { isPossibleDuplicate } from '@/utils/duplicates'
 import type { Maintenance as MaintenanceRecord, MaintenanceStatus, MaintenanceType } from '@/types'
 import { Plus, AlertTriangle } from 'lucide-react'
 
@@ -68,6 +71,8 @@ export function Maintenance() {
         </button>
       </div>
 
+      <IncidentsPanel />
+
       <div className="section">
         <h3 style={{ marginBottom: 12 }}>
           Interventions en cours ({ongoing.length})
@@ -98,13 +103,19 @@ export function Maintenance() {
               <Pill tone={STATUS_TONE[m.status]}>{STATUS_LABELS[m.status]}</Pill>
             </div>
 
-            <p style={{ margin: '8px 0 12px' }}>{m.description}</p>
+            <p style={{ margin: '8px 0 12px', whiteSpace: 'pre-line' }}>{m.description}</p>
 
             {/* Une intervention née d'un contrôle porte la trace du défaut :
                 sans elle, on saurait qu'un engin est réparé mais plus pourquoi. */}
             {m.inspectionId && (
               <p className="muted small" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <AlertTriangle size={14} /> Ouverte à la suite d'un contrôle critique
+              </p>
+            )}
+
+            {m.planId && m.status === 'PLANIFIEE' && (
+              <p className="muted small">
+                Échéance atteinte au compteur. L'engin reste utilisable jusqu'à son entrée à l'atelier.
               </p>
             )}
 
@@ -147,6 +158,8 @@ export function Maintenance() {
           </div>
         ))}
       </div>
+
+      <MaintenancePlans />
 
       <div className="section">
         <div className="page-header" style={{ marginBottom: 12 }}>
@@ -199,13 +212,10 @@ export function Maintenance() {
       {showForm && (
         <ScheduleForm
           vehicles={vehicles}
-          busy={busy}
           onClose={() => setShowForm(false)}
           onSubmit={async (input) => {
-            setBusy(true)
-            const ok = await scheduleMaintenance(input)
-            setBusy(false)
-            if (ok) setShowForm(false)
+            await scheduleMaintenance(input)
+            setShowForm(false)
           }}
         />
       )}
@@ -213,13 +223,10 @@ export function Maintenance() {
       {closing && (
         <CompleteForm
           maintenance={closing}
-          busy={busy}
           onClose={() => setClosing(null)}
           onSubmit={async (input) => {
-            setBusy(true)
-            const ok = await completeMaintenance(closing.id, input)
-            setBusy(false)
-            if (ok) setClosing(null)
+            await completeMaintenance(closing.id, input)
+            setClosing(null)
           }}
         />
       )}
@@ -227,11 +234,35 @@ export function Maintenance() {
   )
 }
 
+/** Envoi d'un formulaire : le refus du serveur s'affiche dedans, qui reste ouvert. */
+function useSubmit() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [duplicate, setDuplicate] = useState(false)
+
+  const reset = () => {
+    setError(null)
+    setDuplicate(false)
+  }
+  const run = async (send: () => Promise<void>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await send()
+    } catch (err) {
+      setDuplicate(isPossibleDuplicate(err))
+      setError(err instanceof Error ? err.message : 'Enregistrement impossible.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, error, duplicate, reset, run }
+}
+
 function ScheduleForm({
-  vehicles, busy, onClose, onSubmit,
+  vehicles, onClose, onSubmit,
 }: {
   vehicles: { id: string; code: string; name: string }[]
-  busy: boolean
   onClose: () => void
   onSubmit: (input: {
     vehicleId: string
@@ -239,13 +270,14 @@ function ScheduleForm({
     description: string
     scheduledDate?: string
     provider?: string
-  }) => void
+  }) => Promise<void>
 }) {
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? '')
   const [type, setType] = useState<MaintenanceType>('PREVENTIVE')
   const [description, setDescription] = useState('')
   const [scheduledDate, setScheduledDate] = useState('')
   const [provider, setProvider] = useState('')
+  const { busy, error, run } = useSubmit()
 
   const canSubmit = vehicleId && description.trim().length > 0
 
@@ -304,19 +336,26 @@ function ScheduleForm({
         />
       </div>
 
+      {error && (
+        <div className="form-feedback is-error" role="alert">
+          <AlertTriangle size={18} />
+          <span>{error}</span>
+        </div>
+      )}
+
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Annuler</button>
         <button
           type="button"
           className="btn btn-primary"
           disabled={!canSubmit || busy}
-          onClick={() => onSubmit({
+          onClick={() => run(() => onSubmit({
             vehicleId,
             type,
             description: description.trim(),
             scheduledDate: scheduledDate || undefined,
             provider: provider.trim() || undefined,
-          })}
+          }))}
         >
           {busy ? 'Enregistrement…' : 'Planifier'}
         </button>
@@ -326,22 +365,23 @@ function ScheduleForm({
 }
 
 function CompleteForm({
-  maintenance, busy, onClose, onSubmit,
+  maintenance, onClose, onSubmit,
 }: {
   maintenance: MaintenanceRecord
-  busy: boolean
   onClose: () => void
   onSubmit: (input: {
     cost: number
     provider?: string
     notes?: string
     resultingCondition?: 'BON' | 'MOYEN' | 'MAUVAIS'
-  }) => void
+    confirmDuplicate?: boolean
+  }) => Promise<void>
 }) {
   const [cost, setCost] = useState('')
   const [provider, setProvider] = useState(maintenance.provider ?? '')
   const [notes, setNotes] = useState('')
   const [condition, setCondition] = useState<'BON' | 'MOYEN' | 'MAUVAIS'>('BON')
+  const { busy, error, duplicate, reset, run } = useSubmit()
 
   const parsedCost = Number(cost)
   const costValid = cost.trim() !== '' && Number.isFinite(parsedCost) && parsedCost >= 0
@@ -357,7 +397,10 @@ function CompleteForm({
           type="number"
           min={0}
           value={cost}
-          onChange={(e) => setCost(e.target.value)}
+          onChange={(e) => {
+            reset()
+            setCost(e.target.value)
+          }}
           placeholder="420000"
         />
         {/* Le coût conditionne la clôture : sans lui, l'intervention
@@ -394,20 +437,28 @@ function CompleteForm({
         />
       </div>
 
+      {error && (
+        <div className="form-feedback is-error" role="alert">
+          <AlertTriangle size={18} />
+          <span>{error}</span>
+        </div>
+      )}
+
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Annuler</button>
         <button
           type="button"
           className="btn btn-primary"
           disabled={!costValid || busy}
-          onClick={() => onSubmit({
+          onClick={() => run(() => onSubmit({
             cost: parsedCost,
             provider: provider.trim() || undefined,
             notes: notes.trim() || undefined,
             resultingCondition: condition,
-          })}
+            confirmDuplicate: duplicate,
+          }))}
         >
-          {busy ? 'Clôture…' : 'Clôturer'}
+          {busy ? 'Clôture…' : duplicate ? 'Clôturer quand même' : 'Clôturer'}
         </button>
       </div>
     </Modal>

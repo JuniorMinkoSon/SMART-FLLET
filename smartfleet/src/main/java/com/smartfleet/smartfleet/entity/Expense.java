@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
     @Index(name = "idx_expenses_vehicle", columnList = "vehicle_id"),
     @Index(name = "idx_expenses_mission", columnList = "mission_id"),
     @Index(name = "idx_expenses_date", columnList = "expense_date"),
-})
+}, uniqueConstraints = @UniqueConstraint(name = "uk_expenses_rental", columnNames = {"vehicle_id", "rental_from"}))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -56,6 +56,19 @@ public class Expense {
     /** Numéro de facture ou de reçu. */
     @Column(length = 100)
     private String reference;
+
+    /**
+     * Relevé de location d'un engin externe : période couverte (bornes
+     * incluses) et jours ou heures facturés. Absents pour une autre dépense.
+     */
+    @Column(name = "rental_from")
+    private LocalDate rentalFrom;
+
+    @Column(name = "rental_to")
+    private LocalDate rentalTo;
+
+    @Column(name = "rental_quantity")
+    private Integer rentalQuantity;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "created_by")

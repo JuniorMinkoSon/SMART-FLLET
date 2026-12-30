@@ -264,6 +264,8 @@ export interface ExpenseInput {
   amount: string
   date: string
   reference: string
+  /** Saisie maintenue malgré un doublon signalé. */
+  confirmDuplicate?: boolean
 }
 
 /** Saisie d'un ravitaillement, telle que tapée. */
@@ -274,6 +276,7 @@ export interface FuelInput {
   station: string
   km: string
   date: string
+  confirmDuplicate?: boolean
 }
 
 export type AlertSeverity = 'urgent' | 'attention' | 'info'
@@ -327,6 +330,8 @@ export interface Maintenance {
   vehicleCode: string
   /** Contrôle à l'origine de l'intervention, s'il y en a un. */
   inspectionId?: string
+  /** Entretien programmé à l'origine de l'intervention. */
+  planId?: string
   type: MaintenanceType
   status: MaintenanceStatus
   description: string

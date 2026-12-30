@@ -53,6 +53,12 @@ Dans **Frais**, tant que votre mission est ouverte :
 Gardez le reçu. En cas d'erreur, seul votre chef de projet peut supprimer une
 saisie.
 
+### Signaler un incident
+
+Panne, accident ou vol pendant la mission : **Accueil → SIGNALER UN INCIDENT**.
+Décrivez ce qui s'est passé et cochez la case si l'engin ne peut plus travailler.
+Votre chef de projet reçoit une alerte. La suite donnée s'affiche au même endroit.
+
 ### Rentrer de mission
 
 1. **Accueil → ENREGISTRER LE RETOUR**.
@@ -103,8 +109,28 @@ signalés :
   réunit ses missions, ses pleins, ses dépenses et son coût cumulé.
 - Un engin vendu ou rendu se **retire du parc** depuis sa fiche : son historique
   reste.
+- **Documents** (onglet de la fiche d'un engin) : carte grise, assurance, visite
+  technique ou autre, avec le fichier scanné (PDF, JPEG ou PNG, 5 Mo maximum).
+  Une alerte prévient 30 jours avant l'échéance. Pour un renouvellement, ajoutez
+  le nouveau document sans supprimer l'ancien : il passe en « Remplacé » et
+  n'alerte plus.
 - **Atelier** : planifiez une intervention, puis clôturez-la avec son coût réel
   et l'état de l'engin.
+
+- **Incidents** (dans l'Atelier) : envoyez l'engin à l'atelier, ou réglez
+  l'incident sans réparation. Envoyé à l'atelier, il se règle tout seul à la
+  clôture de l'intervention.
+- **Entretiens programmés** (dans l'Atelier) : une vidange tous les 10 000 km ou
+  toutes les 250 heures, par exemple. L'intervention s'ouvre seule au retour de
+  mission qui atteint l'échéance. L'engin reste utilisable jusqu'à son entrée à
+  l'atelier.
+
+### Éviter les doublons
+
+- **Marque, prestataire, chantier, client** : choisissez dans la liste proposée.
+  Une variante (« cat », « CATERPILLAR ») reprend l'orthographe déjà connue.
+- **Plein, dépense ou réparation déjà saisis** : un message le signale. S'il
+  s'agit bien d'une autre opération, cliquez sur **Enregistrer quand même**.
 
 ### Gérer les opérateurs
 
@@ -118,6 +144,9 @@ transmettez-le.
 - **Carburant** : pleins et consommation réelle de chaque engin, en L/100 km ou
   en L/h. Elle se calcule sur les missions terminées qui ont au moins un plein.
 - **Dépenses** : toutes les autres dépenses, par engin, type et période.
+- **Locations** : ce qui est dû pour chaque engin externe, selon ses jours ou ses
+  heures d'usage. **Enregistrer** crée la dépense : ne la ressaisissez pas. Pour
+  corriger, supprimez cette dépense puis enregistrez de nouveau.
 - La fiche d'une mission compare le coût réel au budget.
 - **Rapports** : coûts par engin, par chantier et par période, à exporter en CSV
   (Excel) ou à imprimer en PDF.
@@ -136,6 +165,9 @@ d'elles-mêmes une fois la cause réglée.
 | Carburant faible (30 % ou moins) | Prévoir un plein |
 | Engin en maintenance, hors service ou en mauvais état | Atelier |
 | Fin de location (15 jours avant) | Prolonger le contrat ou rendre l'engin |
+| Document à renouveler (30 jours avant) ou expiré | Renouveler, puis ajouter le nouveau document sur la fiche de l'engin |
+| Incident à traiter | Atelier, section Incidents |
+| Entretien bientôt dû ou à faire | Atelier : faire entrer l'engin, puis clôturer |
 | Permis bientôt expiré (30 jours avant) | Demander le renouvellement |
 
 ---
@@ -143,7 +175,7 @@ d'elles-mêmes une fois la cause réglée.
 ## Direction générale
 
 Ce profil consulte sans rien modifier : tableau de bord, alertes, rapports,
-missions, planning, flotte, carburant et dépenses. **Rapports** donne les coûts
+missions, planning, flotte et documents des engins, carburant et dépenses. **Rapports** donne les coûts
 par engin, par chantier et par période, avec export CSV et impression.
 
 ---

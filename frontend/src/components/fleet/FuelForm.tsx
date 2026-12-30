@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import type { FuelInput, Mission, Vehicle } from '@/types'
+import { isPossibleDuplicate } from '@/utils/duplicates'
 import { todayIso } from '@/utils/expenses'
 import { validateFuel } from '@/utils/fuel'
 
@@ -27,9 +28,12 @@ export function FuelForm({
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Doublon signalé par le serveur : le prochain envoi le confirme. */
+  const [duplicate, setDuplicate] = useState(false)
 
   const set = (key: keyof FuelInput, value: string) => {
     setError(null)
+    setDuplicate(false)
     setForm((f) => ({ ...f, [key]: value }))
   }
 
@@ -48,8 +52,9 @@ export function FuelForm({
     setSaving(true)
     setError(null)
     try {
-      await onSubmit(form)
+      await onSubmit({ ...form, confirmDuplicate: duplicate })
     } catch (err) {
+      setDuplicate(isPossibleDuplicate(err))
       setError(err instanceof Error ? err.message : 'Enregistrement impossible.')
     } finally {
       setSaving(false)
@@ -120,7 +125,7 @@ export function FuelForm({
           Annuler
         </button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Enregistrement…' : 'Enregistrer le plein'}
+          {saving ? 'Enregistrement…' : duplicate ? 'Enregistrer quand même' : 'Enregistrer le plein'}
         </button>
       </div>
     </form>

@@ -1,5 +1,10 @@
 package com.smartfleet.smartfleet.service;
 
+import com.smartfleet.smartfleet.repository.MaintenancePlanRepository;
+import com.smartfleet.smartfleet.repository.IncidentRepository;
+import com.smartfleet.smartfleet.entity.MaintenancePlan;
+import com.smartfleet.smartfleet.entity.IncidentStatus;
+import com.smartfleet.smartfleet.entity.Incident;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.repository.MaintenanceRepository;
@@ -35,6 +40,9 @@ public class MaintenanceService {
     private final MaintenanceRepository maintenanceRepository;
     private final VehicleRepository vehicleRepository;
     private final MissionRepository missionRepository;
+    private final MaintenancePlanRepository planRepository;
+    private final IncidentRepository incidentRepository;
+    private final DuplicateGuard duplicateGuard;
 
     /** Ouvre une intervention et retire le véhicule de l'exploitation. */
     public Maintenance schedule(
@@ -53,9 +61,18 @@ public class MaintenanceService {
                 "Décrivez l'intervention à réaliser.", 400);
         }
 
+        MaintenanceType kind = type == null ? MaintenanceType.PREVENTIVE : type;
+        maintenanceRepository.findByVehicle_IdAndStatusIn(vehicleId, BLOCKING).stream()
+            .filter(m -> m.getType() == kind && Labels.key(m.getDescription()).equals(Labels.key(description)))
+            .findFirst()
+            .ifPresent(m -> {
+                throw new BusinessException("MAINTENANCE_EXISTS",
+                    "Cette intervention est déjà ouverte pour l'engin " + vehicle.getCode() + ".", 409);
+            });
+
         Maintenance maintenance = Maintenance.builder()
             .vehicle(vehicle)
-            .type(type == null ? MaintenanceType.PREVENTIVE : type)
+            .type(kind)
             .status(MaintenanceStatus.PLANIFIEE)
             .description(description.trim())
             .scheduledDate(scheduledDate)
@@ -86,9 +103,13 @@ public class MaintenanceService {
                 "Seule une intervention planifiée peut être démarrée.", 409);
         }
 
+        Vehicle vehicle = m.getVehicle();
+        if (vehicle.getStatus() == VehicleStatus.EN_MISSION) {
+            throw new BusinessException("VEHICLE_ON_MISSION",
+                "L'engin " + vehicle.getCode() + " est en mission : il entrera à l'atelier à son retour.", 409);
+        }
         m.setStatus(MaintenanceStatus.EN_COURS);
 
-        Vehicle vehicle = m.getVehicle();
         vehicle.setStatus(VehicleStatus.MAINTENANCE);
         vehicleRepository.save(vehicle);
 
@@ -108,7 +129,8 @@ public class MaintenanceService {
         Integer cost,
         String provider,
         String notes,
-        VehicleCondition resultingCondition
+        VehicleCondition resultingCondition,
+        boolean confirmDuplicate
     ) {
         Maintenance m = find(maintenanceId);
 
@@ -125,6 +147,10 @@ public class MaintenanceService {
                 "Renseignez le coût réel de l'intervention.", 400);
         }
 
+        if (!confirmDuplicate) {
+            duplicateGuard.checkWorkshopCost(m, cost);
+        }
+
         m.setStatus(MaintenanceStatus.TERMINEE);
         m.setCompletedDate(LocalDate.now());
         m.setCost(cost);
@@ -134,6 +160,17 @@ public class MaintenanceService {
         m.setNotes(notes);
 
         Maintenance saved = maintenanceRepository.save(m);
+        if (m.getPlan() != null) {
+            // Le cycle suivant se compte à partir de l'entretien réellement fait.
+            MaintenancePlan plan = m.getPlan();
+            plan.markDone(m.getVehicle());
+            planRepository.save(plan);
+        }
+        // L'incident réparé se clôt avec l'intervention : rien à ressaisir.
+        for (Incident incident : incidentRepository.findByMaintenance_Id(maintenanceId)) {
+            incident.resolve("Réparé à l'atelier" + (notes == null || notes.isBlank() ? "" : " : " + notes.trim()));
+            incidentRepository.save(incident);
+        }
         releaseIfFree(m.getVehicle(), resultingCondition);
         return saved;
     }
@@ -150,6 +187,12 @@ public class MaintenanceService {
         m.setStatus(MaintenanceStatus.ANNULEE);
         Maintenance saved = maintenanceRepository.save(m);
 
+        // Sans réparation, l'incident n'est pas réglé : il revient au chef de projet.
+        for (Incident incident : incidentRepository.findByMaintenance_Id(maintenanceId)) {
+            incident.setStatus(IncidentStatus.SIGNALE);
+            incident.setMaintenance(null);
+            incidentRepository.save(incident);
+        }
         releaseIfFree(m.getVehicle(), null);
         return saved;
     }
@@ -160,6 +203,16 @@ public class MaintenanceService {
      * premier le rendrait affectable alors qu'il est encore à l'atelier.
      */
     private void releaseIfFree(Vehicle vehicle, VehicleCondition condition) {
+        if (vehicle.getStatus() != VehicleStatus.MAINTENANCE) {
+            // L'engin n'était pas à l'atelier (en mission, réservé, retiré) :
+            // le déclarer disponible effacerait son vrai statut.
+            if (condition != null) {
+                vehicle.setCondition(condition);
+                vehicleRepository.save(vehicle);
+            }
+            return;
+        }
+
         boolean stillBlocked = maintenanceRepository
             .findByVehicle_IdAndStatusIn(vehicle.getId(), BLOCKING)
             .stream()

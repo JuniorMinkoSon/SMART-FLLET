@@ -71,9 +71,18 @@ export function DriverMission() {
             </button>
           )}
           {mission.status === 'en_cours' && (
-            <button className="btn btn-primary btn-block btn-lg" onClick={() => navigate('/conducteur/retour')}>
+            <>
+              <button className="btn btn-primary btn-block btn-lg" onClick={() => navigate('/conducteur/retour')}>
               ENREGISTRER LE RETOUR
             </button>
+              <button
+                className="btn btn-secondary btn-block btn-lg"
+                style={{ marginTop: 12 }}
+                onClick={() => navigate('/conducteur/incident')}
+              >
+                SIGNALER UN INCIDENT
+              </button>
+            </>
           )}
         </>
       ) : (

@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CalendarDays,
+  KeyRound,
 } from 'lucide-react'
 
 /** Le choix de repli suit l'utilisateur d'une session à l'autre. */
@@ -74,6 +75,7 @@ const BASE_NAV: NavSection[] = [
       { to: '/conducteurs', label: 'Opérateurs', Icon: Users },
       { to: '/carburant', label: 'Carburant', Icon: Fuel },
       { to: '/depenses', label: 'Dépenses', Icon: BarChart3 },
+      { to: '/locations', label: 'Locations', Icon: KeyRound },
     ],
   },
 ]
@@ -106,6 +108,7 @@ const DG_NAV: NavSection[] = [
       { to: '/flotte', label: 'Flotte', Icon: Truck },
       { to: '/carburant', label: 'Carburant', Icon: Fuel },
       { to: '/depenses', label: 'Dépenses', Icon: BarChart3 },
+      { to: '/locations', label: 'Locations', Icon: KeyRound },
     ],
   },
   GESTION_SECTION,

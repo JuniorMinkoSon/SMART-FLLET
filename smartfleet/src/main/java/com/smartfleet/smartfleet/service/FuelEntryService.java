@@ -33,6 +33,7 @@ public class FuelEntryService {
     private final MissionRepository missionRepository;
     private final MissionService missionService;
     private final AuditService auditService;
+    private final DuplicateGuard duplicateGuard;
 
     public FuelEntry recordFuel(String missionId, CreateFuelEntryRequest request, String actorId) {
         Mission mission = missionRepository.findById(missionId)
@@ -47,7 +48,7 @@ public class FuelEntryService {
         }
         assertKmPlausible(request.getKm(), mission);
 
-        FuelEntry saved = fuelEntryRepository.save(FuelEntry.builder()
+        FuelEntry fuel = FuelEntry.builder()
             .mission(mission)
             .quantity(request.getQuantity())
             .cost(request.getCost())
@@ -55,7 +56,11 @@ public class FuelEntryService {
             .receiptUrl(request.getReceiptUrl())
             .fuelDate(date)
             .kmReading(request.getKm())
-            .build());
+            .build();
+        if (!Boolean.TRUE.equals(request.getConfirmDuplicate())) {
+            duplicateGuard.checkFuel(fuel);
+        }
+        FuelEntry saved = fuelEntryRepository.save(fuel);
 
         auditService.log(actorId, AuditEventType.FUEL_RECORDED, "Mission", missionId, describe(saved));
         return saved;

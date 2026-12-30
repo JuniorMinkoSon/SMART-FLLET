@@ -9,6 +9,10 @@ import java.util.Optional;
 public interface DriverRepository extends JpaRepository<Driver, String> {
     Optional<Driver> findByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByMatriculeIgnoreCase(String matricule);
+
     /**
      * Fiche rattachee a un compte.
      *

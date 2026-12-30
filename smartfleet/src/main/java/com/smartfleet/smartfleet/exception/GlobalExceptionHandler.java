@@ -173,6 +173,14 @@ public class GlobalExceptionHandler {
         return false;
     }
 
+    /** Fichier joint au-delà de la limite de application.yml. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge(Exception ex) {
+        ErrorResponse error = new ErrorResponse(
+            "FILE_TOO_LARGE", "Le fichier dépasse 5 Mo.", 413, LocalDateTime.now());
+        return ResponseEntity.status(413).body(error);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         // Trace cote serveur, message generique cote client (pas de fuite d'info).

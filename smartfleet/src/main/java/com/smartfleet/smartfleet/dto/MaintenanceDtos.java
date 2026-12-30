@@ -43,6 +43,9 @@ public final class MaintenanceDtos {
 
         /** État constaté par l'atelier au terme des travaux. */
         private VehicleCondition resultingCondition;
+
+        /** Saisie maintenue malgré un doublon signalé (voir DuplicateGuard). */
+        private boolean confirmDuplicate;
     }
 
     @Data
@@ -63,6 +66,8 @@ public final class MaintenanceDtos {
         private String provider;
         private Integer kmReading;
         private String notes;
+        /** Entretien programmé à l'origine de l'intervention. */
+        private String planId;
         private LocalDateTime createdAt;
 
         public static Response from(Maintenance m) {
@@ -82,6 +87,7 @@ public final class MaintenanceDtos {
                 .provider(m.getProvider())
                 .kmReading(m.getKmReading())
                 .notes(m.getNotes())
+                .planId(m.getPlan() != null ? m.getPlan().getId() : null)
                 .createdAt(m.getCreatedAt())
                 .build();
         }

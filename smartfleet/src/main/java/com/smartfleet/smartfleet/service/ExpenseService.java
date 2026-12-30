@@ -35,12 +35,13 @@ public class ExpenseService {
     private final MissionRepository missionRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final DuplicateGuard duplicateGuard;
 
     public Expense record(ExpenseDtos.CreateRequest request, String actorId) {
-        Mission mission = blankToNull(request.getMissionId()) == null ? null
+        Mission mission = Labels.clean(request.getMissionId()) == null ? null
             : missionRepository.findById(request.getMissionId())
                 .orElseThrow(() -> new BusinessException("MISSION_NOT_FOUND", "Mission non trouvée", 404));
-        Vehicle vehicle = resolveVehicle(blankToNull(request.getVehicleId()), mission);
+        Vehicle vehicle = resolveVehicle(Labels.clean(request.getVehicleId()), mission);
 
         if (mission != null && mission.getStatus() == MissionStatus.ANNULEE) {
             throw new BusinessException("INVALID_STATE",
@@ -51,16 +52,20 @@ public class ExpenseService {
                 "La date de la dépense ne peut pas être dans le futur.", 400);
         }
 
-        Expense saved = expenseRepository.save(Expense.builder()
+        Expense expense = Expense.builder()
             .vehicle(vehicle)
             .mission(mission)
             .category(request.getCategory())
             .label(request.getLabel().trim())
             .amount(request.getAmount())
             .expenseDate(request.getDate())
-            .reference(blankToNull(request.getReference()))
+            .reference(Labels.clean(request.getReference()))
             .createdBy(actorId == null ? null : userRepository.findById(actorId).orElse(null))
-            .build());
+            .build();
+        if (!Boolean.TRUE.equals(request.getConfirmDuplicate())) {
+            duplicateGuard.checkExpense(expense);
+        }
+        Expense saved = expenseRepository.save(expense);
 
         auditService.log(actorId, AuditEventType.EXPENSE_RECORDED, "Expense", saved.getId(),
             mission == null ? null : mission.getId(), describe(saved));
@@ -139,9 +144,5 @@ public class ExpenseService {
         return e.getLabel() + " — " + amount + " FCFA (" + e.getCategory() + ") sur "
             + e.getVehicle().getCode()
             + (e.getMission() == null ? "" : " / " + e.getMission().getCode());
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

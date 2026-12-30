@@ -1,5 +1,7 @@
 package com.smartfleet.smartfleet.service;
 
+import com.smartfleet.smartfleet.repository.MaintenancePlanRepository;
+import com.smartfleet.smartfleet.repository.IncidentRepository;
 import com.smartfleet.smartfleet.dto.ArchiveVehicleRequest;
 import com.smartfleet.smartfleet.dto.CreateVehicleRequest;
 import com.smartfleet.smartfleet.dto.UpdateVehicleRequest;
@@ -16,6 +18,7 @@ import com.smartfleet.smartfleet.repository.ExpenseRepository;
 import com.smartfleet.smartfleet.repository.InspectionRepository;
 import com.smartfleet.smartfleet.repository.MaintenanceRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
+import com.smartfleet.smartfleet.repository.VehicleDocumentRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -56,7 +59,11 @@ public class VehicleService {
     private final InspectionRepository inspectionRepository;
     private final MaintenanceRepository maintenanceRepository;
     private final ExpenseRepository expenseRepository;
+    private final VehicleDocumentRepository documentRepository;
     private final AuditService auditService;
+    private final ReferenceValues referenceValues;
+    private final IncidentRepository incidentRepository;
+    private final MaintenancePlanRepository planRepository;
 
     /* ================================================================== */
     /*  Lecture                                                           */
@@ -183,7 +190,7 @@ public class VehicleService {
         vehicle.setExitEngineHours(exitHours);
         vehicle.setCurrentKm(exitKm);
         vehicle.setEngineHours(exitHours);
-        vehicle.setArchiveReason(blankToNull(r.getReason()));
+        vehicle.setArchiveReason(Labels.clean(r.getReason()));
         vehicle.setArchivedAt(LocalDateTime.now());
         // Un engin retiré n'est plus affectable : le statut le dit aussi, pour
         // les écrans et requêtes qui filtrent sur lui plutôt que sur le retrait.
@@ -225,19 +232,25 @@ public class VehicleService {
         long inspections = inspectionRepository.countByVehicle_Id(id);
         long maintenances = maintenanceRepository.countByVehicle_Id(id);
         long expenses = expenseRepository.countByVehicle_Id(id);
+        long documents = documentRepository.countByVehicle_Id(id);
+        long incidents = incidentRepository.countByVehicle_Id(id);
 
-        if (missions + inspections + maintenances + expenses > 0) {
+        if (missions + inspections + maintenances + expenses + documents + incidents > 0) {
             List<String> parts = new ArrayList<>();
             if (missions > 0) parts.add(plural(missions, "mission", "missions"));
             if (inspections > 0) parts.add(plural(inspections, "contrôle", "contrôles"));
             if (maintenances > 0) parts.add(plural(maintenances, "intervention", "interventions"));
             if (expenses > 0) parts.add(plural(expenses, "dépense", "dépenses"));
+            if (documents > 0) parts.add(plural(documents, "document", "documents"));
+            if (incidents > 0) parts.add(plural(incidents, "incident", "incidents"));
             throw new BusinessException("VEHICLE_HAS_HISTORY",
                 "L'engin " + vehicle.getCode() + " a un historique (" + String.join(", ", parts)
                     + ") : retirez-le du parc pour le conserver dans les rapports.",
                 409);
         }
 
+        // Un entretien programmé jamais déclenché n'est pas un historique.
+        planRepository.deleteAll(planRepository.findByVehicle_Id(id));
         vehicleRepository.delete(vehicle);
         auditService.log(actorId, AuditEventType.VEHICLE_DELETED, "Vehicle", id,
             "Engin " + vehicle.getCode() + " (" + vehicle.getLicensePlate() + ") supprimé");
@@ -256,10 +269,10 @@ public class VehicleService {
      */
     private void applyDetails(Vehicle vehicle, UpdateVehicleRequest r) {
         vehicle.setType(r.getType().trim());
-        vehicle.setName(blankToNull(r.getName()));
-        vehicle.setBrand(blankToNull(r.getBrand()));
-        vehicle.setModel(blankToNull(r.getModel()));
-        vehicle.setSite(blankToNull(r.getSite()));
+        vehicle.setName(Labels.clean(r.getName()));
+        vehicle.setBrand(referenceValues.brand(r.getBrand(), vehicle.getId()));
+        vehicle.setModel(Labels.clean(r.getModel()));
+        vehicle.setSite(referenceValues.site(r.getSite(), vehicle.getId()));
 
         Integer year = r.getManufactureYear();
         if (year != null && year > Year.now().getValue() + 1) {
@@ -289,7 +302,7 @@ public class VehicleService {
             return;
         }
 
-        String provider = blankToNull(r.getOwnerCompany());
+        String provider = referenceValues.provider(r.getOwnerCompany(), vehicle.getId());
         if (provider == null) {
             throw new BusinessException("VEHICLE_PROVIDER_REQUIRED",
                 "Un engin externe doit indiquer le prestataire qui le loue.", 400);
@@ -305,7 +318,7 @@ public class VehicleService {
         }
 
         vehicle.setOwnerCompany(provider);
-        vehicle.setContractReference(blankToNull(r.getContractReference()));
+        vehicle.setContractReference(Labels.clean(r.getContractReference()));
         vehicle.setContractStartDate(r.getContractStartDate());
         vehicle.setContractEndDate(r.getContractEndDate());
         vehicle.setRentalRate(r.getRentalRate());
@@ -324,7 +337,8 @@ public class VehicleService {
     }
 
     private void assertCodeFree(String code, String selfId) {
-        vehicleRepository.findAllByCodeIgnoreCase(code).stream()
+        vehicleRepository.findAll().stream()
+            .filter(v -> codeKey(v.getCode()).equals(codeKey(code)))
             .filter(v -> !v.getId().equals(selfId))
             .findFirst()
             .ifPresent(v -> {
@@ -334,7 +348,8 @@ public class VehicleService {
     }
 
     private void assertPlateFree(String plate, String selfId) {
-        vehicleRepository.findAllByLicensePlateIgnoreCase(plate).stream()
+        vehicleRepository.findAll().stream()
+            .filter(v -> Labels.key(v.getLicensePlate()).equals(Labels.key(plate)))
             .filter(v -> !v.getId().equals(selfId))
             .findFirst()
             .ifPresent(v -> {
@@ -365,6 +380,11 @@ public class VehicleService {
         return reading;
     }
 
+    /** « P-011 », « P 011 » et « P_011 » sont le même code. */
+    private static String codeKey(String code) {
+        return normalizeCode(code).replaceAll("[\\s_-]+", "-");
+    }
+
     /** Codes d'inventaire en majuscules : « p-011 » et « P-011 » désignent le même engin. */
     static String normalizeCode(String code) {
         return code.trim().toUpperCase(Locale.ROOT);
@@ -375,9 +395,6 @@ public class VehicleService {
         return plate.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 
     private static String plural(long n, String one, String many) {
         return n + " " + (n > 1 ? many : one);

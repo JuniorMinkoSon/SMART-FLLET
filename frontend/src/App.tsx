@@ -23,6 +23,7 @@ const Maintenance = lazy(() => import('@/pages/gestion/Maintenance').then((m) =>
 const Conducteurs = lazy(() => import('@/pages/gestion/Conducteurs').then((m) => ({ default: m.Conducteurs })))
 const Carburant = lazy(() => import('@/pages/gestion/Carburant').then((m) => ({ default: m.Carburant })))
 const Depenses = lazy(() => import('@/pages/gestion/Depenses').then((m) => ({ default: m.Depenses })))
+const Locations = lazy(() => import('@/pages/gestion/Locations').then((m) => ({ default: m.Locations })))
 const Alertes = lazy(() => import('@/pages/gestion/Alertes').then((m) => ({ default: m.Alertes })))
 const Rapports = lazy(() => import('@/pages/gestion/Rapports').then((m) => ({ default: m.Rapports })))
 const Utilisateurs = lazy(() => import('@/pages/gestion/Utilisateurs').then((m) => ({ default: m.Utilisateurs })))
@@ -30,6 +31,7 @@ const Parametres = lazy(() => import('@/pages/gestion/Parametres').then((m) => (
 const DriverHome = lazy(() => import('@/pages/conducteur/DriverHome').then((m) => ({ default: m.DriverHome })))
 const DriverMission = lazy(() => import('@/pages/conducteur/DriverMission').then((m) => ({ default: m.DriverMission })))
 const DriverFrais = lazy(() => import('@/pages/conducteur/DriverFrais').then((m) => ({ default: m.DriverFrais })))
+const DriverIncident = lazy(() => import('@/pages/conducteur/DriverIncident').then((m) => ({ default: m.DriverIncident })))
 const DriverEngin = lazy(() => import('@/pages/conducteur/DriverEngin').then((m) => ({ default: m.DriverEngin })))
 const DriverProfil = lazy(() => import('@/pages/conducteur/DriverProfil').then((m) => ({ default: m.DriverProfil })))
 const DriverHistorique = lazy(() => import('@/pages/conducteur/DriverHistorique').then((m) => ({ default: m.DriverHistorique })))
@@ -95,6 +97,7 @@ export function App() {
           <Route path="/conducteurs" element={<Managed title="Opérateurs"><Conducteurs /></Managed>} />
           <Route path="/carburant" element={<Managed title="Carburant" roles={OFFICE_ROLES}><Carburant /></Managed>} />
           <Route path="/depenses" element={<Managed title="Dépenses" roles={OFFICE_ROLES}><Depenses /></Managed>} />
+          <Route path="/locations" element={<Managed title="Locations" roles={OFFICE_ROLES}><Locations /></Managed>} />
           <Route path="/alertes" element={<Managed title="Alertes" roles={OFFICE_ROLES}><Alertes /></Managed>} />
           <Route path="/rapports" element={<Managed title="Rapports" roles={OFFICE_ROLES}><Rapports /></Managed>} />
           <Route
@@ -112,6 +115,7 @@ export function App() {
           <Route path="/conducteur" element={<DriverOnly><DriverHome /></DriverOnly>} />
           <Route path="/conducteur/mission" element={<DriverOnly><DriverMission /></DriverOnly>} />
           <Route path="/conducteur/frais" element={<DriverOnly><DriverFrais /></DriverOnly>} />
+          <Route path="/conducteur/incident" element={<DriverOnly><DriverIncident /></DriverOnly>} />
           <Route path="/conducteur/engin" element={<DriverOnly><DriverEngin /></DriverOnly>} />
           <Route path="/conducteur/depart" element={<DriverOnly><CounterForm mode="depart" /></DriverOnly>} />
           <Route path="/conducteur/retour" element={<DriverOnly><CounterForm mode="retour" /></DriverOnly>} />

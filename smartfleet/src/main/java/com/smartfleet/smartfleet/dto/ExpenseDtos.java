@@ -48,6 +48,9 @@ public final class ExpenseDtos {
 
         @Size(max = 100, message = "La référence dépasse 100 caractères")
         private String reference;
+
+        /** Saisie maintenue malgré un doublon signalé (voir DuplicateGuard). */
+        private Boolean confirmDuplicate;
     }
 
     @Data
@@ -65,6 +68,10 @@ public final class ExpenseDtos {
         private Long amount;
         private LocalDate date;
         private String reference;
+        /** Relevé de location : période et quantité facturées. */
+        private LocalDate rentalFrom;
+        private LocalDate rentalTo;
+        private Integer rentalQuantity;
         private String createdByName;
         private LocalDateTime createdAt;
 
@@ -80,6 +87,9 @@ public final class ExpenseDtos {
                 .amount(e.getAmount())
                 .date(e.getExpenseDate())
                 .reference(e.getReference())
+                .rentalFrom(e.getRentalFrom())
+                .rentalTo(e.getRentalTo())
+                .rentalQuantity(e.getRentalQuantity())
                 .createdByName(e.getCreatedBy() == null ? null : e.getCreatedBy().getName())
                 .createdAt(e.getCreatedAt())
                 .build();

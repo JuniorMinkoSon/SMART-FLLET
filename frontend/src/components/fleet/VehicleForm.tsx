@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react'
 import { VEHICLE_TYPES } from '@/data/vehicleTypes'
 import { CHARGE_BEARER_LABELS } from '@/types'
 import type { ChargeBearer, RentalRateUnit, VehicleInput, VehicleOwnership } from '@/types'
+import { Suggestions } from '@/components/fleet/Suggestions'
 import { validateVehicleInput } from './vehicleValidation'
 
 interface VehicleFormProps {
@@ -60,6 +61,7 @@ export function VehicleForm({ mode, initial, onSubmit, onCancel }: VehicleFormPr
 
   return (
     <form onSubmit={submit} noValidate>
+      <Suggestions />
       <Section title="Identification">
         <div className="form-row">
           <div className="field">
@@ -111,6 +113,7 @@ export function VehicleForm({ mode, initial, onSubmit, onCancel }: VehicleFormPr
             <label htmlFor="veh-brand">Marque</label>
             <input
               id="veh-brand"
+              list="known-brands"
               value={form.brand}
               onChange={(e) => set('brand', e.target.value)}
               placeholder="Caterpillar"
@@ -144,6 +147,7 @@ export function VehicleForm({ mode, initial, onSubmit, onCancel }: VehicleFormPr
             <label htmlFor="veh-site">Site / chantier actuel</label>
             <input
               id="veh-site"
+              list="known-sites"
               value={form.site}
               onChange={(e) => set('site', e.target.value)}
               placeholder="Chantier Bingerville"
@@ -232,6 +236,7 @@ export function VehicleForm({ mode, initial, onSubmit, onCancel }: VehicleFormPr
                 <label htmlFor="veh-owner">Prestataire *</label>
                 <input
                   id="veh-owner"
+                  list="known-providers"
                   value={form.ownerCompany}
                   onChange={(e) => set('ownerCompany', e.target.value)}
                   placeholder="Nom du loueur"
