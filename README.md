@@ -27,6 +27,12 @@ cd frontend && npm install && npm run dev   # interface sur :5173, /api relayé 
 ```
 
 Tests : `./mvnw test` dans `smartfleet/`, `npx vitest run` dans `frontend/`.
+Les tests de migration PostgreSQL démarrent une base jetable avec Docker ; sans
+Docker, ils sont ignorés.
+
+Schéma de la base : migrations Flyway dans
+`smartfleet/src/main/resources/db/migration/postgresql`. Toute modification
+d'entité demande une nouvelle migration (voir DEPLOIEMENT.md, « Points connus »).
 Résultats et recette module par module : [RAPPORT_TESTS.md](RAPPORT_TESTS.md).
 
 ## Comptes de démonstration

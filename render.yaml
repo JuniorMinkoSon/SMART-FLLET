@@ -67,13 +67,6 @@ services:
       - key: POSTGRES_URL_PARAMS
         value: "?sslmode=require"
 
-      # Le schema est construit par Hibernate, comme en developpement : c'est le
-      # comportement verifie de bout en bout. Les migrations Flyway existent
-      # mais ne sont pas encore activees — les activer sans les avoir jouees sur
-      # PostgreSQL echangerait un risque connu contre un risque non teste.
-      - key: JPA_DDL_AUTO
-        value: update
-
       # Origines autorisees a appeler l'API. Le motif couvre les deploiements de
       # previsualisation, qui portent un domaine different a chaque mise en
       # ligne. A restreindre au domaine definitif une fois celui-ci attribue.

@@ -93,8 +93,9 @@ de démonstration ne sont créés qu'au premier démarrage sur une base vide.
 
 ### Ce que fait le premier démarrage
 
-Hibernate construit le schéma (`JPA_DDL_AUTO=update`), puis `DataSeeder` insère
-le jeu de départ **uniquement si la table des utilisateurs est vide** :
+Flyway crée le schéma (migrations de `db/migration/postgresql`), Hibernate
+vérifie qu'il correspond aux entités, puis `DataSeeder` insère le jeu de départ
+**uniquement si la table des utilisateurs est vide** :
 
 | Compte | Mot de passe | Rôle |
 |---|---|---|
@@ -240,8 +241,8 @@ git pull
 docker compose up -d --build
 ```
 
-Les données restent dans le volume. Le schéma est mis à jour par Hibernate au
-démarrage de l'API (voir « Points connus »).
+Les données restent dans le volume. Au démarrage, Flyway applique les
+migrations nouvelles, s'il y en a (voir « Points connus »).
 
 ### HTTPS
 
@@ -275,25 +276,40 @@ surveiller avant longtemps. Les conditions d'un hébergeur gratuit peuvent
 évoluer — c'est la raison d'être des variables `POSTGRES_*` : changer de
 fournisseur ne demande que quatre valeurs, pas une modification du code.
 
-**Flyway est désactivé, et le schéma n'est pas versionné.** C'est Hibernate qui
-construit et complète le schéma au démarrage (`JPA_DDL_AUTO=update`), en ligne
-comme avec Docker. Ce fonctionnement est vérifié de bout en bout sur
-PostgreSQL, mais une modification d'entité s'applique en silence à la base de
-production, et une colonne renommée ou supprimée n'est jamais nettoyée. Les
-scripts de `db/migration` (`V001` à `V007`) ont été écrits pour MySQL, ne sont
-joués nulle part et ne décrivent plus le schéma actuel : ils ne peuvent pas
-servir tels quels. Versionner le schéma PostgreSQL est le premier chantier
-avant une exploitation réelle.
+**Le schéma est versionné par Flyway.** Avec le profil `postgres` (Render,
+Docker), Flyway applique au démarrage les migrations de
+`smartfleet/src/main/resources/db/migration/postgresql`, puis Hibernate vérifie
+que les entités correspondent à la base (`ddl-auto: validate`). S'il manque une
+colonne, l'API refuse de démarrer, au lieu de modifier la base en silence.
+L'historique des migrations jouées est dans la table `flyway_schema_history`.
 
-**Mettre à jour une base déjà en service.** Une base créée par une version
-antérieure garde les listes de valeurs permises de cette version : rôles des
-comptes, types d'événements du journal. Le mode `update` ne les modifie pas, et
-la base refusait alors le rôle DG, la modification d'un engin ou la saisie
-d'une dépense. Au démarrage, l'API complète elle-même ces listes sur PostgreSQL
-et l'écrit au journal (`Contrainte users_role_check mise a jour : …`). Avant de
-fusionner dans `main` une version qui touche au schéma, sauvegarder la base en
-ligne (`pg_dump` avec l'adresse de connexion Neon, ou une branche de sauvegarde
-dans la console Neon), puis lire le journal de Render après le redéploiement.
+- **Première mise à jour d'une base existante.** Une base créée avant Flyway
+  (la base en ligne, créée par `main` ; une pile Docker du module 7) n'a pas
+  d'historique. Flyway l'inscrit en version 0, puis lui applique `V1`, écrite
+  pour l'amener au schéma actuel sans perdre de données : table des dépenses,
+  colonnes d'engin, valeurs permises (rôle DG, événements du journal). Le
+  journal de Render doit montrer
+  `Successfully baselined schema with version: 0`, puis
+  `Successfully applied 1 migration to schema "public", now at version v1`.
+  Sur une base neuve, seul ce second message apparaît, précédé de
+  « All configured schemas are empty… » : c'est normal.
+- **Avant de fusionner dans `main`** une version qui ajoute une migration,
+  sauvegarder la base en ligne : `pg_dump` avec l'adresse de connexion Neon, ou
+  une branche de sauvegarde dans la console Neon. Une migration en échec est
+  annulée (PostgreSQL l'exécute dans une transaction) et l'API ne démarre pas ;
+  Render garde alors la version précédente en ligne.
+- **Modifier une entité** (colonne, table, valeur d'énumération) demande une
+  nouvelle migration `V2__description.sql`, `V3__…`. Une migration déjà jouée
+  ne se modifie jamais : Flyway compare leur somme de contrôle et refuse de
+  démarrer. Pour une valeur ajoutée à une énumération, la migration réécrit sa
+  contrainte (`drop constraint` puis `add constraint … check (… in (…))`, sur
+  le modèle de `V1`).
+- **Contrôle automatique** : `PostgresSchemaMigrationTest` joue les migrations
+  sur un PostgreSQL jetable (Docker requis, sinon le test est ignoré) et compare
+  le résultat au schéma que décrivent les entités. Un oubli de migration le fait
+  échouer, y compris pour une simple valeur d'énumération.
+- La base H2 de développement reste construite par Hibernate
+  (`JPA_DDL_AUTO=update`), sans Flyway.
 
 **Le jeton d'authentification est un identifiant opaque**, pas un jeton signé :
 il est valide tant qu'il existe côté serveur et ne porte ni expiration ni

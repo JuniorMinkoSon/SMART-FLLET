@@ -16,9 +16,10 @@ plus bas, donnent le détail de chaque essai.
 ### En bref
 
 - Les sept modules de la fiche de mission sont livrés en sept pull requests
-  chaînées (#1 à #7) ; ce rapport arrive avec la #8. Aucune n'est encore
-  relue ni fusionnée.
-- **74 anomalies corrigées**, chacune vérifiée après correction par un test
+  chaînées (#1 à #7) ; ce rapport arrive avec la #8. Le versionnement du
+  schéma, demandé ensuite, forme le module 8 (#9). Aucune n'est encore relue
+  ni fusionnée.
+- **76 anomalies corrigées**, chacune vérifiée après correction par un test
   automatisé ou par la recette. Les plus graves :
   - double réservation d'un engin possible sous accès simultanés (S1) ;
   - interface opérateur vide, quelle que soit sa mission (C10) ;
@@ -27,13 +28,14 @@ plus bas, donnent le détail de chaque essai.
   - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15).
 - **Tests automatisés** : 80 → 212 côté API, 23 → 99 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
-  production.
+  production, et 4 de ses tests y vérifient les migrations à chaque exécution
+  (Docker requis).
 - **Déploiement** : la pile Docker est vérifiée de bout en bout sur ce poste.
   La version en ligne (API sur Render, interface sur Vercel) sert encore
   `main` de septembre : elle recevra les sept modules à la fusion des PR.
 - **Avant une mise en service réelle** : retirer les comptes de démonstration
-  de la base en ligne (O34), versionner le schéma (O24), ajouter l'écran
-  d'annulation et de réaffectation des missions (O19).
+  de la base en ligne (O34), ajouter l'écran d'annulation et de réaffectation
+  des missions (O19).
 
 ### Fiche de mission
 
@@ -55,14 +57,14 @@ plus bas, donnent le détail de chaque essai.
 
 | Livrable | État |
 |---|---|
-| PR revues | 8 PR ouvertes, chacune construite sur la précédente. Aucune relecture humaine à ce jour ; seul le robot Vercel a commenté, en construisant un aperçu de chaque PR (accès réservé aux membres du projet Vercel) |
+| PR revues | 9 PR ouvertes, chacune construite sur la précédente. Aucune relecture humaine à ce jour ; seul le robot Vercel a commenté, en construisant un aperçu de chaque PR (accès réservé aux membres du projet Vercel) |
 | RAPPORT_TESTS.md | Complet : cette synthèse et une section par module |
 | Version déployée | Pile Docker vérifiée sur ce poste (module 7). En ligne : l'API Render répond (après environ 60 s de réveil, formule gratuite), mais l'API et l'interface Vercel servent `main` de septembre, sans les sept modules |
 
 ### Fusionner les PR
 
 1. Relire puis fusionner dans l'ordre : #1 dans `main`, puis #2, et ainsi de
-   suite jusqu'à #8.
+   suite jusqu'à #9.
 2. Fusionner par « Create a merge commit ». « Squash » et « Rebase » recréent
    les commits : la PR suivante, qui contient encore les originaux, afficherait
    en double les changements déjà fusionnés.
@@ -72,9 +74,9 @@ plus bas, donnent le détail de chaque essai.
    la version en ligne n'aurait pas encore la correction I15 : la
    modification d'un engin y échouerait. Fusionner la série d'un trait, ou
    suspendre le déploiement automatique de Render le temps des fusions.
-5. Sauvegarder la base en ligne avant la première fusion. Après le
-   redéploiement, le journal de Render doit montrer deux lignes « Contrainte …
-   mise a jour » (DEPLOIEMENT.md, « Mettre à jour une base déjà en service »).
+5. Sauvegarder la base en ligne avant la première fusion. Après la fusion de
+   la #9, le journal de Render doit montrer que Flyway a inscrit la base en
+   version 0 puis appliqué la migration 1 (DEPLOIEMENT.md, « Points connus »).
 
 ### Couverture du cahier des charges (phase 1)
 
@@ -93,7 +95,7 @@ plus bas, donnent le détail de chaque essai.
 ### Points ouverts
 
 Levés pendant la mission : O1, O2, O3, O4 (décision : quatre rôles), O5, O8,
-O14, O15, O16, O22.
+O14, O15, O16, O22, et O24 au module 8.
 
 Nouveaux points de la revue finale :
 
@@ -108,7 +110,7 @@ Tous les points encore ouverts, par priorité :
 
 | Priorité | Points |
 |---|---|
-| Avant d'ouvrir l'application aux utilisateurs | **O34** comptes de démonstration ; **O24** schéma à versionner (Flyway) ; **O11** désactivation des comptes, suppression du dernier administrateur ; **O26** en-têtes de sécurité sur Vercel ; **O30** sauvegardes à planifier ; **O25** HTTPS, seulement pour un serveur à soi |
+| Avant d'ouvrir l'application aux utilisateurs | **O34** comptes de démonstration ; **O11** désactivation des comptes, suppression du dernier administrateur ; **O26** en-têtes de sécurité sur Vercel ; **O30** sauvegardes à planifier ; **O25** HTTPS, seulement pour un serveur à soi |
 | Fonctionnel, à planifier | **O19** (avec O7) annuler une mission, changer son opérateur ou son engin ; **O21** alerte de retour en retard ; **O13** dépense saisie par l'opérateur ; **O17** date d'un plein ; **O12** page d'accueil qui annonce des fonctions absentes ; **O33** guide d'utilisation |
 | Technique, sans urgence | **O6** taille du bundle ; **O9** changement d'API de départ et de retour ; **O10** compte DG du jeu d'essai ; **O18** export CSV du serveur inutilisé ; **O20** numérotation des missions ; **O23** réservation à la journée ; **O28** logo de 858 Ko ; **O29** niveau absent du journal ; **O31** journal du navigateur ; **O32** documentation technique obsolète |
 
@@ -123,7 +125,8 @@ Tous les points encore ouverts, par priorité :
 | 5 Rapports | #5 | 8 (P1-P8) | 185 → 190 | 73 → 87 |
 | 6 Anti-surbooking et mobile | #6 | 13 (S1-S13) | 190 → 206 | 87 → 98 |
 | 7 Déploiement | #7 | 16 (I1-I16) | 206 → 212 | 98 → 99 |
-| **Total** | | **74** | **212 réussis** | **99 réussis** |
+| 8 Schéma versionné | #9 | 2 (M1-M2) | 212 → 212 | 99 |
+| **Total** | | **76** | **212 réussis** | **99 réussis** |
 
 ---
 
@@ -1102,3 +1105,132 @@ Points levés :
 | O28 | Le logo pèse 858 Ko et se charge sur chaque page (icône de l'onglet) : lourd sur une connexion mobile | Le recompresser (quelques dizaines de Ko) |
 | O29 | Le format du journal de l'API omet le niveau : impossible de filtrer les erreurs | Ajouter `%level` au format |
 | O30 | Les sauvegardes ne sont pas planifiées automatiquement (procédure documentée) | Tâche planifiée à l'installation, copie hors du serveur |
+
+---
+
+## Module 8 — Schéma versionné (branche `feat/schema-versionne`)
+
+Branche construite sur celle du rapport final (PR #8). Lève le point O24.
+
+Jusqu'ici, Hibernate créait et complétait le schéma au démarrage (mode
+`update`), en ligne comme avec Docker. Il n'en restait aucune trace, et aucun
+retour arrière n'était possible. Une colonne supprimée du code restait en
+base, et les listes de valeurs permises n'étaient jamais mises à jour (I15,
+corrigée provisoirement au module 7). Les migrations `V001`-`V007`, écrites
+pour MySQL, n'étaient jouées nulle part.
+
+### Ce qui a été livré
+
+- **Flyway actif avec le profil `postgres`** (Render, Docker). Hibernate ne fait
+  plus que valider : si une entité ne correspond plus à la base, l'API refuse
+  de démarrer au lieu de modifier la base en silence.
+- **Migration `V1__schema_initial.sql`** : le schéma qu'Hibernate produit pour
+  les entités actuelles, écrit pour pouvoir être joué sur une base qui existe
+  déjà. Elle amène au même état les trois sortes de bases rencontrées :
+  - base vide ;
+  - base de la version en ligne, créée par `main` : il lui manque la table des
+    dépenses, 14 colonnes d'engin et des valeurs permises (rôle DG, six
+    événements du journal) ;
+  - base créée par Hibernate avec le code actuel (pile Docker du module 7).
+- **Base existante sans historique Flyway** : inscrite en version 0, puis elle
+  reçoit `V1`. Avec le réglage par défaut, `V1` aurait été sautée, et la
+  validation aurait échoué sur la base en ligne.
+- **Correctif provisoire de I15 retiré** : les valeurs permises appartiennent
+  maintenant aux migrations. La réponse d'erreur corrigée en I16 est gardée.
+- `JPA_DDL_AUTO` est retiré du compose et de `render.yaml` ; il ne règle plus
+  que la base H2 de développement.
+- **Migrations MySQL `V001`-`V007` supprimées** (l'historique git les garde).
+- **Documentation** :
+  - DEPLOIEMENT.md : fonctionnement, première mise à jour d'une base
+    existante, règle pour modifier une entité ;
+  - README ;
+  - `.env.example`.
+
+### Comment le schéma de référence a été établi
+
+1. Sur un PostgreSQL 16 jetable, l'API de `main` a créé une base avec son jeu
+   d'essai (comme la base en ligne), et l'API de cette branche une seconde
+   base.
+2. La comparaison des deux schémas (`pg_dump`) ne montre que des ajouts :
+   - la table des dépenses, avec ses index et ses clés ;
+   - 14 colonnes d'engin, toutes facultatives ;
+   - trois contraintes d'engin ;
+   - des valeurs dans deux listes permises.
+3. `V1`, jouée à la main sur une base vide, sur la base de `main` et sur une
+   copie de la base de la branche : les trois schémas obtenus sont identiques
+   à celui d'Hibernate.
+
+### Tests automatisés
+
+| Suite | Avant | Après | Résultat |
+|---|---|---|---|
+| Backend (`mvnw test`, Docker présent) | 212 | 212 | 212 réussis, 0 échec |
+| Frontend (`vitest run`) | 99 | 99 | aucun fichier de l'interface modifié |
+
+Le nombre de tests de l'API ne bouge pas : 6 tests du correctif provisoire de
+I15 sont retirés, 2 tests de la réponse d'erreur (I16) et 4 tests PostgreSQL
+sont ajoutés.
+
+**`PostgresSchemaMigrationTest`** (4 tests sur un PostgreSQL 16 lancé par
+Testcontainers ; sans Docker, la classe est ignorée) :
+
+- l'application démarre avec son vrai profil `postgres` : Flyway, validation,
+  puis le jeu d'essai (8 comptes, dont le DG) ;
+- la base vide migrée est identique au schéma que décrivent les entités :
+  colonnes (type, longueur, nullité), contraintes, index ;
+- **base de la version en ligne** (`db/legacy/main-2026-09.sql` : schéma de
+  `main` et son jeu d'essai, plus une mission clôturée avec son plein, ses
+  contrôles, une intervention et son journal) :
+  - même schéma après migration ;
+  - toutes les lignes conservées ;
+  - le rôle DG et l'événement `VEHICLE_UPDATED`, refusés avant, sont acceptés ;
+- **base créée par Hibernate** : adoptée, même schéma.
+
+Contre-épreuve : un rôle ajouté à l'énumération Java sans migration fait
+échouer 3 de ces tests, qui désignent la contrainte `users_role_check`. La
+validation d'Hibernate, elle, ne l'aurait pas vu.
+
+Pendant l'écriture des tests, un écart de nommage est apparu. Hibernate nomme
+les contraintes d'unicité `uk…` quand il modifie une base, mais laisse
+PostgreSQL les nommer `…_key` dans un script. Les bases en service portent les
+noms `uk…`, que la migration reprend ; le test compare ces contraintes par leur
+contenu.
+
+### Recette
+
+1. **Image Docker de l'API** : la première construction a échoué, hors du
+   code. Le conteneur de construction ne résolvait plus l'adresse de Maven
+   Central (`Name or service not known`) et les trois essais ont été épuisés ;
+   le troisième a duré environ 7 heures, le poste s'étant mis en veille.
+   Reconstruite ensuite : dépendances en 2 min 32.
+2. **Mise à jour de la base en ligne, rejouée** :
+   - base créée par l'API de `main` avec son jeu d'essai, sauvegardée ;
+   - API de cette branche lancée dessus, avec `JPA_DDL_AUTO=update` dans
+     l'environnement comme Render peut l'avoir gardé : sans effet ;
+   - Flyway inscrit la base en version 0 puis applique `V1` en 0,25 s ;
+     Hibernate valide sans rien modifier ;
+   - 7 comptes et 8 engins conservés ; compte DG créé, engin modifié, dépense
+     saisie puis supprimée ;
+   - second démarrage : « Schema "public" is up to date. No migration
+     necessary. »
+3. **Pile Docker sur un volume neuf** :
+   - les trois services sont « healthy » ;
+   - Flyway crée le schéma (migration 1 seule, sans version 0) ;
+   - jeu d'essai créé, compte DG compris ;
+   - connexion DG à travers nginx : 8 engins visibles.
+4. **Nettoyage** : pile, volume, base jetable et copie de `main` supprimés.
+
+### Anomalies corrigées
+
+| # | Anomalie | Correction |
+|---|---|---|
+| M1 | **Schéma non versionné** (O24) : Hibernate modifiait la base de production à chaque démarrage, sans trace ; une valeur ajoutée à une énumération y était refusée (I15) | Flyway et validation ; migration `V1` vérifiée sur les trois sortes de bases ; contrôle automatique des oublis de migration |
+| M2 | Flyway ne pouvait pas fonctionner sur PostgreSQL : depuis Flyway 10, chaque moteur demande son module (`flyway-database-postgresql`), absent du `pom.xml`. Activer Flyway tel quel aurait empêché l'API de démarrer | Module ajouté |
+
+Point levé : **O24**.
+
+### Points ouverts
+
+| # | Point | Suite prévue |
+|---|---|---|
+| O35 | La table des missions n'a pas d'index sur l'engin, l'opérateur ni les dates, que lit chaque contrôle de chevauchement. Sans effet au volume actuel | Migration `V2` le jour où le nombre de missions le demande |
