@@ -12,7 +12,6 @@ import java.util.List;
 
 public interface MissionRepository extends JpaRepository<Mission, String> {
 
-    List<Mission> findByDriver_Id(String driverId);
 
     List<Mission> findByStatus(MissionStatus status);
 

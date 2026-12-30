@@ -7,7 +7,6 @@ import {
   MissionStatus,
   VEHICLE_STATUS_LABELS,
   MISSION_STATUS_LABELS,
-  Driver,
 } from '@/types'
 
 /* -------------------------------------------------------------------------- */
@@ -46,25 +45,6 @@ export function StatusBadge({ status }: { status: VehicleStatus | string }) {
 export function MissionBadge({ status }: { status: MissionStatus | string }) {
   const label = MISSION_STATUS_LABELS[status as MissionStatus] ?? String(status)
   return <Pill tone={MISSION_TONES[status as MissionStatus] ?? 'neutral'}>{label}</Pill>
-}
-
-const DRIVER_STATUS_LABELS: Record<Driver['status'], string> = {
-  disponible: 'Disponible',
-  reserve: 'Réservé',
-  en_mission: 'En mission',
-  indisponible: 'Indisponible',
-}
-
-const DRIVER_TONES: Record<Driver['status'], PillTone> = {
-  disponible: 'success',
-  reserve: 'info',
-  en_mission: 'accent',
-  indisponible: 'neutral',
-}
-
-export function DriverBadge({ status }: { status: Driver['status'] | string }) {
-  const label = DRIVER_STATUS_LABELS[status as Driver['status']] ?? String(status)
-  return <Pill tone={DRIVER_TONES[status as Driver['status']] ?? 'neutral'}>{label}</Pill>
 }
 
 /* -------------------------------------------------------------------------- */

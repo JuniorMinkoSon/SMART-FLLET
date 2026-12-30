@@ -27,7 +27,8 @@ de projet ou à l'administrateur.
 ## Opérateur
 
 L'application s'utilise au téléphone, avec le menu du bas : **Accueil, Mission,
-Frais, Engin, Historique, Profil**. Une connexion Internet est nécessaire.
+Frais, Engin, Historique, Profil**. Sans réseau, voir
+[Travailler sans réseau](#travailler-sans-réseau).
 
 ### Partir en mission
 

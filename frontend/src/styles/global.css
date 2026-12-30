@@ -395,7 +395,6 @@ table.data-table {
   border-bottom: 1px solid var(--border);
 }
 .alert-item:last-child { border-bottom: none; }
-.alert-sev { font-size: 16px; line-height: 1.2; }
 
 /* ---------- Empty / Loading / Error ---------- */
 
@@ -484,19 +483,6 @@ table.data-table {
 .option-detail { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); }
 .nowrap { white-space: nowrap; }
 .option-detail.is-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-
-.checklist-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  margin-bottom: 10px;
-  font-weight: 600;
-}
-
-.checklist-item input { width: 18px; height: 18px; }
 
 .range-row { display: flex; align-items: center; gap: 12px; }
 .range-row input[type='range'] { padding: 0; }

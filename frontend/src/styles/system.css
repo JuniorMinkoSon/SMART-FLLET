@@ -525,15 +525,6 @@
 }
 
 /* Contour orange : l'action secondaire d'un parcours, pas une action neutre. */
-.btn-outline {
-  background: var(--bg-primary);
-  border-color: var(--accent);
-  color: var(--accent-dark);
-}
-
-.btn-outline:hover:not(:disabled) {
-  background: var(--accent-light);
-}
 
 .btn-ghost {
   background: transparent;

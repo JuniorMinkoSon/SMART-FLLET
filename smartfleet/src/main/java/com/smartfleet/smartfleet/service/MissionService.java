@@ -114,11 +114,6 @@ public class MissionService {
             .toList();
     }
 
-    @Transactional(readOnly = true)
-    public boolean isVehicleAvailable(String vehicleId, LocalDateTime start, LocalDateTime end) {
-        return missionRepository.findVehicleOverlaps(vehicleId, start, end, null).isEmpty();
-    }
-
     /** Engins affectables sur une periode donnee (alimente le wizard). */
     @Transactional(readOnly = true)
     public List<Vehicle> getAvailableVehicles(LocalDateTime start, LocalDateTime end) {
