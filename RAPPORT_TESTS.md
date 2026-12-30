@@ -10,18 +10,14 @@ LocaConnecté* (désigné ci-dessous « CDC »).
 
 ## Synthèse finale
 
-Bilan au 29 décembre 2026, modules 10 à 12 compris. Les sections par module,
-plus bas, donnent le détail de chaque essai.
+Bilan au 30 décembre 2026, modules 1 à 16 compris. Les sections par module, plus
+bas, donnent le détail de chaque essai ; elles décrivent l'état du projet à leur
+date.
 
 ### En bref
 
-- Les sept modules de la fiche de mission sont livrés en sept pull requests
-  chaînées (#1 à #7) ; ce rapport arrive avec la #8. Le versionnement du
-  schéma, demandé ensuite, forme le module 8 (#9) ; les comptes et la sécurité
-  avant ouverture, le module 9 (#10). Les points restés ouverts face au cahier
-  des charges sont traités par les modules 10 à 12, sur la branche
-  `claude/finalisation-cdc`, sans PR à ce jour. Rien n'est encore relu ni
-  fusionné.
+- La phase 1 du cahier des charges et les évolutions de la phase 2 (§6) sont
+  développées. Restent la recette avec Génie Sélect et la formation (§10).
 - **105 anomalies corrigées**, chacune vérifiée après correction par un test
   automatisé ou par la recette. Les plus graves :
   - double réservation d'un engin possible sous accès simultanés (S1) ;
@@ -31,13 +27,10 @@ plus bas, donnent le détail de chaque essai.
   - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15) ;
   - mots de passe du jeu d'essai proposés en un clic sur l'écran de connexion
     en ligne, et inscription ouverte à tous (K4, K5).
-- **Tests automatisés** : 80 → 300 côté API, 23 → 142 côté interface, tous
+- **Tests automatisés** : 80 → 319 côté API, 23 → 145 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
   production, et 4 de ses tests y vérifient les migrations à chaque exécution
   (Docker requis).
-- **Déploiement** : la pile Docker est vérifiée de bout en bout sur ce poste.
-  La version en ligne (API sur Render, interface sur Vercel) sert encore
-  `main` de septembre : elle recevra tous les modules à la fusion.
 - **Avant une mise en service réelle** : après la fusion, appliquer sur la base
   en ligne la procédure des comptes de démonstration (O34, DEPLOIEMENT.md) et
   y organiser la sauvegarde de la base Neon (O30).
@@ -62,31 +55,9 @@ plus bas, donnent le détail de chaque essai.
 
 | Livrable | État |
 |---|---|
-| PR revues | 10 PR ouvertes, chacune construite sur la précédente. Aucune relecture humaine à ce jour ; seul le robot Vercel a commenté, en construisant un aperçu de chaque PR (accès réservé aux membres du projet Vercel) |
+| Code | Modules 1 à 15 fusionnés dans `main` (PR #1 à #13) ; module 16 sur `claude/gps-rapports` |
 | RAPPORT_TESTS.md | Complet : cette synthèse et une section par module |
-| Version déployée | Pile Docker vérifiée sur ce poste (module 7). En ligne : l'API Render répond (après environ 60 s de réveil, formule gratuite), mais l'API et l'interface Vercel servent `main` de septembre, sans les neuf modules |
-
-### Fusionner les PR
-
-1. Relire puis fusionner dans l'ordre : #1 dans `main`, puis #2, et ainsi de
-   suite jusqu'à #10.
-2. Fusionner par « Create a merge commit ». « Squash » et « Rebase » recréent
-   les commits : la PR suivante, qui contient encore les originaux, afficherait
-   en double les changements déjà fusionnés.
-3. Supprimer la branche après chaque fusion : GitHub reporte alors la PR
-   suivante sur `main`.
-4. Render et Vercel redéploient `main` à chaque fusion. Entre la #1 et la #7,
-   la version en ligne n'aurait pas encore la correction I15 : la
-   modification d'un engin y échouerait. Fusionner la série d'un trait, ou
-   suspendre le déploiement automatique de Render le temps des fusions.
-5. Sauvegarder la base en ligne avant la première fusion. Après la fusion de
-   la #10, le journal de Render doit montrer que Flyway a inscrit la base en
-   version 0 puis appliqué les migrations 1 et 2 ; la branche
-   `claude/finalisation-cdc`, à fusionner ensuite, ajoute les 3 et 4
-   (DEPLOIEMENT.md, « Points connus »).
-6. Appliquer ensuite la procédure des comptes de démonstration (DEPLOIEMENT.md,
-   « Une base créée avec le jeu de départ ») : le journal de Render nomme les
-   comptes encore ouverts avec leur mot de passe public.
+| Version déployée | À faire une fois le projet recetté. Pile Docker vérifiée (module 7) |
 
 ### Couverture du cahier des charges (phase 1)
 
@@ -101,6 +72,17 @@ plus bas, donnent le détail de chaque essai.
 | §7.1 Hébergement et sauvegardes | Hébergement en place ; sauvegarde quotidienne automatique avec Docker (module 12) ; reste à organiser pour la base en ligne (O30) |
 | §7.2 Sécurité et accès | Comptes individuels, créés par l'administrateur (inscription libre fermée) ; quatre profils au lieu de trois, décidé avec le client ; désactivation des comptes, changement et réinitialisation des mots de passe ; sessions de 12 heures en base ; connexion suspendue après 5 échecs ; en-têtes de sécurité sur Vercel comme sur nginx ; HTTPS fourni par Render et Vercel |
 | §10 Livrables | Guide d'utilisation livré (GUIDE_UTILISATION.md) ; application en ligne à mettre à jour (fusion) |
+
+### Couverture de la phase 2 (§6)
+
+| Fonction | État |
+|---|---|
+| GPS : position, trajets, zone, temps d'arrêt | Fait (module 16) ; boîtiers à poser |
+| Documents avec alertes d'expiration | Fait (module 13) |
+| Incidents et maintenance préventive | Fait (module 14) |
+| Location des engins externes selon l'usage | Fait (module 14) |
+| Application utilisable sans réseau | Fait (module 15) |
+| Rapports programmés | Fait en Excel par mail (module 16) ; PDF à la demande depuis l'écran |
 
 ### Points ouverts
 
@@ -146,7 +128,8 @@ Tous les points encore ouverts, par priorité :
 | 13 Documents des engins (phase 2) | — | — | 266 → 278 | 122 → 126 |
 | 14 Doublons, incidents, entretiens, locations (phase 2) | — | — | 278 → 300 | 126 → 134 |
 | 15 Rapport de clôture et saisie hors connexion | — | — | 300 | 134 → 142 |
-| **Total** | | **105** | **300 réussis** | **142 réussis** |
+| 16 Suivi GPS et rapports par mail (phase 2) | — | — | 300 → 319 | 142 → 145 |
+| **Total** | | **105** | **319 réussis** | **145 réussis** |
 
 ---
 
@@ -1632,9 +1615,29 @@ Recette dans Chromium, réseau coupé, sur PostgreSQL 16 et nginx : application
 rouverte, départ, plein et retour saisis sans réseau, puis envoyés seuls au retour
 du réseau (mission en contrôle, un seul plein). Non essayé sur un vrai téléphone.
 
-### Reste du CDC §6
+---
 
-| Fonction | Ce qui manque |
+## Module 16 — Suivi GPS et rapports par mail (branche `claude/gps-rapports`)
+
+### Choix
+
+- **Traccar** reçoit les boîtiers : libre, gratuit, compatible avec la plupart des
+  marques. SmartFleet ne dépend d'aucun modèle.
+- **OpenStreetMap** pour la carte, sans compte ni clé.
+- **Un fichier Excel joint au mail**, chaque semaine ou chaque mois. Une période ne
+  part qu'une fois ; en cas de panne, l'envoi est repris l'heure suivante.
+- Trajets gardés 90 jours : ce sont aussi les déplacements des opérateurs.
+
+### Tests et recette
+
+319 tests API (19 nouveaux) et 145 tests interface (3 nouveaux), tous réussis,
+migration V7 comprise. Recette dans Chromium sur PostgreSQL 16 et nginx :
+
+| Essai | Résultat |
 |---|---|
-| Suivi GPS et télématique | Boîtiers et fournisseur, à choisir par le client |
-| Rapports envoyés automatiquement | Une adresse d'envoi et les destinataires |
+| Positions envoyées à un vrai serveur Traccar, au format de l'application Traccar Client | OK : boîtier proposé, rattaché, trajet, distance et temps d'arrêt affichés |
+| Sortie de la zone autorisée | OK : engin en rouge, alerte urgente |
+| Envoi du rapport vers une messagerie de test | OK : mail reçu, classeur de 4 feuilles lisible |
+
+Non essayé : un vrai boîtier, un vrai compte de messagerie, et les images de la carte
+OpenStreetMap, inaccessibles depuis le poste de recette.

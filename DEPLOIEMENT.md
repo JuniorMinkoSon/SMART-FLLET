@@ -260,6 +260,21 @@ docker compose ps
 
 Puis le parcours de la partie 5, à l'adresse du serveur.
 
+### Rapports par mail et suivi GPS
+
+Deux options, réglées dans `.env` (voir `.env.example`) :
+
+- **Rapports par mail** : `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`. Avec Gmail,
+  créer une adresse dédiée et un « mot de passe d'application ».
+- **GPS** : choisir un `GPS_TOKEN` long et au hasard, puis démarrer avec
+  `docker compose --profile gps up -d`. Ouvrir aux boîtiers le port 5055 (téléphones)
+  et celui de `GPS_DEVICE_PORT` ; le modèle de boîtier donne son port sur
+  traccar.org/devices. Qui connaît l'identifiant d'un boîtier peut envoyer de
+  fausses positions à sa place : ne pas publier ces identifiants.
+
+Le GPS demande un serveur avec Docker : Render ne reçoit que des pages web, pas les
+messages des boîtiers.
+
 ### Sauvegarder et restaurer la base
 
 Le CDC (§7) demande une sauvegarde périodique. La base vit dans le volume

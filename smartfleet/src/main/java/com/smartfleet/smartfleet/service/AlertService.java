@@ -5,6 +5,7 @@ import com.smartfleet.smartfleet.repository.IncidentRepository;
 import com.smartfleet.smartfleet.dto.FleetAlertResponse;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.repository.DriverRepository;
+import com.smartfleet.smartfleet.repository.GpsTrackerRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
 import com.smartfleet.smartfleet.repository.VehicleDocumentRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
@@ -79,6 +80,7 @@ public class AlertService {
     private final VehicleDocumentRepository documentRepository;
     private final IncidentRepository incidentRepository;
     private final MaintenancePlanRepository planRepository;
+    private final GpsTrackerRepository gpsTrackerRepository;
 
     /**
      * Alertes courantes de la flotte, les plus graves en tête.
@@ -100,6 +102,7 @@ public class AlertService {
         addDocumentAlerts(alerts, now);
         addIncidentAlerts(alerts, now);
         addPlanAlerts(alerts, now);
+        addZoneAlerts(alerts);
 
         List<Mission> missions = missionRepository.findAll();
         for (Mission mission : missions) {
@@ -318,6 +321,28 @@ public class AlertService {
     }
 
     /** Entretiens programmés échus, ou dans le dernier dixième de leur cycle. */
+    /** Engin sorti de sa zone, d'après sa dernière position. */
+    private void addZoneAlerts(List<FleetAlertResponse> alerts) {
+        for (GpsTracker t : gpsTrackerRepository.findByVehicle_ArchivedAtIsNullOrderByVehicle_Code()) {
+            if (!t.isOutsideZone()) {
+                continue;
+            }
+            LocalDateTime at = LocalDateTime.ofInstant(t.getLastAt(), GpsService.ZONE);
+            alerts.add(FleetAlertResponse.builder()
+                .id("gps-zone:" + t.getVehicle().getId())
+                .severity(FleetAlertResponse.URGENT)
+                .title("Engin hors de sa zone")
+                .detail(label(t.getVehicle()) + " : position relevée hors de la zone autorisée le "
+                    + DAY.format(at) + " à " + at.format(DateTimeFormatter.ofPattern("HH:mm")) + ".")
+                .time(iso(at))
+                .read(false)
+                .resourceType("VEHICLE")
+                .resourceId(t.getVehicle().getId())
+                .rule("GPS_ZONE")
+                .build());
+        }
+    }
+
     private void addPlanAlerts(List<FleetAlertResponse> alerts, LocalDateTime now) {
         for (MaintenancePlan p : planRepository.findAll()) {
             if (p.getVehicle().isArchived() || !p.isDue() && !p.isSoon()) {

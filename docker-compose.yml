@@ -66,6 +66,13 @@ services:
       # Le navigateur passe par nginx (même origine) : cette liste ne sert
       # qu'à un appel direct de l'API depuis une autre adresse.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+      # Suivi GPS et envoi des rapports : voir .env.example.
+      GPS_TOKEN: ${GPS_TOKEN:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-${MAIL_USERNAME:-}}
     depends_on:
       db:
         condition: service_healthy
@@ -141,9 +148,43 @@ services:
       retries: 2
       start_period: 1m
 
+  # ---------------------------------------------------------------------------
+  # Suivi GPS (CDC §6), facultatif : `docker compose --profile gps up -d`.
+  # Traccar reçoit les boîtiers et transmet chaque point à l'API. Un boîtier
+  # inconnu y est accepté d'office : c'est dans SmartFleet qu'on le rattache à
+  # un engin. Son interface d'administration (8082) n'est pas publiée.
+  # ---------------------------------------------------------------------------
+  traccar:
+    image: traccar/traccar:6
+    profiles: ["gps"]
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
+      DATABASE_REGISTER_UNKNOWN: "true"
+      # Par défaut, Traccar refuse un identifiant avec un tiret ou de plus de 15 signes.
+      DATABASE_REGISTER_UNKNOWN_REGEX: '[\w-]{3,50}'
+      FORWARD_TYPE: json
+      FORWARD_URL: http://backend:9090/api/gps/positions
+      FORWARD_HEADER: "X-Gps-Token: ${GPS_TOKEN:-}"
+      FORWARD_RETRY_ENABLE: "true"
+    volumes:
+      - smartfleet-traccar:/opt/traccar/data
+    ports:
+      # 5055 : application Traccar Client sur téléphone.
+      - "${GPS_PHONE_PORT:-5055}:5055"
+      # Boîtier : port de son protocole dans Traccar (5023 : GT06, le plus courant).
+      - "${GPS_DEVICE_PORT:-5023}:${GPS_DEVICE_PORT:-5023}"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - smartfleet-net
+
 networks:
   smartfleet-net:
     driver: bridge
 
 volumes:
+  smartfleet-traccar:
   smartfleet-db:

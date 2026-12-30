@@ -46,7 +46,8 @@ class ReportServiceTest {
         AlertService alertService = new AlertService(vehicles, missions, drivers,
             Mockito.mock(com.smartfleet.smartfleet.repository.VehicleDocumentRepository.class),
             Mockito.mock(com.smartfleet.smartfleet.repository.IncidentRepository.class),
-            Mockito.mock(com.smartfleet.smartfleet.repository.MaintenancePlanRepository.class));
+            Mockito.mock(com.smartfleet.smartfleet.repository.MaintenancePlanRepository.class),
+            Mockito.mock(com.smartfleet.smartfleet.repository.GpsTrackerRepository.class));
         service = new ReportService(vehicles, missions, drivers, fuelEntries, alertService);
     }
 

@@ -166,6 +166,27 @@ transmettez-le.
 - **Rapports** : coûts par engin, par chantier et par période, à exporter en CSV
   (Excel) ou à imprimer en PDF.
 
+### Suivre les engins par GPS
+
+**Suivi GPS** montre les engins sur une carte, avec leur trajet du jour choisi,
+la distance, le temps de déplacement et le temps d'arrêt.
+
+1. Posez un boîtier GPS sur l'engin. Pour un essai, un téléphone suffit : installez
+   **Traccar Client** et indiquez l'adresse du serveur, port 5055.
+2. Dès qu'il émet, le boîtier apparaît en haut de l'écran.
+3. **Ajouter un boîtier** : choisissez l'engin et l'identifiant du boîtier.
+4. **Boîtier et zone** : fixez une zone autour de la position actuelle. Une alerte
+   urgente prévient si l'engin en sort.
+
+Les trajets sont effacés après 90 jours. Prévenez les opérateurs que leur engin
+est suivi.
+
+### Recevoir les rapports par mail
+
+En bas de **Rapports**, choisissez le rythme (chaque lundi ou chaque 1er du mois) et
+les destinataires. Le mail donne les coûts de la période passée et joint un
+fichier Excel. **Envoyer maintenant** permet de vérifier.
+
 ### Traiter les alertes
 
 La cloche en haut de l'écran donne le nombre d'alertes. Elles disparaissent
@@ -183,6 +204,7 @@ d'elles-mêmes une fois la cause réglée.
 | Document à renouveler (30 jours avant) ou expiré | Renouveler, puis ajouter le nouveau document sur la fiche de l'engin |
 | Incident à traiter | Atelier, section Incidents |
 | Entretien bientôt dû ou à faire | Atelier : faire entrer l'engin, puis clôturer |
+| Engin hors de sa zone | Joindre l'opérateur, ou modifier la zone dans Suivi GPS |
 | Permis bientôt expiré (30 jours avant) | Demander le renouvellement |
 
 ---

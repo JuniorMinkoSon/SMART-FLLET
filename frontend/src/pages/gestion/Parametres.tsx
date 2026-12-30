@@ -71,7 +71,7 @@ export function Parametres() {
         <div className="card-title">Application</div>
         <div className="stat-row">
           <span className="muted">Version</span>
-          <span>Smart Fleet — Phase 1 (MVP)</span>
+          <span>Smart Fleet — Phases 1 et 2</span>
         </div>
         <div className="stat-row">
           <span className="muted">Devise</span>

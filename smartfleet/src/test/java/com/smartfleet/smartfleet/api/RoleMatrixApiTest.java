@@ -217,6 +217,16 @@ class RoleMatrixApiTest {
             route("POST", "/api/rentals",
                 "{\"vehicleId\":\"{vehicle}\",\"from\":\"2026-01-01\",\"to\":\"2026-01-31\"}", MANAGE),
 
+            // GPS et envoi des rapports
+            route("GET", "/api/gps", null, READ),
+            route("GET", "/api/gps/trackers/{vehicle}/day?date=2026-01-01", null, READ),
+            route("PUT", "/api/gps/trackers/{vehicle}", "{\"deviceId\":\"GPS-{tag}\"}", MANAGE),
+            route("DELETE", "/api/gps/trackers/absent", null, MANAGE),
+            route("GET", "/api/reports/schedule", null, MANAGE),
+            route("PUT", "/api/reports/schedule",
+                "{\"enabled\":false,\"frequency\":\"MENSUEL\",\"recipients\":[]}", MANAGE),
+            route("POST", "/api/reports/schedule/send", null, MANAGE),
+
             // Documents des engins
             route("GET", "/api/vehicle-documents?vehicleId={vehicle}", null, READ),
             route("GET", "/api/vehicle-documents/absent/file", null, READ),

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useFleetStore } from '@/store/fleetStore'
 import { openPrintable } from '@/utils/print'
+import { ReportSchedulePanel } from '@/components/fleet/ReportSchedulePanel'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useCostReport, useFleetReport } from '@/hooks/useReports'
 import { Blank, Cell, ListTable, Panel, Row, SelectField, Tile, TileGrid, Toolbar } from '@/components/ui'
 import { formatDateTime, formatFCFA } from '@/utils/format'
@@ -56,6 +58,7 @@ function downloadCsv(filename: string, table: ReportTable) {
 }
 
 export function Rapports() {
+  const canAct = useCanManage()
   const { vehicles, missions, fuelEntries, expenses } = useFleetStore()
   const today = todayIso()
   const periods = useMemo(() => reportPeriods(today), [today])
@@ -228,6 +231,7 @@ export function Rapports() {
           )}
         </Panel>
       )}
+      {canAct && <ReportSchedulePanel />}
     </div>
   )
 }
