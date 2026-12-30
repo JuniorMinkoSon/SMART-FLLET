@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertCircle, Info } from 'lucide-react'
 import type { Expense, ExpenseCategory, ExpenseInput, Mission, Vehicle } from '@/types'
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@/types'
+import { isPossibleDuplicate } from '@/utils/duplicates'
 import { todayIso, validateExpense } from '@/utils/expenses'
 
 /**
@@ -37,9 +38,12 @@ export function ExpenseForm({
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Doublon signalé par le serveur : le prochain envoi le confirme. */
+  const [duplicate, setDuplicate] = useState(false)
 
   const set = <K extends keyof ExpenseInput>(key: K, value: ExpenseInput[K]) => {
     setError(null)
+    setDuplicate(false)
     setForm((f) => ({ ...f, [key]: value }))
   }
 
@@ -57,6 +61,7 @@ export function ExpenseForm({
   const pickMission = (id: string) => {
     const m = missions.find((x) => x.id === id)
     setError(null)
+    setDuplicate(false)
     setForm((f) => ({ ...f, missionId: id, vehicleId: m ? m.vehicleId : f.vehicleId }))
   }
 
@@ -70,8 +75,9 @@ export function ExpenseForm({
     setSaving(true)
     setError(null)
     try {
-      await onSubmit(form)
+      await onSubmit({ ...form, confirmDuplicate: duplicate })
     } catch (err) {
+      setDuplicate(isPossibleDuplicate(err))
       setError(err instanceof Error ? err.message : 'Enregistrement impossible.')
     } finally {
       setSaving(false)
@@ -157,6 +163,16 @@ export function ExpenseForm({
         </div>
       )}
 
+      {!field && form.category === 'LOCATION' && (
+        <div className="notice is-info" role="note">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            Le loyer d’un engin externe se calcule sur son usage dans <Link to="/locations">Locations</Link>, qui
+            crée la dépense. Ne saisissez ici qu’une location ponctuelle.
+          </span>
+        </div>
+      )}
+
       <div className="field">
         <label htmlFor="exp-label">Libellé *</label>
         <input
@@ -202,7 +218,7 @@ export function ExpenseForm({
           Annuler
         </button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Enregistrement…' : 'Enregistrer la dépense'}
+          {saving ? 'Enregistrement…' : duplicate ? 'Enregistrer quand même' : 'Enregistrer la dépense'}
         </button>
       </div>
     </form>

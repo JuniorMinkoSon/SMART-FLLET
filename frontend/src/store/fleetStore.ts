@@ -130,13 +130,14 @@ interface FleetState {
     kmReading?: number
   }) => Promise<void>
 
+  /** Planifie une intervention. Lève le message du serveur en cas de refus. */
   scheduleMaintenance: (input: {
     vehicleId: string
     type: MaintenanceType
     description: string
     scheduledDate?: string
     provider?: string
-  }) => Promise<boolean>
+  }) => Promise<void>
 
   startMaintenance: (id: string) => Promise<boolean>
 
@@ -146,7 +147,8 @@ interface FleetState {
     provider?: string
     notes?: string
     resultingCondition?: VehicleCondition
-  }) => Promise<boolean>
+    confirmDuplicate?: boolean
+  }) => Promise<void>
 
   cancelMaintenance: (id: string) => Promise<boolean>
 
@@ -468,15 +470,8 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   scheduleMaintenance: async (input) => {
-    const api = useApiStore.getState()
-    try {
-      await api.fetch('/maintenances', { method: 'POST', body: JSON.stringify(input) })
-      await get().refresh()
-      return true
-    } catch (err) {
-      set({ error: describe(err) })
-      return false
-    }
+    await useApiStore.getState().fetch('/maintenances', { method: 'POST', body: JSON.stringify(input) })
+    await get().refresh()
   },
 
   startMaintenance: async (id) => {
@@ -492,18 +487,11 @@ export const useFleetStore = create<FleetState>((set, get) => ({
   },
 
   completeMaintenance: async (id, input) => {
-    const api = useApiStore.getState()
-    try {
-      await api.fetch(`/maintenances/${id}/complete`, {
-        method: 'POST',
-        body: JSON.stringify(input),
-      })
-      await get().refresh()
-      return true
-    } catch (err) {
-      set({ error: describe(err) })
-      return false
-    }
+    await useApiStore.getState().fetch(`/maintenances/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+    await get().refresh()
   },
 
   cancelMaintenance: async (id) => {

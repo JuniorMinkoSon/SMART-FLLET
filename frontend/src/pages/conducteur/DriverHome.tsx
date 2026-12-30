@@ -42,9 +42,18 @@ export function DriverHome() {
               </>
             )}
             {mission.status === 'en_cours' && (
+              <>
               <button className="btn btn-primary btn-block btn-lg" onClick={() => navigate('/conducteur/retour')}>
                 ENREGISTRER LE RETOUR
               </button>
+              <button
+                className="btn btn-secondary btn-block btn-lg"
+                style={{ marginTop: 12 }}
+                onClick={() => navigate('/conducteur/incident')}
+              >
+                SIGNALER UN INCIDENT
+              </button>
+            </>
             )}
             {mission.status === 'controle' && (
               <p className="muted">Retour enregistré — en attente de contrôle par le chef de projet.</p>

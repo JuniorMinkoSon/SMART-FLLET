@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
+import { Suggestions } from '@/components/fleet/Suggestions'
 import { useAvailability } from '@/hooks/useAvailability'
 import { ApiError } from '@/services/apiClient'
 import type { AlternativeVehicle } from '@/services/apiClient'
@@ -202,10 +203,12 @@ export function MissionWizard() {
       <div className="card">
         {step === 0 && (
           <>
+            <Suggestions />
             <div className="field">
               <label htmlFor="mw-site">Chantier</label>
               <input
                 id="mw-site"
+                list="known-sites"
                 value={site}
                 onChange={(e) => setSite(e.target.value)}
                 placeholder="Chantier Alpha"
@@ -215,6 +218,7 @@ export function MissionWizard() {
               <label htmlFor="mw-client">Client (optionnel)</label>
               <input
                 id="mw-client"
+                list="known-clients"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
                 placeholder="Génie Sélect"

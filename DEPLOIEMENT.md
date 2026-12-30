@@ -355,9 +355,11 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   pour l'amener au schéma actuel sans perdre de données : table des dépenses,
   colonnes d'engin, valeurs permises (rôle DG, événements du journal) ; puis
   `V2` : table des sessions, nouveaux événements du journal ; `V3` : missions
-  annulées ; `V4` : date et compteur des pleins ; `V5` : documents des engins. Le journal de
+  annulées ; `V4` : date et compteur des pleins ; `V5` : documents des engins ;
+  `V6` : incidents, entretiens programmés, relevés de location, et réunion des
+  marques, prestataires, chantiers et clients écrits de plusieurs façons. Le journal de
   Render doit montrer `Successfully baselined schema with version: 0`, puis
-  `Successfully applied 5 migrations to schema "public", now at version v5`.
+  `Successfully applied 6 migrations to schema "public", now at version v6`.
   Sur une base neuve, seul ce second message apparaît, précédé de
   « All configured schemas are empty… » : c'est normal.
 - **Avant de fusionner dans `main`** une version qui ajoute une migration,
@@ -366,7 +368,7 @@ L'historique des migrations jouées est dans la table `flyway_schema_history`.
   annulée (PostgreSQL l'exécute dans une transaction) et l'API ne démarre pas ;
   Render garde alors la version précédente en ligne.
 - **Modifier une entité** (colonne, table, valeur d'énumération) demande une
-  nouvelle migration `V6__description.sql`, `V7__…`. Une migration déjà jouée
+  nouvelle migration `V7__description.sql`, `V8__…`. Une migration déjà jouée
   ne se modifie jamais : Flyway compare leur somme de contrôle et refuse de
   démarrer. Pour une valeur ajoutée à une énumération, la migration réécrit sa
   contrainte (`drop constraint` puis `add constraint … check (… in (…))`, sur

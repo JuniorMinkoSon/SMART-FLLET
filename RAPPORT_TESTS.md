@@ -31,7 +31,7 @@ plus bas, donnent le détail de chaque essai.
   - mise à jour de la version en ligne qui aurait cassé trois fonctions (I15) ;
   - mots de passe du jeu d'essai proposés en un clic sur l'écran de connexion
     en ligne, et inscription ouverte à tous (K4, K5).
-- **Tests automatisés** : 80 → 278 côté API, 23 → 126 côté interface, tous
+- **Tests automatisés** : 80 → 300 côté API, 23 → 134 côté interface, tous
   réussis. La suite de l'API passe aussi sur PostgreSQL 16, le moteur de la
   production, et 4 de ses tests y vérifient les migrations à chaque exécution
   (Docker requis).
@@ -144,7 +144,8 @@ Tous les points encore ouverts, par priorité :
 | 11 Frais de terrain | — | 6 (E1-E6) | 253 → 263 | 115 → 122 |
 | 12 Alertes, exploitation, documentation | — | 5 (T1-T5) | 263 → 266 | 122 |
 | 13 Documents des engins (phase 2) | — | — | 266 → 278 | 122 → 126 |
-| **Total** | | **105** | **278 réussis** | **126 réussis** |
+| 14 Doublons, incidents, entretiens, locations (phase 2) | — | — | 278 → 300 | 126 → 134 |
+| **Total** | | **105** | **300 réussis** | **134 réussis** |
 
 ---
 
@@ -1565,3 +1566,45 @@ et les en-têtes de production :
 | Écran de 375 px | Pas de débordement de la page ; le tableau défile |
 
 nginx limitait les envois à 1 Mo par défaut : `client_max_body_size` passe à 6 Mo.
+
+---
+
+## Module 14 — Doublons, incidents, entretiens, locations (branche `claude/phase-2`)
+
+Suite de la phase 2 (CDC §6). La branche contient aussi le module 13.
+
+### Doublons
+
+| Cas | Règle |
+|---|---|
+| Marque, prestataire, chantier, client écrits de plusieurs façons | Une seule orthographe ; `V6` réunit aussi l'existant |
+| Plaque ou code ne différant que par un espace ou un tiret | Refusé |
+| Opérateur : matricule, email, ou nom et téléphone déjà connus | Refusé |
+| Plein ou dépense identique, même facture | Signalé, accepté si confirmé |
+| Réparation comptée à l'atelier et en dépense (7 jours d'écart au plus) | Signalé, accepté si confirmé |
+| Intervention ou document identique | Refusé |
+| Deux contrôles critiques avant réparation | Une seule intervention, complétée |
+
+### Ce qui a été livré
+
+- **Incidents** : signalés par l'opérateur en mission ou par le bureau. La clôture
+  de l'intervention règle l'incident, son annulation le rouvre.
+- **Entretiens programmés** en kilomètres ou en heures moteur : une seule
+  intervention ouverte par échéance, sans immobiliser l'engin.
+- **Locations** des engins externes selon l'usage réel. Le relevé est une dépense
+  « Location » ; deux relevés d'un engin ne peuvent pas se chevaucher.
+
+Corrigé au passage : annuler une intervention pendant une mission rendait l'engin
+« disponible ».
+
+### Tests et recette
+
+300 tests API (22 nouveaux, migrations PostgreSQL comprises) et 134 tests
+interface (8 nouveaux), tous réussis. Recette dans Chromium, sur PostgreSQL 16 et
+derrière nginx : entretien échu, incident jusqu'à sa clôture, doublons signalés
+puis confirmés, relevé de location, consultation par la direction, écran de 375 px.
+
+### Hors de ce module
+
+Suivi GPS (boîtiers et fournisseur à choisir), application mobile hors connexion,
+envoi programmé des rapports.
