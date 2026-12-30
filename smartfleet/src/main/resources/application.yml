@@ -14,6 +14,21 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 
+  # Messagerie qui envoie les rapports. Sans MAIL_HOST, rien ne part et l'ecran
+  # Rapports le dit. Les delais evitent qu'un serveur muet bloque l'envoi.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:true}
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: ${MAIL_TLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 20000
+      mail.smtp.writetimeout: 20000
+
   h2:
     console:
       enabled: ${H2_CONSOLE_ENABLED:false}
@@ -112,6 +127,15 @@ app:
   # Utilisateurs) et les operateurs par le chef de projet (ecran Operateurs).
   registration:
     enabled: ${REGISTRATION_ENABLED:false}
+
+  # Jeton partage avec Traccar, le serveur qui recoit les boitiers GPS. Vide :
+  # aucune position n'est acceptee.
+  gps:
+    token: ${GPS_TOKEN:}
+
+  # Adresse d'expedition des rapports ; par defaut, le compte de messagerie.
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
 
   # Duree d'une session, en heures, a compter de la connexion.
   session:

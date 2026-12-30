@@ -47,7 +47,8 @@ class AlertServiceTest {
 
         service = new AlertService(vehicles, missions, drivers, documents,
             Mockito.mock(com.smartfleet.smartfleet.repository.IncidentRepository.class),
-            Mockito.mock(com.smartfleet.smartfleet.repository.MaintenancePlanRepository.class));
+            Mockito.mock(com.smartfleet.smartfleet.repository.MaintenancePlanRepository.class),
+            Mockito.mock(com.smartfleet.smartfleet.repository.GpsTrackerRepository.class));
     }
 
     private Vehicle vehicle(int fuel, VehicleStatus status, VehicleCondition condition) {

@@ -15,6 +15,8 @@ import com.smartfleet.smartfleet.entity.VehicleOwnership;
 import com.smartfleet.smartfleet.entity.VehicleStatus;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.repository.ExpenseRepository;
+import com.smartfleet.smartfleet.repository.GpsPositionRepository;
+import com.smartfleet.smartfleet.repository.GpsTrackerRepository;
 import com.smartfleet.smartfleet.repository.InspectionRepository;
 import com.smartfleet.smartfleet.repository.MaintenanceRepository;
 import com.smartfleet.smartfleet.repository.MissionRepository;
@@ -64,6 +66,8 @@ public class VehicleService {
     private final ReferenceValues referenceValues;
     private final IncidentRepository incidentRepository;
     private final MaintenancePlanRepository planRepository;
+    private final GpsTrackerRepository gpsTrackerRepository;
+    private final GpsPositionRepository gpsPositionRepository;
 
     /* ================================================================== */
     /*  Lecture                                                           */
@@ -251,6 +255,9 @@ public class VehicleService {
 
         // Un entretien programmé jamais déclenché n'est pas un historique.
         planRepository.deleteAll(planRepository.findByVehicle_Id(id));
+        // Un trajet GPS non plus : il s'efface de lui-même au bout de 90 jours.
+        gpsPositionRepository.deleteByVehicle(id);
+        gpsTrackerRepository.findByVehicle_Id(id).ifPresent(gpsTrackerRepository::delete);
         vehicleRepository.delete(vehicle);
         auditService.log(actorId, AuditEventType.VEHICLE_DELETED, "Vehicle", id,
             "Engin " + vehicle.getCode() + " (" + vehicle.getLicensePlate() + ") supprimé");

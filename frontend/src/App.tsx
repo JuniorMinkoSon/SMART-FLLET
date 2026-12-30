@@ -26,6 +26,7 @@ const Depenses = lazy(() => import('@/pages/gestion/Depenses').then((m) => ({ de
 const Locations = lazy(() => import('@/pages/gestion/Locations').then((m) => ({ default: m.Locations })))
 const Alertes = lazy(() => import('@/pages/gestion/Alertes').then((m) => ({ default: m.Alertes })))
 const Rapports = lazy(() => import('@/pages/gestion/Rapports').then((m) => ({ default: m.Rapports })))
+const SuiviGps = lazy(() => import('@/pages/gestion/SuiviGps').then((m) => ({ default: m.SuiviGps })))
 const Utilisateurs = lazy(() => import('@/pages/gestion/Utilisateurs').then((m) => ({ default: m.Utilisateurs })))
 const Parametres = lazy(() => import('@/pages/gestion/Parametres').then((m) => ({ default: m.Parametres })))
 const DriverHome = lazy(() => import('@/pages/conducteur/DriverHome').then((m) => ({ default: m.DriverHome })))
@@ -98,6 +99,7 @@ export function App() {
           <Route path="/carburant" element={<Managed title="Carburant" roles={OFFICE_ROLES}><Carburant /></Managed>} />
           <Route path="/depenses" element={<Managed title="Dépenses" roles={OFFICE_ROLES}><Depenses /></Managed>} />
           <Route path="/locations" element={<Managed title="Locations" roles={OFFICE_ROLES}><Locations /></Managed>} />
+          <Route path="/gps" element={<Managed title="Suivi GPS" roles={OFFICE_ROLES}><SuiviGps /></Managed>} />
           <Route path="/alertes" element={<Managed title="Alertes" roles={OFFICE_ROLES}><Alertes /></Managed>} />
           <Route path="/rapports" element={<Managed title="Rapports" roles={OFFICE_ROLES}><Rapports /></Managed>} />
           <Route

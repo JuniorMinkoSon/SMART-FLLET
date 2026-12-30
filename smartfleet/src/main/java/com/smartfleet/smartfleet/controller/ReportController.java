@@ -3,7 +3,11 @@ package com.smartfleet.smartfleet.controller;
 import com.smartfleet.smartfleet.dto.CostReportResponse;
 import com.smartfleet.smartfleet.dto.FleetReportResponse;
 import com.smartfleet.smartfleet.service.CostReportService;
+import com.smartfleet.smartfleet.dto.ReportScheduleDtos;
+import com.smartfleet.smartfleet.security.SecurityUtil;
+import com.smartfleet.smartfleet.service.ReportScheduleService;
 import com.smartfleet.smartfleet.service.ReportService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -20,7 +24,7 @@ import java.util.Map;
  * Rapports de flotte.
  *
  * La synthèse est calculée à chaque appel à partir des données réelles : il n'y
- * a pas de rapport à créer ni à archiver, d'où l'absence de verbes d'écriture.
+ * a pas de rapport à créer ni à archiver, seul le réglage de l'envoi par mail s'enregistre.
  */
 @RestController
 @RequestMapping("/api/reports")
@@ -29,6 +33,27 @@ public class ReportController {
 
     private final ReportService reportService;
     private final CostReportService costReportService;
+    private final ReportScheduleService scheduleService;
+    private final SecurityUtil securityUtil;
+
+    /** Envoi automatique du rapport par mail (CDC §6). */
+    @GetMapping("/schedule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    public ReportScheduleDtos.Response getSchedule() {
+        return scheduleService.get();
+    }
+
+    @PutMapping("/schedule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    public ReportScheduleDtos.Response saveSchedule(@Valid @RequestBody ReportScheduleDtos.SaveRequest request) {
+        return scheduleService.save(request, securityUtil.getCurrentUserId());
+    }
+
+    @PostMapping("/schedule/send")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    public ReportScheduleDtos.Response sendNow() {
+        return scheduleService.sendNow();
+    }
 
     /** Synthèse consolidée : flotte, missions, conducteurs, carburant, alertes. */
     @GetMapping

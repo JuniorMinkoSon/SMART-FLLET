@@ -1336,3 +1336,16 @@ button.planning-cell:focus-visible { background: var(--green-light); outline: no
   border: 1px solid;
   border-radius: 3px;
 }
+
+/* Suivi GPS */
+.gps-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.gps-map { height: 560px; border-radius: 12px; border: 1px solid var(--border, #e2e8f0); isolation: isolate; }
+.gps-item {
+  display: grid; gap: 2px; width: 100%; padding: 12px 4px; text-align: left; font: inherit;
+  background: none; border: 0; border-bottom: 1px solid var(--border, #e2e8f0); cursor: pointer;
+}
+.gps-item:hover { background: rgba(15, 23, 42, 0.04); }
+@media (max-width: 960px) {
+  .gps-layout { grid-template-columns: minmax(0, 1fr); }
+  .gps-map { height: 380px; }
+}

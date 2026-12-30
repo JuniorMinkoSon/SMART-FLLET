@@ -89,6 +89,12 @@
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Classeur Excel joint aux rapports envoyés par mail. -->
+		<dependency>
+			<groupId>org.dhatim</groupId>
+			<artifactId>fastexcel</artifactId>
+			<version>0.20.4</version>
+		</dependency>
 		<!-- Depuis Flyway 10, chaque moteur a son module : sans lui, Flyway refuse PostgreSQL. -->
 		<dependency>
 			<groupId>org.flywaydb</groupId>

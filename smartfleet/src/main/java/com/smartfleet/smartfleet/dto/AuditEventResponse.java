@@ -83,6 +83,8 @@ public class AuditEventResponse {
             case VEHICLE_ARCHIVED -> "Engin retire du parc";
             case VEHICLE_RESTORED -> "Engin remis au parc";
             case VEHICLE_DELETED -> "Engin supprime";
+            case GPS_CHANGED -> "Suivi GPS modifie";
+            case REPORT_SCHEDULE_CHANGED -> "Envoi des rapports modifie";
             case DRIVER_CREATED -> "Conducteur ajoute";
             case LOGIN_SUCCESS -> "Connexion";
             case LOGIN_FAILED -> "Echec de connexion";

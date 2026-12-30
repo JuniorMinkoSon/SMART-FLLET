@@ -25,6 +25,7 @@ import {
   ChevronRight,
   CalendarDays,
   KeyRound,
+  MapPin,
 } from 'lucide-react'
 
 /** Le choix de repli suit l'utilisateur d'une session à l'autre. */
@@ -65,6 +66,7 @@ const BASE_NAV: NavSection[] = [
       { to: '/missions', label: 'Missions', Icon: ClipboardList },
       { to: '/planning', label: 'Planning', Icon: CalendarDays },
       { to: '/flotte', label: 'Flotte', Icon: Truck },
+      { to: '/gps', label: 'Suivi GPS', Icon: MapPin },
       { to: '/controles', label: 'Départs & retours', Icon: ClipboardCheck },
       { to: '/atelier', label: 'Atelier', Icon: Wrench },
     ],
@@ -106,6 +108,7 @@ const DG_NAV: NavSection[] = [
       { to: '/missions', label: 'Missions', Icon: ClipboardList },
       { to: '/planning', label: 'Planning', Icon: CalendarDays },
       { to: '/flotte', label: 'Flotte', Icon: Truck },
+      { to: '/gps', label: 'Suivi GPS', Icon: MapPin },
       { to: '/carburant', label: 'Carburant', Icon: Fuel },
       { to: '/depenses', label: 'Dépenses', Icon: BarChart3 },
       { to: '/locations', label: 'Locations', Icon: KeyRound },
