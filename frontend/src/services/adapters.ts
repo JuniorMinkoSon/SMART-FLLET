@@ -47,11 +47,6 @@ const DRIVER_STATUS: Record<string, Driver['status']> = {
   INDISPONIBLE: 'indisponible',
 }
 
-/** Conversion inverse, pour les valeurs envoyées au serveur. */
-export function toServerVehicleStatus(status: VehicleStatus): string {
-  return status.toUpperCase()
-}
-
 // ---------------------------------------------------------------------------
 // Véhicule
 // ---------------------------------------------------------------------------

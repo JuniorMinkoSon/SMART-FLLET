@@ -21,7 +21,4 @@ public interface DriverRepository extends JpaRepository<Driver, String> {
      */
     Optional<Driver> findByUserId(String userId);
     List<Driver> findByStatus(DriverStatus status);
-
-    /** Le matricule est unique : sa recherche sert à refuser un doublon. */
-    Optional<Driver> findByMatricule(String matricule);
 }

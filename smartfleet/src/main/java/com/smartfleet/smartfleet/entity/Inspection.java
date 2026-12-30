@@ -110,12 +110,4 @@ public class Inspection {
             result = InspectionResult.OK;
         }
     }
-
-    /** Vrai si les quatre points sont conformes. */
-    public boolean allPointsOk() {
-        return Boolean.TRUE.equals(tyresOk)
-            && Boolean.TRUE.equals(brakesOk)
-            && Boolean.TRUE.equals(lightsOk)
-            && Boolean.TRUE.equals(bodyworkOk);
-    }
 }

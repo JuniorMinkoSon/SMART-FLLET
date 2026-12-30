@@ -65,11 +65,6 @@ public class TokenStore {
             .filter(user -> Boolean.TRUE.equals(user.getEnabled()));
     }
 
-    @Transactional(readOnly = true)
-    public Optional<String> resolveUserId(String token) {
-        return resolveUser(token).map(User::getId);
-    }
-
     @Transactional
     public void revoke(String token) {
         sessions.deleteById(hash(token));

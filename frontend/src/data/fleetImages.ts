@@ -73,12 +73,3 @@ export const FLEET_IMAGES: FleetImage[] = [
     caption: 'Logistique de site intégrée au même suivi.',
   },
 ]
-
-/** Visuel par défaut associé à un type d'engin (fiches, listes). */
-export function imageForVehicleType(type?: string): string | undefined {
-  if (!type) return undefined
-  const match = FLEET_IMAGES.find(
-    (i) => i.type.toLowerCase() === type.toLowerCase(),
-  )
-  return match?.src
-}
