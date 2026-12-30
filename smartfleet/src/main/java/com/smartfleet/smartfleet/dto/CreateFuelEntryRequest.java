@@ -33,4 +33,7 @@ public class CreateFuelEntryRequest {
     /** Compteur kilométrique au ravitaillement, facultatif. */
     @PositiveOrZero(message = "Le kilométrage ne peut pas être négatif")
     private Integer km;
+
+    /** Saisie maintenue malgré un doublon signalé (voir DuplicateGuard). */
+    private Boolean confirmDuplicate;
 }

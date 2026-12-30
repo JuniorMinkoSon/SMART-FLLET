@@ -146,12 +146,25 @@ public class InspectionService {
         vehicle.setCondition(VehicleCondition.MAUVAIS);
         vehicleRepository.save(vehicle);
 
+        String description = buildDescription(inspection);
+        // Un second contrôle critique avant réparation complète l'intervention
+        // ouverte : deux interventions pour une panne laissaient l'engin bloqué
+        // après la réparation.
+        Maintenance open = maintenanceRepository
+            .findByVehicle_IdAndStatusIn(vehicle.getId(), List.of(MaintenanceStatus.PLANIFIEE, MaintenanceStatus.EN_COURS))
+            .stream().filter(m -> m.getType() == MaintenanceType.CORRECTIVE).findFirst().orElse(null);
+        if (open != null) {
+            open.append(description);
+            maintenanceRepository.save(open);
+            return;
+        }
+
         Maintenance maintenance = Maintenance.builder()
             .vehicle(vehicle)
             .inspection(inspection)
             .type(MaintenanceType.CORRECTIVE)
             .status(MaintenanceStatus.PLANIFIEE)
-            .description(buildDescription(inspection))
+            .description(description)
             .kmReading(inspection.getKmReading())
             .build();
 

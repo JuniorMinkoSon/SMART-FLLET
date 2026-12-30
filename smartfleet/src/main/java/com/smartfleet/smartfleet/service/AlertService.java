@@ -1,5 +1,7 @@
 package com.smartfleet.smartfleet.service;
 
+import com.smartfleet.smartfleet.repository.MaintenancePlanRepository;
+import com.smartfleet.smartfleet.repository.IncidentRepository;
 import com.smartfleet.smartfleet.dto.FleetAlertResponse;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.repository.DriverRepository;
@@ -75,6 +77,8 @@ public class AlertService {
     private final MissionRepository missionRepository;
     private final DriverRepository driverRepository;
     private final VehicleDocumentRepository documentRepository;
+    private final IncidentRepository incidentRepository;
+    private final MaintenancePlanRepository planRepository;
 
     /**
      * Alertes courantes de la flotte, les plus graves en tête.
@@ -94,6 +98,8 @@ public class AlertService {
         }
 
         addDocumentAlerts(alerts, now);
+        addIncidentAlerts(alerts, now);
+        addPlanAlerts(alerts, now);
 
         List<Mission> missions = missionRepository.findAll();
         for (Mission mission : missions) {
@@ -289,6 +295,53 @@ public class AlertService {
                 .rule("VEHICLE_DOCUMENT_EXPIRY")
                 .build());
         }
+    }
+
+    /** Incidents à traiter. À l'atelier, l'alerte de maintenance de l'engin prend le relais. */
+    private void addIncidentAlerts(List<FleetAlertResponse> alerts, LocalDateTime now) {
+        for (Incident i : incidentRepository.findByStatusNot(IncidentStatus.RESOLU)) {
+            if (i.getStatus() != IncidentStatus.SIGNALE || i.getVehicle().isArchived()) {
+                continue;
+            }
+            alerts.add(FleetAlertResponse.builder()
+                .id("incident:" + i.getId())
+                .severity(i.isImmobilized() ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
+                .title("Incident à traiter : " + i.getType().getLabel().toLowerCase())
+                .detail(label(i.getVehicle()) + (i.isImmobilized() ? ", à l'arrêt : " : " : ") + i.getDescription())
+                .time(iso(now))
+                .read(false)
+                .resourceType("VEHICLE")
+                .resourceId(i.getVehicle().getId())
+                .rule("INCIDENT_OPEN")
+                .build());
+        }
+    }
+
+    /** Entretiens programmés échus, ou dans le dernier dixième de leur cycle. */
+    private void addPlanAlerts(List<FleetAlertResponse> alerts, LocalDateTime now) {
+        for (MaintenancePlan p : planRepository.findAll()) {
+            if (p.getVehicle().isArchived() || !p.isDue() && !p.isSoon()) {
+                continue;
+            }
+            List<String> left = new ArrayList<>();
+            if (p.remainingKm() != null) left.add(remaining(p.remainingKm(), "km"));
+            if (p.remainingHours() != null) left.add(remaining(p.remainingHours(), "h"));
+            alerts.add(FleetAlertResponse.builder()
+                .id("plan:" + p.getId())
+                .severity(p.isDue() ? FleetAlertResponse.URGENT : FleetAlertResponse.ATTENTION)
+                .title(p.isDue() ? "Entretien à faire" : "Entretien bientôt dû")
+                .detail(p.getLabel() + " de " + label(p.getVehicle()) + " : " + String.join(", ", left) + ".")
+                .time(iso(now))
+                .read(false)
+                .resourceType("VEHICLE")
+                .resourceId(p.getVehicle().getId())
+                .rule("MAINTENANCE_PLAN_DUE")
+                .build());
+        }
+    }
+
+    private static String remaining(int n, String unit) {
+        return n > 0 ? "reste " + n + " " + unit : n == 0 ? "échéance atteinte" : "dépassé de " + -n + " " + unit;
     }
 
     private static String days(long n) {

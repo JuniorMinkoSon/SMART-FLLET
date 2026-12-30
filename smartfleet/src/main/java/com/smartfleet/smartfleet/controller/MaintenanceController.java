@@ -77,7 +77,8 @@ public class MaintenanceController {
             request.getCost(),
             request.getProvider(),
             request.getNotes(),
-            request.getResultingCondition()
+            request.getResultingCondition(),
+            request.isConfirmDuplicate()
         );
         return ResponseEntity.ok(MaintenanceDtos.Response.from(saved));
     }

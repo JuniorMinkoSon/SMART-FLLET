@@ -52,17 +52,25 @@ public class DriverService {
         List<String> skills, List<String> vehicleCategories,
         String password
     ) {
-        if (driverRepository.findByEmail(email).isPresent()) {
+        // Le matricule d'abord : l'adresse en est déduite, et le message
+        // « email déjà utilisé » n'aiderait pas à trouver le doublon.
+        if (matricule != null && !matricule.isBlank()
+            && driverRepository.existsByMatriculeIgnoreCase(matricule.trim())) {
+            throw new BusinessException("MATRICULE_EXISTS", "Ce matricule est déjà attribué", 409);
+        }
+        driverRepository.findAll().stream()
+            .filter(d -> Labels.key(d.getName()).equals(Labels.key(name)) && phoneKey(d.getPhone()).equals(phoneKey(phone)))
+            .findFirst()
+            .ifPresent(d -> {
+                throw new BusinessException("DRIVER_EXISTS",
+                    "L'opérateur " + d.getName() + " a déjà une fiche avec ce numéro de téléphone.", 409);
+            });
+        if (driverRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("DRIVER_EMAIL_EXISTS", "Email déjà utilisé", 409);
         }
-        if (userRepository.findByEmail(email).isPresent()) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("USER_EMAIL_EXISTS",
                 "Un compte utilise déjà cette adresse", 409);
-        }
-        if (matricule != null && !matricule.isBlank()
-            && driverRepository.findByMatricule(matricule).isPresent()) {
-            throw new BusinessException("MATRICULE_EXISTS",
-                "Ce matricule est déjà attribué", 409);
         }
 
         try {
@@ -106,6 +114,12 @@ public class DriverService {
         } catch (Exception e) {
             throw new BusinessException("SKILLS_ERROR", "Erreur lors du traitement des compétences", 400);
         }
+    }
+
+    /** Dix derniers chiffres : « +225 07 00 00 00 01 » et « 0700000001 » sont le même numéro. */
+    private static String phoneKey(String phone) {
+        String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+        return digits.substring(Math.max(0, digits.length() - 10));
     }
 
     public Optional<Driver> getDriverById(String id) {

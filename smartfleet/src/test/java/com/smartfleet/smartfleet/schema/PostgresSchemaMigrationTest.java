@@ -81,7 +81,7 @@ class PostgresSchemaMigrationTest {
     @Test
     void migrationsBuildTheSchemaTheEntitiesDescribe() {
         assertThat(snapshot(applicationDataSource)).containsExactlyElementsOf(referenceSnapshot());
-        assertThat(appliedVersions(applicationDataSource)).containsExactly("1", "2", "3", "4", "5");
+        assertThat(appliedVersions(applicationDataSource)).containsExactly("1", "2", "3", "4", "5", "6");
     }
 
     @Test
@@ -105,7 +105,7 @@ class PostgresSchemaMigrationTest {
         migrate(legacy);
 
         assertThat(snapshot(legacy)).containsExactlyElementsOf(referenceSnapshot());
-        assertThat(appliedVersions(legacy)).containsExactly("0", "1", "2", "3", "4", "5");
+        assertThat(appliedVersions(legacy)).containsExactly("0", "1", "2", "3", "4", "5", "6");
         JdbcTemplate jdbc = new JdbcTemplate(legacy);
         for (String[] table : new String[][] {{"users", "7"}, {"drivers", "5"}, {"vehicles", "8"},
                 {"missions", "1"}, {"fuel_entries", "1"}, {"inspections", "2"},
@@ -113,6 +113,17 @@ class PostgresSchemaMigrationTest {
             assertThat(jdbc.queryForObject("select count(*) from " + table[0], Integer.class))
                 .as("lignes de %s", table[0]).isEqualTo(Integer.parseInt(table[1]));
         }
+        // V6 est rejouable, et réunit les orthographes d'une même valeur.
+        jdbc.update("update vehicles set brand = 'CAT' where code = (select min(code) from vehicles)");
+        jdbc.update("update vehicles set brand = 'caterpillar' where code = (select max(code) from vehicles)");
+        jdbc.update("update vehicles set brand = 'Caterpillar' where code not in "
+            + "((select min(code) from vehicles), (select max(code) from vehicles))");
+        jdbc.update("update vehicles set site = 'Chantier Yopougon'");
+        jdbc.update("update vehicles set site = 'yopougon ' where code = (select min(code) from vehicles)");
+        runScript(legacy, new ClassPathResource("db/migration/postgresql/V6__phase_2_et_doublons.sql"));
+        assertThat(jdbc.queryForList("select distinct brand from vehicles", String.class)).containsExactly("Caterpillar");
+        assertThat(jdbc.queryForList("select distinct site from vehicles", String.class))
+            .containsExactly("Chantier Yopougon");
         // Valeurs que cette base refusait (RAPPORT_TESTS.md, module 7, I15).
         jdbc.update("insert into users (id, created_at, email, enabled, name, password, role) "
             + "values ('dg-1', now(), 'dg@exemple.ci', true, 'Direction', 'x', 'DG')");
@@ -129,7 +140,7 @@ class PostgresSchemaMigrationTest {
         migrate(hibernate);
 
         assertThat(snapshot(hibernate)).containsExactlyElementsOf(referenceSnapshot());
-        assertThat(appliedVersions(hibernate)).containsExactly("0", "1", "2", "3", "4", "5");
+        assertThat(appliedVersions(hibernate)).containsExactly("0", "1", "2", "3", "4", "5", "6");
     }
 
     // ----------------------------------------------------------------------

@@ -46,6 +46,11 @@ public class Maintenance {
     @JoinColumn(name = "inspection_id")
     private Inspection inspection;
 
+    /** Entretien programmé à l'origine de l'intervention, ouverte alors par les compteurs. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_id", foreignKey = @ForeignKey(name = "fk_maintenances_plan"))
+    private MaintenancePlan plan;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "maintenance_type", nullable = false, length = 30)
     @Builder.Default
@@ -104,8 +109,19 @@ public class Maintenance {
         updatedAt = LocalDateTime.now();
     }
 
-    /** Vrai tant que l'intervention immobilise le véhicule. */
+    /** Ajoute un constat au travail à faire, sauf s'il y figure déjà. */
+    public void append(String finding) {
+        if (!description.contains(finding)) {
+            description = description + "\n" + finding;
+        }
+    }
+
+    /**
+     * Vrai tant que l'intervention immobilise le véhicule. Un entretien
+     * programmé ne l'immobilise qu'une fois commencé : l'échéance d'une vidange
+     * n'arrête pas un chantier.
+     */
     public boolean isOngoing() {
-        return status == MaintenanceStatus.PLANIFIEE || status == MaintenanceStatus.EN_COURS;
+        return status == MaintenanceStatus.PLANIFIEE && plan == null || status == MaintenanceStatus.EN_COURS;
     }
 }

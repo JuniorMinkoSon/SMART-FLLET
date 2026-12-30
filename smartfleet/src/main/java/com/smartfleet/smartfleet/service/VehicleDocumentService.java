@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Documents administratifs des engins : saisie, fichier joint, validité. */
 @Service
@@ -48,7 +49,7 @@ public class VehicleDocumentService {
         Vehicle vehicle = vehicleRepository.findById(request.getVehicleId())
             .orElseThrow(() -> new BusinessException("VEHICLE_NOT_FOUND", "Véhicule non trouvé", 404));
         VehicleDocumentType type = request.getType();
-        String label = blankToNull(request.getLabel());
+        String label = Labels.clean(request.getLabel());
         if (type == VehicleDocumentType.AUTRE && label == null) {
             throw new BusinessException("LABEL_REQUIRED", "Précisez de quel document il s'agit.", 400);
         }
@@ -60,14 +61,22 @@ public class VehicleDocumentService {
             && request.getExpiryDate().isBefore(request.getIssueDate())) {
             throw new BusinessException("INVALID_PERIOD", "L'échéance précède la date d'émission.", 400);
         }
+        String title = type == VehicleDocumentType.AUTRE ? label : type.getLabel();
+        if (documentRepository.findByVehicle_Id(vehicle.getId()).stream().anyMatch(d -> d.getType() == type
+            && Labels.key(d.title()).equals(Labels.key(title))
+            && Labels.key(d.getReference()).equals(Labels.key(request.getReference()))
+            && Objects.equals(d.getExpiryDate(), request.getExpiryDate()))) {
+            throw new BusinessException("DOCUMENT_EXISTS",
+                title + " : ce document est déjà enregistré pour l'engin " + vehicle.getCode() + ".", 409);
+        }
         String fileType = upload == null ? null : checkedType(upload.content());
 
         VehicleDocument saved = documentRepository.save(VehicleDocument.builder()
             .vehicle(vehicle)
             .type(type)
             .label(type == VehicleDocumentType.AUTRE ? label : null)
-            .reference(blankToNull(request.getReference()))
-            .issuer(blankToNull(request.getIssuer()))
+            .reference(Labels.clean(request.getReference()))
+            .issuer(Labels.clean(request.getIssuer()))
             .issueDate(request.getIssueDate())
             .expiryDate(request.getExpiryDate())
             .fileName(upload == null ? null : cleanName(upload.name(), fileType))
@@ -162,9 +171,5 @@ public class VehicleDocumentService {
         return d.title() + (d.getReference() == null ? "" : " n° " + d.getReference()) + " — "
             + d.getVehicle().getCode()
             + (d.getExpiryDate() == null ? "" : ", échéance " + d.getExpiryDate());
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

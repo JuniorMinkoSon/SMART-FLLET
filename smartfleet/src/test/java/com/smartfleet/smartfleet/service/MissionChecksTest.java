@@ -264,7 +264,7 @@ class MissionChecksTest {
 
             // Avant correction, l'engin restait en maintenance faute
             // d'intervention à clôturer.
-            maintenanceService.complete(open.get(0).getId(), 150_000, "Atelier central", null, null);
+            maintenanceService.complete(open.get(0).getId(), 150_000, "Atelier central", null, null, false);
             assertThat(vehicleRepository.findById(vehicle.getId()).orElseThrow().getStatus())
                 .isEqualTo(VehicleStatus.DISPONIBLE);
         }

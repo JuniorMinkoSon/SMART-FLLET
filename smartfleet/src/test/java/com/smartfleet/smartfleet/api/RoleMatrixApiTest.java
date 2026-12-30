@@ -202,6 +202,21 @@ class RoleMatrixApiTest {
             route("GET", "/api/expenses/me", null, EnumSet.of(CONDUCTEUR)),
             route("DELETE", "/api/expenses/absent", null, MANAGE),
 
+            // Phase 2 : incidents, entretiens programmés, locations
+            route("GET", "/api/incidents", null, READ),
+            route("GET", "/api/incidents/me", null, EnumSet.of(CONDUCTEUR)),
+            route("POST", "/api/incidents", "{\"vehicleId\":\"{vehicle}\",\"missionId\":\"{mission}\","
+                + "\"type\":\"PANNE\",\"description\":\"Fuite\"}", FIELD),
+            route("POST", "/api/incidents/absent/workshop", null, MANAGE),
+            route("POST", "/api/incidents/absent/resolve", "{\"resolution\":\"Fait\"}", MANAGE),
+            route("GET", "/api/maintenance-plans", null, READ),
+            route("POST", "/api/maintenance-plans",
+                "{\"vehicleId\":\"{vehicle}\",\"label\":\"Vidange\",\"everyHours\":250}", MANAGE),
+            route("DELETE", "/api/maintenance-plans/absent", null, MANAGE),
+            route("GET", "/api/rentals?from=2026-01-01&to=2026-01-31", null, READ),
+            route("POST", "/api/rentals",
+                "{\"vehicleId\":\"{vehicle}\",\"from\":\"2026-01-01\",\"to\":\"2026-01-31\"}", MANAGE),
+
             // Documents des engins
             route("GET", "/api/vehicle-documents?vehicleId={vehicle}", null, READ),
             route("GET", "/api/vehicle-documents/absent/file", null, READ),

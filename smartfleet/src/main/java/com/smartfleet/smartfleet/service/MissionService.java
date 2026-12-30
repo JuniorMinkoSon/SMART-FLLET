@@ -44,6 +44,8 @@ public class MissionService {
     private final EntityManager entityManager;
     private final InspectionRepository inspectionRepository;
     private final MaintenanceRepository maintenanceRepository;
+    private final ReferenceValues referenceValues;
+    private final PreventiveMaintenanceService preventiveMaintenanceService;
 
     /* ================================================================== */
     /*  ANTI-OVERBOOKING - le backend est la seule source de verite.      */
@@ -294,8 +296,8 @@ public class MissionService {
             .driver(driver)
             .startDate(startDate)
             .endDate(endDate)
-            .site(site)
-            .client(client)
+            .site(referenceValues.site(site, null))
+            .client(referenceValues.client(client))
             .budget(budget == null ? 0L : budget)
             .status(MissionStatus.AFFECTEE)
             .build();
@@ -306,7 +308,7 @@ public class MissionService {
         reserve(driver);
 
         auditService.log(actorId, AuditEventType.MISSION_CREATED, "Mission", saved.getId(),
-            "Mission " + saved.getCode() + " creee sur " + site);
+            "Mission " + saved.getCode() + " creee sur " + saved.getSite());
         return saved;
     }
 
@@ -731,9 +733,10 @@ public class MissionService {
                 "Seule une mission en contrôle peut être validée (état actuel : " + mission.getStatus() + ")", 409);
         }
         Vehicle v = mission.getVehicle();
-        boolean inWorkshop = !maintenanceRepository
+        // Un entretien programmé pas encore commencé n'immobilise pas l'engin.
+        boolean inWorkshop = maintenanceRepository
             .findByVehicle_IdAndStatusIn(v.getId(), List.of(MaintenanceStatus.PLANIFIEE, MaintenanceStatus.EN_COURS))
-            .isEmpty();
+            .stream().anyMatch(Maintenance::isOngoing);
         if (conform && inWorkshop) {
             throw new BusinessException("VEHICLE_IN_WORKSHOP",
                 "L'engin " + v.getCode() + " a une intervention ouverte (contrôle bloquant) : il ne peut pas"
@@ -753,6 +756,8 @@ public class MissionService {
                 userRepository.findById(actorId).orElse(null));
         }
 
+        // Les compteurs du retour sont définitifs : c'est le moment d'ouvrir les entretiens échus.
+        preventiveMaintenanceService.openDue(v, actorId);
         refreshDriverStatus(mission.getDriver(), id);
 
         String detail = conform ? "Retour valide, mission cloturee"
@@ -768,7 +773,7 @@ public class MissionService {
         MissionReadingRequest.Checklist c = reading.getChecklist();
         return inspectionService.record(mission.getVehicle().getId(), mission.getId(), type,
             c.getTyresOk(), c.getBrakesOk(), c.getLightsOk(), c.getBodyworkOk(),
-            null, blankToNull(reading.getAnomaly()), reading.getKm(), null, actorId);
+            null, Labels.clean(reading.getAnomaly()), reading.getKm(), null, actorId);
     }
 
     /** L'atelier doit savoir quoi regarder : un point en défaut sans description ne le dit pas. */
@@ -813,9 +818,5 @@ public class MissionService {
 
     private static boolean isBlank(String s) {
         return s == null || s.isBlank();
-    }
-
-    private static String blankToNull(String s) {
-        return isBlank(s) ? null : s.trim();
     }
 }

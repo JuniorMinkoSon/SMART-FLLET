@@ -45,7 +45,9 @@ class AlertServiceTest {
         when(missions.findAll()).thenReturn(List.of());
         when(drivers.findAll()).thenReturn(List.of());
 
-        service = new AlertService(vehicles, missions, drivers, documents);
+        service = new AlertService(vehicles, missions, drivers, documents,
+            Mockito.mock(com.smartfleet.smartfleet.repository.IncidentRepository.class),
+            Mockito.mock(com.smartfleet.smartfleet.repository.MaintenancePlanRepository.class));
     }
 
     private Vehicle vehicle(int fuel, VehicleStatus status, VehicleCondition condition) {

@@ -25,7 +25,7 @@ public class UserService {
 
     public User createUser(String email, String password, String name, String role) {
         UserRole userRole = parseAccountRole(role);
-        if (userRepository.findByEmail(email).isPresent()) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("USER_EMAIL_EXISTS", "Email déjà utilisé", 409);
         }
 

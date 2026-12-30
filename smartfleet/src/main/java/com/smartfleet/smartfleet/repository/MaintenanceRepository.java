@@ -20,6 +20,8 @@ public interface MaintenanceRepository extends JpaRepository<Maintenance, String
      */
     List<Maintenance> findByVehicle_IdAndStatusIn(String vehicleId, List<MaintenanceStatus> statuses);
 
+    List<Maintenance> findByPlan_Id(String planId);
+
     /** Nombre d'interventions d'un engin : un seul suffit à interdire sa suppression. */
     long countByVehicle_Id(String vehicleId);
 }
