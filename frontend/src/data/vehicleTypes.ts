@@ -14,6 +14,8 @@ export const VEHICLE_TYPES = [
   'Compacteur',
   'Chargeuse',
   'Tractopelle',
+  'Chariot élévateur',
+  'Véhicule léger',
 ] as const
 
 export type VehicleType = (typeof VEHICLE_TYPES)[number]

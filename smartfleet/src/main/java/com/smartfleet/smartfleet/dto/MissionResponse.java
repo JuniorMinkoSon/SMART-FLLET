@@ -41,6 +41,8 @@ public class MissionResponse {
     private Integer arrivalEngineHours;
     private Integer arrivalFuel;
 
+    private String cancelReason;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -71,6 +73,7 @@ public class MissionResponse {
         r.arrivalKm = m.getArrivalKm();
         r.arrivalEngineHours = m.getArrivalEngineHours();
         r.arrivalFuel = m.getArrivalFuel();
+        r.cancelReason = m.getCancelReason();
         r.createdAt = m.getCreatedAt();
         r.updatedAt = m.getUpdatedAt();
         return r;

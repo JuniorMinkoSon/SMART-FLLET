@@ -82,7 +82,7 @@ public class DriverResponse {
      * L'ordre d'insertion est conservé — il porte souvent une intention, la
      * compétence principale étant citée en premier.
      */
-    static Set<String> parseList(String raw) {
+    public static Set<String> parseList(String raw) {
         Set<String> values = new LinkedHashSet<>();
         if (raw == null || raw.isBlank()) {
             return values;

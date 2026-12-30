@@ -1,42 +1,35 @@
 package com.smartfleet.smartfleet.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+/**
+ * Entrée d'un engin dans le parc : sa fiche, plus les compteurs relevés ce
+ * jour-là.
+ *
+ * Ces compteurs d'entrée ne se saisissent qu'une fois. Pour un engin loué, ce
+ * sont eux qui servent de point de départ au décompte de l'usage facturé.
+ */
 @Data
+@EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
-@AllArgsConstructor
-public class CreateVehicleRequest {
-    @NotBlank
-    private String code;
-
-    @NotBlank
-    private String type;
-
-    @NotBlank
-    private String licensePlate;
+public class CreateVehicleRequest extends UpdateVehicleRequest {
 
     @NotNull
+    @PositiveOrZero
     private Integer initialKm;
 
+    /** Facultatif : 0 si l'engin n'a pas de compteur horaire. */
+    @PositiveOrZero
+    private Integer initialEngineHours;
+
     @NotNull
+    @Min(0)
+    @Max(100)
     private Integer fuelLevel;
-
-    /** Désignation d'usage : « Pelle Komatsu 210 » plutôt que « VH-0042 ». */
-    private String name;
-
-    /** Site d'affectation. */
-    private String site;
-
-    /** INTERNE par défaut : le cas majoritaire. */
-    private com.smartfleet.smartfleet.entity.VehicleOwnership ownership;
-
-    /** Prestataire propriétaire, requis pour un engin externe. */
-    private String ownerCompany;
-
-    /** Fin de mise à disposition d'un engin externe. */
-    private java.time.LocalDate contractEndDate;
 }

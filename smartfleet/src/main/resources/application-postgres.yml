@@ -25,6 +25,21 @@ spring:
       max-lifetime: ${DB_MAX_LIFETIME_MS:240000}
 
   jpa:
+    # Le schéma appartient aux migrations Flyway (db/migration/postgresql) :
+    # Hibernate vérifie seulement que les entités y correspondent et refuse de
+    # démarrer sinon. Valeur fixe : JPA_DDL_AUTO ne s'applique qu'à H2.
+    hibernate:
+      ddl-auto: validate
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/postgresql
+    # Une base déjà en service (créée par Hibernate, sans historique Flyway)
+    # est inscrite en version 0, puis reçoit V1, écrite pour l'amener au schéma
+    # actuel sans perte de données. Avec la valeur par défaut (1), V1 serait
+    # sautée et la validation échouerait sur une base créée par main.
+    baseline-on-migrate: true
+    baseline-version: "0"

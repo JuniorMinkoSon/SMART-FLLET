@@ -1,6 +1,8 @@
 import type {
   Vehicle, Driver, Mission, FleetAlert, FuelEntry,
   VehicleStatus, MissionStatus, CounterReading, TimelineEvent, ChecklistState,
+  ChargeBearer, VehicleInput, Inspection, ReadingInput,
+  Expense, ExpenseCategory, ExpenseInput, FuelInput,
 } from '@/types'
 
 /**
@@ -30,11 +32,12 @@ const VEHICLE_STATUS: Record<string, VehicleStatus> = {
   HORS_SERVICE: 'hors_service',
 }
 
-const MISSION_STATUS: Record<string, MissionStatus> = {
+export const MISSION_STATUS: Record<string, MissionStatus> = {
   AFFECTEE: 'affectee',
   EN_COURS: 'en_cours',
   CONTROLE: 'controle',
   CLOTUREE: 'cloturee',
+  ANNULEE: 'annulee',
 }
 
 const DRIVER_STATUS: Record<string, Driver['status']> = {
@@ -71,6 +74,21 @@ interface VehicleDto {
   contractEndDate?: string | null
   driverId?: string | null
   driverName?: string | null
+  brand?: string | null
+  model?: string | null
+  manufactureYear?: number | null
+  initialEngineHours?: number | null
+  contractReference?: string | null
+  contractStartDate?: string | null
+  rentalRate?: number | null
+  rentalRateUnit?: string | null
+  fuelPaidBy?: string | null
+  maintenancePaidBy?: string | null
+  exitKm?: number | null
+  exitEngineHours?: number | null
+  archived?: boolean | null
+  archivedAt?: string | null
+  archiveReason?: string | null
 }
 
 export function toVehicle(dto: VehicleDto): Vehicle {
@@ -94,7 +112,117 @@ export function toVehicle(dto: VehicleDto): Vehicle {
     ownerCompany: dto.ownerCompany ?? undefined,
     contractEndDate: dto.contractEndDate ?? undefined,
     driverId: dto.driverId ?? undefined,
+    brand: dto.brand ?? undefined,
+    model: dto.model ?? undefined,
+    manufactureYear: dto.manufactureYear ?? undefined,
+    initialKm: dto.initialKm ?? 0,
+    initialEngineHours: dto.initialEngineHours ?? undefined,
+    contractReference: dto.contractReference ?? undefined,
+    contractStartDate: dto.contractStartDate ?? undefined,
+    rentalRate: dto.rentalRate ?? undefined,
+    rentalRateUnit: dto.rentalRateUnit === 'HEURE' ? 'HEURE' : dto.rentalRateUnit === 'JOUR' ? 'JOUR' : undefined,
+    fuelPaidBy: toChargeBearer(dto.fuelPaidBy),
+    maintenancePaidBy: toChargeBearer(dto.maintenancePaidBy),
+    archived: dto.archived === true,
+    archivedAt: dto.archivedAt ?? undefined,
+    archiveReason: dto.archiveReason ?? undefined,
+    exitKm: dto.exitKm ?? undefined,
+    exitEngineHours: dto.exitEngineHours ?? undefined,
   }
+}
+
+function toChargeBearer(value?: string | null): ChargeBearer | undefined {
+  return value === 'ENTREPRISE' || value === 'PRESTATAIRE' ? value : undefined
+}
+
+/** Fiche vierge, pour le formulaire de création. */
+export function emptyVehicleInput(): VehicleInput {
+  return {
+    code: '', type: 'Pelle', name: '', plate: '',
+    brand: '', model: '', manufactureYear: '', condition: 'BON', site: '',
+    ownership: 'INTERNE', ownerCompany: '', contractReference: '',
+    contractStartDate: '', contractEndDate: '',
+    rentalRate: '', rentalRateUnit: 'JOUR', fuelPaidBy: '', maintenancePaidBy: '',
+    initialKm: '0', initialEngineHours: '0', fuelLevel: '100',
+  }
+}
+
+/** Fiche existante remise sous forme de formulaire, pour l'édition. */
+export function vehicleToInput(v: Vehicle): VehicleInput {
+  return {
+    code: v.code,
+    type: v.type,
+    // Le nom affiché retombe sur le code quand il manque : ne pas le
+    // renvoyer tel quel, sinon l'édition inventerait une désignation.
+    name: v.name === v.code ? '' : v.name,
+    plate: v.plate,
+    brand: v.brand ?? '',
+    model: v.model ?? '',
+    manufactureYear: v.manufactureYear != null ? String(v.manufactureYear) : '',
+    condition: v.condition === 'Mauvais' ? 'MAUVAIS' : v.condition === 'Moyen' ? 'MOYEN' : 'BON',
+    site: v.site ?? '',
+    ownership: v.ownership,
+    ownerCompany: v.ownerCompany ?? '',
+    contractReference: v.contractReference ?? '',
+    contractStartDate: v.contractStartDate ?? '',
+    contractEndDate: v.contractEndDate ?? '',
+    rentalRate: v.rentalRate != null ? String(v.rentalRate) : '',
+    rentalRateUnit: v.rentalRateUnit ?? 'JOUR',
+    fuelPaidBy: v.fuelPaidBy ?? '',
+    maintenancePaidBy: v.maintenancePaidBy ?? '',
+    initialKm: String(v.initialKm),
+    initialEngineHours: String(v.initialEngineHours ?? 0),
+    fuelLevel: String(v.fuelLevel),
+  }
+}
+
+/** Champ texte vide -> absent : le serveur distingue « non renseigné » de « vide ». */
+function text(value: string): string | null {
+  const t = value.trim()
+  return t === '' ? null : t
+}
+
+function num(value: string): number | null {
+  if (value.trim() === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+/**
+ * Corps envoyé au serveur.
+ *
+ * Les champs de location ne partent que pour un engin externe : le serveur
+ * les effacerait de toute façon, mais les envoyer laisserait croire qu'ils
+ * comptent. Les compteurs d'entrée ne partent qu'à la création.
+ */
+export function toVehiclePayload(input: VehicleInput, mode: 'create' | 'update'): Record<string, unknown> {
+  const external = input.ownership === 'EXTERNE'
+  const payload: Record<string, unknown> = {
+    code: input.code.trim(),
+    type: input.type,
+    licensePlate: input.plate.trim(),
+    name: text(input.name),
+    brand: text(input.brand),
+    model: text(input.model),
+    manufactureYear: num(input.manufactureYear),
+    condition: input.condition,
+    site: text(input.site),
+    ownership: input.ownership,
+    ownerCompany: external ? text(input.ownerCompany) : null,
+    contractReference: external ? text(input.contractReference) : null,
+    contractStartDate: external ? text(input.contractStartDate) : null,
+    contractEndDate: external ? text(input.contractEndDate) : null,
+    rentalRate: external ? num(input.rentalRate) : null,
+    rentalRateUnit: external && num(input.rentalRate) != null ? input.rentalRateUnit : null,
+    fuelPaidBy: external && input.fuelPaidBy ? input.fuelPaidBy : null,
+    maintenancePaidBy: external && input.maintenancePaidBy ? input.maintenancePaidBy : null,
+  }
+  if (mode === 'create') {
+    payload.initialKm = num(input.initialKm) ?? 0
+    payload.initialEngineHours = num(input.initialEngineHours) ?? 0
+    payload.fuelLevel = num(input.fuelLevel) ?? 100
+  }
+  return payload
 }
 
 function toCondition(value?: string | null): Vehicle['condition'] {
@@ -141,14 +269,6 @@ export function toDriver(dto: DriverDto): Driver {
 // Mission
 // ---------------------------------------------------------------------------
 
-/** Liste de contrôle non renseignée : aucun point n'est déclaré vérifié. */
-const UNCHECKED: ChecklistState = {
-  pneus: false,
-  freins: false,
-  eclairage: false,
-  carrosserie: false,
-}
-
 interface MissionDto {
   id: string
   code: string
@@ -166,6 +286,7 @@ interface MissionDto {
   arrivalKm?: number | null
   arrivalEngineHours?: number | null
   arrivalFuel?: number | null
+  cancelReason?: string | null
   createdAt?: string
   updatedAt?: string
 }
@@ -185,6 +306,7 @@ export function toMission(dto: MissionDto): Mission {
     endDate: dto.endDate,
     budget: dto.budget ?? 0,
     status: MISSION_STATUS[dto.status] ?? 'affectee',
+    cancelReason: dto.cancelReason ?? undefined,
     departure,
     arrival,
     timeline: buildTimeline(dto, departure, arrival),
@@ -207,10 +329,8 @@ function toReading(
     km,
     engineHours: engineHours ?? 0,
     fuelLevel: fuel ?? 0,
-    // Le serveur ne porte pas encore la liste de contrôle. Les points sont
-    // donc rendus à faux, ce qui se lit comme « non vérifié » — et non comme
-    // un contrôle passé avec succès.
-    checklist: UNCHECKED,
+    // La checklist vient du contrôle enregistré avec le relevé : elle est
+    // rattachée ensuite par attachChecks, quand les contrôles sont lisibles.
     time: time ?? '',
   }
 }
@@ -239,6 +359,9 @@ function buildTimeline(
   }
   if (dto.status === 'CLOTUREE' && dto.updatedAt) {
     events.push({ label: 'Mission clôturée', time: dto.updatedAt })
+  }
+  if (dto.status === 'ANNULEE' && dto.updatedAt) {
+    events.push({ label: 'Mission annulée', time: dto.updatedAt })
   }
   return events
 }
@@ -282,6 +405,8 @@ interface FuelEntryDto {
   quantity?: number | null
   cost?: number | null
   station?: string | null
+  date?: string | null
+  km?: number | null
   createdAt?: string
 }
 
@@ -290,11 +415,137 @@ export function toFuelEntry(dto: FuelEntryDto): FuelEntry {
     id: dto.id,
     vehicleId: dto.vehicleId ?? '',
     missionId: dto.missionId ?? undefined,
-    date: dto.createdAt ?? '',
+    date: dto.date ?? dto.createdAt ?? '',
+    km: dto.km ?? undefined,
     liters: dto.quantity ?? 0,
     // Le serveur nomme ce champ « cost », l'interface « amount » : même montant,
     // deux vocabulaires.
     amount: dto.cost ?? 0,
     station: dto.station ?? undefined,
   }
+}
+
+/** Corps de requête d'un plein ; le compteur est facultatif. */
+export function toFuelPayload(input: FuelInput): Record<string, unknown> {
+  return {
+    quantity: Number(input.liters.replace(',', '.')),
+    cost: Number(input.amount),
+    station: input.station.trim(),
+    date: input.date,
+    km: input.km.trim() === '' ? null : Number(input.km),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dépenses (CDC §5.5)
+// ---------------------------------------------------------------------------
+
+export interface ExpenseDto {
+  id: string
+  vehicleId: string
+  vehicleCode?: string | null
+  missionId?: string | null
+  missionCode?: string | null
+  category: string
+  label: string
+  amount: number
+  date: string
+  reference?: string | null
+  createdByName?: string | null
+}
+
+export function toExpense(dto: ExpenseDto): Expense {
+  return {
+    id: dto.id,
+    vehicleId: dto.vehicleId,
+    vehicleCode: dto.vehicleCode ?? undefined,
+    missionId: dto.missionId ?? undefined,
+    missionCode: dto.missionCode ?? undefined,
+    category: dto.category as ExpenseCategory,
+    label: dto.label,
+    amount: dto.amount,
+    date: dto.date,
+    reference: dto.reference ?? undefined,
+    createdByName: dto.createdByName ?? undefined,
+  }
+}
+
+/**
+ * Corps de requête d'une dépense. Une dépense de mission n'envoie pas l'engin :
+ * le serveur prend celui de la mission.
+ */
+export function toExpensePayload(input: ExpenseInput): Record<string, unknown> {
+  const missionId = input.missionId || null
+  return {
+    vehicleId: missionId ? null : input.vehicleId,
+    missionId,
+    category: input.category,
+    label: input.label.trim(),
+    amount: Number(input.amount),
+    date: input.date,
+    reference: input.reference.trim() || null,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Contrôles de départ et de retour (CDC §5.4)
+// ---------------------------------------------------------------------------
+
+/** Corps de requête du départ ou du retour. */
+export function toReadingPayload(input: ReadingInput) {
+  const anomaly = input.anomaly?.trim()
+  return {
+    km: input.km,
+    engineHours: input.engineHours,
+    fuel: input.fuelLevel,
+    checklist: {
+      tyresOk: input.checklist.pneus,
+      brakesOk: input.checklist.freins,
+      lightsOk: input.checklist.eclairage,
+      bodyworkOk: input.checklist.carrosserie,
+    },
+    anomaly: anomaly ? anomaly : null,
+  }
+}
+
+function toChecklistState(i: Inspection): ChecklistState {
+  return {
+    pneus: i.tyresOk,
+    freins: i.brakesOk,
+    eclairage: i.lightsOk,
+    carrosserie: i.bodyworkOk,
+  }
+}
+
+/**
+ * Rattache à chaque relevé la checklist du contrôle enregistré avec lui.
+ *
+ * Le serveur enregistre un contrôle « avant départ » et un contrôle « retour
+ * de mission » à chaque passage. Le plus récent l'emporte : un départ refusé
+ * puis repris laisse deux contrôles avant départ, et seul le dernier a
+ * autorisé le départ.
+ */
+export function attachChecks(missions: Mission[], inspections: Inspection[]): Mission[] {
+  if (inspections.length === 0) return missions
+  const latest = (missionId: string, type: Inspection['type']) =>
+    inspections
+      .filter((i) => i.missionId === missionId && i.type === type)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+
+  const withCheck = (r: CounterReading | undefined, i: Inspection | undefined) =>
+    r && i
+      ? {
+          ...r,
+          checklist: toChecklistState(i),
+          result: i.result,
+          anomaly: i.anomaly ?? undefined,
+          inspectorName: i.inspectorName ?? undefined,
+        }
+      : r
+
+  return missions.map((m) => ({
+    ...m,
+    departure: withCheck(m.departure, latest(m.id, 'AVANT_DEPART')),
+    arrival: withCheck(m.arrival, latest(m.id, 'APRES_MISSION')),
+  }))
 }

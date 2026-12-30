@@ -31,7 +31,11 @@ public class User {
     @Builder.Default
     private Boolean enabled = true;
 
+    // Driver pointe déjà vers User : inclus ici, equals, hashCode et toString
+    // s'appelleraient l'un l'autre sans fin.
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL)
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
     private Driver driver;
 
     @Column(name = "created_at", nullable = false, updatable = false)

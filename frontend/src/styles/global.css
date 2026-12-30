@@ -479,6 +479,11 @@ table.data-table {
   box-shadow: var(--focus-ring);
 }
 .option-card:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Contenu d'une option sur plusieurs lignes : nom, détail, missions en cause. */
+.option-card .option-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.option-detail { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); }
+.nowrap { white-space: nowrap; }
+.option-detail.is-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 
 .checklist-item {
   display: flex;

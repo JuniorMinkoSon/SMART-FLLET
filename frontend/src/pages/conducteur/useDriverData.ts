@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/store/authStore'
 import { useFleetStore } from '@/store/fleetStore'
+import { driverAgenda } from '@/utils/booking'
 
 /**
  * Fiche, mission en cours et engin du conducteur connecté.
@@ -19,12 +20,12 @@ export function useDriverData() {
     drivers.find((d) => d.id === user?.driverId) ??
     (user?.role === 'conducteur' ? drivers[0] : undefined)
 
-  // Une mission clôturée n'est plus la mission du jour : c'est celle encore
-  // ouverte qui porte le départ et le retour à saisir.
-  const mission = missions.find(
-    (m) => m.driverId === driver?.id && m.status !== 'cloturee'
-  )
+  // La mission du jour est celle qu'il conduit, sinon la prochaine à partir.
+  // Prendre la première non clôturée de la liste, comme avant, faisait
+  // parfois apparaître une mission du mois suivant à la place de celle en
+  // cours : le bouton « Démarrer » visait alors la mauvaise mission.
+  const { current: mission, upcoming, awaitingControl } = driverAgenda(missions, driver?.id)
   const vehicle = vehicles.find((v) => v.id === mission?.vehicleId)
 
-  return { user, driver, mission, vehicle }
+  return { user, driver, mission, vehicle, upcoming, awaitingControl }
 }

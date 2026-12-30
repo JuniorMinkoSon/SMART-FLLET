@@ -3,30 +3,36 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { useApiStore } from '@/store/apiStore'
 import type { UserRole } from '@/types'
+import { homeFor } from '@/utils/roles'
+import { useAuthOptions } from '@/hooks/useAuthOptions'
+import { consumeSessionExpired } from '@/store/apiStore'
 import { AlertCircle, CheckCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function landingFor(role: UserRole) {
-  return role === 'conducteur' ? '/conducteur' : '/dashboard'
-}
 
 /**
  * Raccourcis de saisie vers les comptes du jeu de démonstration.
  *
  * Ces comptes existent réellement en base : les boutons remplissent le
  * formulaire, la vérification reste entièrement du ressort du serveur.
+ * Affichés seulement quand le serveur tourne avec son jeu d'essai : en
+ * service, ils publiaient des mots de passe sur l'écran de connexion.
  */
 const DEMO_ACCOUNTS = [
   { id: 'admin', name: 'Administrateur', email: 'admin@smartfleet.com', password: 'admin123' },
-  { id: 'gestion', name: 'Gestionnaire', email: 'gestion@smartfleet.com', password: 'gestion123' },
-  { id: 'conducteur', name: 'Conducteur', email: 'conducteur@smartfleet.com', password: 'conduct123' },
+  { id: 'gestion', name: 'Chef de projet', email: 'gestion@smartfleet.com', password: 'gestion123' },
+  { id: 'conducteur', name: 'Opérateur', email: 'conducteur@smartfleet.com', password: 'conduct123' },
+  { id: 'dg', name: 'Direction générale', email: 'dg@smartfleet.com', password: 'direction123' },
 ]
 
 export function Login() {
   const { setUser } = useAuthStore()
   const { fetch, setToken } = useApiStore()
   const navigate = useNavigate()
+  const { registrationOpen, demo } = useAuthOptions()
+  // Lu une seule fois : la marque est effacée à la lecture.
+  const [expired] = useState(consumeSessionExpired)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -49,7 +55,7 @@ export function Login() {
   }) => {
     setSuccess(true)
     setUser(user)
-    setTimeout(() => navigate(landingFor(user.role)), 400)
+    setTimeout(() => navigate(homeFor(user.role)), 400)
   }
 
   const submit = async (e: FormEvent) => {
@@ -114,6 +120,13 @@ export function Login() {
         <p className="muted" style={{ marginBottom: 24, textAlign: 'center' }}>
           Gestion de flotte — connexion
         </p>
+
+        {expired && !error && !success && (
+          <div className="form-feedback is-error" role="status" style={{ marginBottom: 16 }}>
+            <AlertCircle size={18} />
+            <span>Votre session a pris fin. Reconnectez-vous pour continuer.</span>
+          </div>
+        )}
 
         <form onSubmit={submit} noValidate>
           <div className="field">
@@ -187,25 +200,33 @@ export function Login() {
         </form>
 
         <p className="muted small" style={{ marginTop: 20, textAlign: 'center' }}>
-          Pas de compte ? <Link to="/register" className="link">S'inscrire</Link>
+          {registrationOpen ? (
+            <>
+              Pas de compte ? <Link to="/register" className="link">S'inscrire</Link>
+            </>
+          ) : (
+            'Pas de compte ? Demandez-le à votre administrateur.'
+          )}
         </p>
 
-        <div className="demo-accounts">
-          Comptes de démonstration :
-          {DEMO_ACCOUNTS.map((u) => (
-            <button
-              key={u.id}
-              type="button"
-              onClick={() => {
-                setEmail(u.email)
-                setPassword(u.password)
-                setTouched({ email: true, password: true })
-              }}
-            >
-              <strong>{u.name}</strong> — {u.email} / {u.password}
-            </button>
-          ))}
-        </div>
+        {demo && (
+          <div className="demo-accounts">
+            Comptes de démonstration :
+            {DEMO_ACCOUNTS.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => {
+                  setEmail(u.email)
+                  setPassword(u.password)
+                  setTouched({ email: true, password: true })
+                }}
+              >
+                <strong>{u.name}</strong> — {u.email} / {u.password}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

@@ -44,7 +44,7 @@ public class MaintenanceController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<MaintenanceDtos.Response>> list(
         @RequestParam(required = false) String vehicleId,
         @RequestParam(required = false) MaintenanceStatus status

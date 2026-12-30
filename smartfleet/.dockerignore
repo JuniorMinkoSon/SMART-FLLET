@@ -1,0 +1,7 @@
+# Seuls pom.xml et src entrent dans l'image. Sans ce fichier, Docker recevait
+# aussi target/ (jar de 150 Mo) et la base H2 locale à chaque construction.
+target
+data
+*.log
+.idea
+.vscode

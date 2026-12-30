@@ -54,16 +54,28 @@ public class AuditEventResponse {
         return switch (e.getEventType()) {
             case MISSION_CREATED -> "Mission creee";
             case MISSION_ASSIGNED -> "Mission affectee";
+            case MISSION_CANCELLED -> "Mission annulee";
             case MISSION_STARTED -> "Depart de mission";
             case MISSION_RETURNED -> "Retour de mission";
             case MISSION_VALIDATED -> "Retour valide";
             case MISSION_SENT_TO_MAINTENANCE -> "Engin envoye en atelier";
             case MISSION_CONFLICT_REJECTED -> "Affectation refusee";
             case FUEL_RECORDED -> "Ravitaillement";
+            case FUEL_DELETED -> "Ravitaillement supprime";
+            case EXPENSE_RECORDED -> "Depense saisie";
+            case EXPENSE_DELETED -> "Depense supprimee";
             case INSPECTION_RECORDED -> "Controle effectue";
             case USER_CREATED -> "Compte cree";
             case USER_DELETED -> "Compte supprime";
+            case USER_DISABLED -> "Compte desactive";
+            case USER_ENABLED -> "Compte reactive";
+            case PASSWORD_CHANGED -> "Mot de passe change";
+            case PASSWORD_RESET -> "Mot de passe reinitialise";
             case VEHICLE_CREATED -> "Engin ajoute";
+            case VEHICLE_UPDATED -> "Fiche engin modifiee";
+            case VEHICLE_ARCHIVED -> "Engin retire du parc";
+            case VEHICLE_RESTORED -> "Engin remis au parc";
+            case VEHICLE_DELETED -> "Engin supprime";
             case DRIVER_CREATED -> "Conducteur ajoute";
             case LOGIN_SUCCESS -> "Connexion";
             case LOGIN_FAILED -> "Echec de connexion";

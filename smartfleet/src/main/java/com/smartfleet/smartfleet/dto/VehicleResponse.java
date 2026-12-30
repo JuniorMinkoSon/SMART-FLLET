@@ -60,6 +60,37 @@ public class VehicleResponse {
     /** Fin de mise à disposition d'un engin externe. */
     private java.time.LocalDate contractEndDate;
 
+    private String brand;
+    private String model;
+    private Integer manufactureYear;
+
+    /** Heures moteur à l'entrée dans le parc. */
+    private Integer initialEngineHours;
+
+    private String contractReference;
+    private java.time.LocalDate contractStartDate;
+
+    /** Tarif de location en F CFA, par {@link #rentalRateUnit}. */
+    private Long rentalRate;
+
+    /** JOUR ou HEURE. */
+    private String rentalRateUnit;
+
+    /** ENTREPRISE ou PRESTATAIRE. */
+    private String fuelPaidBy;
+
+    /** ENTREPRISE ou PRESTATAIRE. */
+    private String maintenancePaidBy;
+
+    /** Compteurs relevés à la sortie du parc. */
+    private Integer exitKm;
+    private Integer exitEngineHours;
+
+    /** Vrai si l'engin a été retiré du parc. */
+    private boolean archived;
+    private LocalDateTime archivedAt;
+    private String archiveReason;
+
     /** Conducteur affecté, s'il y en a un. */
     private String driverId;
 
@@ -100,6 +131,21 @@ public class VehicleResponse {
             .ownership(v.getOwnership() == null ? "INTERNE" : v.getOwnership().name())
             .ownerCompany(v.getOwnerCompany())
             .contractEndDate(v.getContractEndDate())
+            .brand(v.getBrand())
+            .model(v.getModel())
+            .manufactureYear(v.getManufactureYear())
+            .initialEngineHours(v.getInitialEngineHours())
+            .contractReference(v.getContractReference())
+            .contractStartDate(v.getContractStartDate())
+            .rentalRate(v.getRentalRate())
+            .rentalRateUnit(v.getRentalRateUnit() == null ? null : v.getRentalRateUnit().name())
+            .fuelPaidBy(v.getFuelPaidBy() == null ? null : v.getFuelPaidBy().name())
+            .maintenancePaidBy(v.getMaintenancePaidBy() == null ? null : v.getMaintenancePaidBy().name())
+            .exitKm(v.getExitKm())
+            .exitEngineHours(v.getExitEngineHours())
+            .archived(v.isArchived())
+            .archivedAt(v.getArchivedAt())
+            .archiveReason(v.getArchiveReason())
             .driverId(driver == null ? null : driver.getId())
             .driverName(driver == null ? null : driver.getName())
             .createdAt(v.getCreatedAt())

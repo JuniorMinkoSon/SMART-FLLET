@@ -34,6 +34,7 @@ public class InspectionService {
     private final VehicleRepository vehicleRepository;
     private final MissionRepository missionRepository;
     private final AuditService auditService;
+    private final com.smartfleet.smartfleet.repository.UserRepository userRepository;
 
     /**
      * Enregistre un contrôle et en tire les conséquences.
@@ -76,7 +77,9 @@ public class InspectionService {
             .result(resolveResult(declaredResult, tyresOk, brakesOk, lightsOk, bodyworkOk))
             .anomaly(anomaly)
             .kmReading(kmReading)
-            .inspector(inspector)
+            // L'auteur engage sa responsabilité : il est relevé d'après le compte
+            // connecté, qu'il n'est pas possible de déclarer à sa place.
+            .inspector(inspector != null ? inspector : userOf(actorId))
             .build();
 
         Inspection saved = inspectionRepository.save(inspection);
@@ -96,28 +99,39 @@ public class InspectionService {
         return saved;
     }
 
+    private User userOf(String actorId) {
+        return actorId == null ? null : userRepository.findById(actorId).orElse(null);
+    }
+
     /**
      * Verdict retenu.
      *
-     * Le résultat déclaré fait foi. En son absence, il est déduit des points
-     * vérifiés : un défaut de freins est bloquant, les autres appellent une
-     * surveillance. Les freins sont traités à part parce qu'un engin qui ne
-     * s'arrête pas n'est pas un engin qu'on surveille.
+     * Déduit des points vérifiés : un défaut de freins est bloquant, les autres
+     * appellent une surveillance. Les freins sont traités à part parce qu'un
+     * engin qui ne s'arrête pas n'est pas un engin qu'on surveille.
+     *
+     * Le verdict déclaré peut aggraver ce résultat, jamais l'atténuer : le
+     * contrôleur doit pouvoir juger bloquant un défaut que les quatre cases ne
+     * décrivent pas (fuite hydraulique), mais déclarer « conforme » un engin
+     * aux freins en défaut le remettrait en service sans réparation.
      */
-    private InspectionResult resolveResult(
+    static InspectionResult resolveResult(
         InspectionResult declared,
         boolean tyresOk, boolean brakesOk, boolean lightsOk, boolean bodyworkOk
     ) {
-        if (declared != null) {
-            return declared;
-        }
+        InspectionResult computed;
         if (!brakesOk) {
-            return InspectionResult.CRITIQUE;
+            computed = InspectionResult.CRITIQUE;
+        } else if (tyresOk && lightsOk && bodyworkOk) {
+            computed = InspectionResult.OK;
+        } else {
+            computed = InspectionResult.ATTENTION;
         }
-        if (tyresOk && lightsOk && bodyworkOk) {
-            return InspectionResult.OK;
+        if (declared == null) {
+            return computed;
         }
-        return InspectionResult.ATTENTION;
+        // L'ordre de l'énumération est celui de la gravité : OK < ATTENTION < CRITIQUE.
+        return declared.compareTo(computed) > 0 ? declared : computed;
     }
 
     /**

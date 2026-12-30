@@ -121,13 +121,11 @@ describe('Mission', () => {
     expect(m.departure?.fuelLevel).toBe(80)
   })
 
-  it('ne déclare aucun point de contrôle vérifié', () => {
-    // Le serveur ne porte pas encore la liste : afficher des cases cochées
-    // affirmerait un contrôle qui n'a pas eu lieu.
+  it('ne présente pas une checklist absente comme une checklist en défaut', () => {
+    // Sans contrôle enregistré, la checklist est « non renseignée » : la
+    // rendre à faux affichait quatre défauts sur chaque retour.
     const m = toMission({ ...base, departureKm: 100 })
-    expect(m.departure?.checklist).toEqual({
-      pneus: false, freins: false, eclairage: false, carrosserie: false,
-    })
+    expect(m.departure?.checklist).toBeUndefined()
   })
 
   it('ne retient dans la chronologie que les étapes réellement franchies', () => {

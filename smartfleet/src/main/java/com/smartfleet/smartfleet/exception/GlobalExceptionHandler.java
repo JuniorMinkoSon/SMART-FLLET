@@ -80,6 +80,99 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
+    /**
+     * Corps de requête illisible : JSON mal formé, valeur hors énumération
+     * (« ownership »: « LOUE »), date au mauvais format, encodage invalide.
+     *
+     * C'est une erreur du client, pas du serveur : sans ce traitement elle
+     * tombait dans le cas général et répondait 500, ce qui la faisait passer
+     * pour une panne et masquait la saisie à corriger.
+     */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(
+        org.springframework.http.converter.HttpMessageNotReadableException ex
+    ) {
+        log.debug("Corps de requete illisible", ex);
+        ErrorResponse error = new ErrorResponse(
+            "MALFORMED_REQUEST",
+            "Requête illisible : un champ a un format ou une valeur non reconnus.",
+            400, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * Paramètre d'adresse au mauvais format (« ?from=demain » au lieu d'une
+     * date) : erreur du client, à corriger, et non panne du serveur.
+     */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex
+    ) {
+        ErrorResponse error = new ErrorResponse(
+            "INVALID_PARAMETER",
+            "Paramètre « " + ex.getName() + " » invalide.",
+            400, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    /** Un paramètre obligatoire manque : c'est la demande qui est incomplète, pas le serveur. */
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(
+            org.springframework.web.bind.MissingServletRequestParameterException ex) {
+        ErrorResponse error = new ErrorResponse("MISSING_PARAMETER",
+            "Paramètre obligatoire manquant : " + ex.getParameterName(), 400, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * Deux enregistrements simultanés se sont gênés : verrou non obtenu, ou
+     * même valeur unique prise au même instant (par exemple deux missions
+     * créées ensemble sur des engins différents reçoivent le même numéro).
+     * La demande peut être refaite ; une erreur 500 laissait croire à une panne.
+     */
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentWrite(Exception ex) {
+        log.warn("Ecriture refusee (conflit de donnees) : {}", ex.getMessage());
+        ErrorResponse error = new ErrorResponse("CONCURRENT_UPDATE",
+            "Un autre enregistrement a eu lieu au même moment. Rechargez la page et réessayez.",
+            409, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * Seule une valeur unique déjà prise (SQLState 23505) vient de deux
+     * enregistrements simultanés. Les autres contraintes (valeur non permise,
+     * référence absente) signalent un défaut du serveur ou de la base : les
+     * présenter comme un conflit à refaire le cachait. C'est ainsi qu'une base
+     * en retard sur le code a refusé le rôle DG en répondant « réessayez ».
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleIntegrityViolation(
+            org.springframework.dao.DataIntegrityViolationException ex) {
+        if (isUniqueViolation(ex)) {
+            return handleConcurrentWrite(ex);
+        }
+        log.error("Ecriture refusee par une contrainte de la base", ex);
+        ErrorResponse error = new ErrorResponse(
+            "INTERNAL_ERROR", "Erreur interne du serveur", 500, LocalDateTime.now());
+        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    private static boolean isUniqueViolation(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.springframework.dao.DuplicateKeyException) {
+                return true;
+            }
+            if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+            if (cause == cause.getCause()) {
+                break;
+            }
+        }
+        return false;
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         // Trace cote serveur, message generique cote client (pas de fuite d'info).

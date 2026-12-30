@@ -17,12 +17,13 @@ import { SmartFleetLogo } from '@/components/SmartFleetLogo'
 import { Carousel } from '@/components/ui/Carousel'
 import { FLEET_IMAGES } from '@/data/fleetImages'
 import './Landing.css'
+import { useAuthOptions } from '@/hooks/useAuthOptions'
 
 const PILLARS = [
   {
     Icon: MapPin,
-    title: 'Suivi en temps réel',
-    text: "Position, compteurs et statut de chaque engin, mis à jour à chaque départ et chaque retour.",
+    title: 'Suivi du parc',
+    text: "Chantier, compteurs et statut de chaque engin, mis à jour à chaque départ et chaque retour.",
   },
   {
     Icon: ClipboardList,
@@ -32,7 +33,7 @@ const PILLARS = [
   {
     Icon: FileCheck2,
     title: 'Contrôles & rapports',
-    text: 'Rapports journaliers signés par les opérateurs, validés par le gestionnaire.',
+    text: 'Checklist au départ et au retour, validation par le chef de projet, coûts par engin et par chantier.',
   },
   {
     Icon: ShieldCheck,
@@ -44,7 +45,7 @@ const PILLARS = [
 const WORKFLOW = [
   {
     Icon: CalendarClock,
-    role: 'Gestionnaire',
+    role: 'Chef de projet',
     title: 'Planifie et affecte',
     text: "Crée le chantier, choisit l'engin et l'opérateur. Le moteur anti-overbooking refuse toute double affectation.",
   },
@@ -52,11 +53,11 @@ const WORKFLOW = [
     Icon: Fuel,
     role: 'Opérateur',
     title: 'Exécute sur le terrain',
-    text: 'Depuis son téléphone : départ, compteurs, carburant, état de l’engin, photos et incidents.',
+    text: 'Depuis son téléphone : départ, compteurs, carburant, dépenses et état de l’engin.',
   },
   {
     Icon: FileCheck2,
-    role: 'Gestionnaire',
+    role: 'Chef de projet',
     title: 'Contrôle et valide',
     text: 'Compare départ et retour, valide le rapport ou envoie l’engin en maintenance.',
   },
@@ -64,12 +65,15 @@ const WORKFLOW = [
     Icon: BarChart3,
     role: 'Direction',
     title: 'Décide sur des chiffres',
-    text: 'Disponibilité de la flotte, coûts, consommation et incidents consolidés en un tableau de bord.',
+    text: 'Disponibilité de la flotte, coûts, consommation et alertes réunis en un tableau de bord.',
   },
 ]
 
 export function Landing() {
   const [menuOpen, setMenuOpen] = useState(false)
+  // Inscription fermée (réglage par défaut) : les liens « S'inscrire » menaient
+  // à un formulaire refusé par le serveur.
+  const { registrationOpen } = useAuthOptions()
 
   return (
     <div className="landing">
@@ -90,7 +94,9 @@ export function Landing() {
             <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
             <div className="landing-links-cta">
               <Link to="/login" className="btn btn-secondary btn-sm">Se connecter</Link>
-              <Link to="/register" className="btn btn-accent btn-sm">S'inscrire</Link>
+              {registrationOpen && (
+                <Link to="/register" className="btn btn-accent btn-sm">S'inscrire</Link>
+              )}
             </div>
           </nav>
 
@@ -120,9 +126,15 @@ export function Landing() {
               prenez vos décisions sur des données remontées du terrain.
             </p>
             <div className="landing-hero-actions">
-              <Link to="/register" className="btn btn-accent btn-lg">
-                Demander un accès <ArrowRight size={18} />
-              </Link>
+              {registrationOpen ? (
+                <Link to="/register" className="btn btn-accent btn-lg">
+                  Demander un accès <ArrowRight size={18} />
+                </Link>
+              ) : (
+                <Link to="/login" className="btn btn-accent btn-lg">
+                  Se connecter <ArrowRight size={18} />
+                </Link>
+              )}
               <a href="#fonctionnalites" className="btn btn-ghost btn-lg">
                 Découvrir la solution
               </a>
@@ -281,7 +293,7 @@ export function Landing() {
           <nav aria-label="Accès">
             <h4>Accès</h4>
             <Link to="/login">Se connecter</Link>
-            <Link to="/register">Créer un compte</Link>
+            {registrationOpen && <Link to="/register">Créer un compte</Link>}
           </nav>
 
           <div>

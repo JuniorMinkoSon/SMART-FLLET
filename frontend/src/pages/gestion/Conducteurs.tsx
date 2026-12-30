@@ -146,7 +146,7 @@ export function Conducteurs() {
     <div className="page">
       <div className="page-head">
         <div className="page-head-text">
-          <h1>Conducteurs</h1>
+          <h1>Opérateurs</h1>
           <div className="page-head-sub">
             {drivers.length} conducteur{drivers.length > 1 ? 's' : ''}
             {counts.sans_habilitation > 0 && (

@@ -22,9 +22,15 @@ public class UserResponse {
     private UserRole role;
     private Boolean enabled;
     private LocalDateTime createdAt;
+    /** Le compte a encore le mot de passe public du jeu d'essai. */
+    private boolean publicPassword;
 
     public static UserResponse from(User u) {
+        return from(u, false);
+    }
+
+    public static UserResponse from(User u, boolean publicPassword) {
         return new UserResponse(u.getId(), u.getEmail(), u.getName(),
-            u.getRole(), u.getEnabled(), u.getCreatedAt());
+            u.getRole(), u.getEnabled(), u.getCreatedAt(), publicPassword);
     }
 }

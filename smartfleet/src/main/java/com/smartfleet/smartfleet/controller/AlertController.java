@@ -29,7 +29,7 @@ public class AlertController {
     private final DriverRepository driverRepository;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
     public ResponseEntity<List<FleetAlertResponse>> getAllAlerts() {
         return ResponseEntity.ok(alertService.currentAlerts());
     }

@@ -1,7 +1,9 @@
 # --------------------------------------------------------------------------
 # Build
 # --------------------------------------------------------------------------
-FROM node:20-alpine AS builder
+# Node 24, comme le poste de développement. Node 20 n'est plus maintenu depuis
+# avril 2026.
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -20,10 +22,12 @@ RUN npm run build
 # Runtime : nginx sert les fichiers statiques et relaie /api vers le backend.
 # Le navigateur ne voit qu'une seule origine, donc aucun probleme de CORS.
 # --------------------------------------------------------------------------
-FROM nginx:1.27-alpine
+# Branche stable de nginx : elle reçoit les correctifs de sécurité.
+FROM nginx:stable-alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

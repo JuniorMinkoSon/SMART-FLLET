@@ -35,6 +35,7 @@ const MISSION_TONES: Record<MissionStatus, PillTone> = {
   en_cours: 'accent',
   controle: 'warning',
   cloturee: 'success',
+  annulee: 'neutral',
 }
 
 export function StatusBadge({ status }: { status: VehicleStatus | string }) {
@@ -189,4 +190,5 @@ export function ErrorState({
 /*  Ré-export : les écrans importent tout depuis '@/components/ui'.           */
 /* -------------------------------------------------------------------------- */
 
-export * from './system'
+export { PageHead, Toolbar, ToolbarSpacer, SearchField, Chips, SelectField, Panel, TileGrid, Tile, ListTable, Row, Cell, Identity, Pill, Blank } from './system'
+export type { ChipOption, PillTone } from './system'

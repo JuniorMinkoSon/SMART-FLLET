@@ -3,7 +3,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useFleetStore } from '@/store/fleetStore'
 import { missionOrchestrator } from '@/services/MissionOrchestrator'
 import { permissionService } from '@/services/PermissionService'
-import type { CounterReading, FuelEntry } from '@/types'
+import type { ReadingInput } from '@/types'
 
 /**
  * useMissionWorkflow - Façade pour orchestrer les workflows métier
@@ -48,7 +48,7 @@ export function useMissionWorkflow() {
   )
 
   const startMission = useCallback(
-    (missionId: string, departure: Omit<CounterReading, 'time'>) => {
+    (missionId: string, departure: ReadingInput) => {
       ensurePermission('mission.start')
       ensureActor()
       return missionOrchestrator.startMission(missionId, departure)
@@ -57,7 +57,7 @@ export function useMissionWorkflow() {
   )
 
   const returnMission = useCallback(
-    (missionId: string, arrival: Omit<CounterReading, 'time'>) => {
+    (missionId: string, arrival: ReadingInput) => {
       ensurePermission('mission.return')
       ensureActor()
       return missionOrchestrator.returnMission(missionId, arrival)
@@ -66,53 +66,13 @@ export function useMissionWorkflow() {
   )
 
   const validateReturn = useCallback(
-    (missionId: string, isConform: boolean = true) => {
+    (missionId: string, isConform: boolean = true, reason?: string) => {
       ensurePermission('mission.validate')
       ensureActor()
-      return missionOrchestrator.validateReturn(missionId, isConform)
+      return missionOrchestrator.validateReturn(missionId, isConform, reason)
     },
     [ensurePermission, ensureActor]
   )
-
-  // ========== FUEL ==========
-
-  const recordFuel = useCallback(
-    (entry: Omit<FuelEntry, 'id'>) => {
-      ensurePermission('fuel.create')
-      ensureActor()
-      fleetStore.addFuelEntry(entry)
-    },
-    [ensurePermission, ensureActor, fleetStore]
-  )
-
-  // ========== QUERIES ==========
-
-  const getEligibleVehicles = useCallback(() => {
-    return fleetStore.vehicles.filter((v) => v.status === 'disponible')
-  }, [fleetStore])
-
-  const getEligibleDrivers = useCallback(() => {
-    return fleetStore.drivers.filter((d) => d.status === 'disponible')
-  }, [fleetStore])
-
-  const getDriverMissions = useCallback(
-    (driverId: string) => {
-      if (!user) return []
-      if (user.role === 'conducteur' && user.driverId !== driverId) return []
-      return fleetStore.missions.filter((m) => m.driverId === driverId)
-    },
-    [user, fleetStore]
-  )
-
-  const getUserMissions = useCallback(() => {
-    if (!user) return []
-    if (user.role === 'conducteur') {
-      const driverId = user.driverId
-      if (!driverId) return []
-      return fleetStore.missions.filter((m) => m.driverId === driverId)
-    }
-    return fleetStore.missions
-  }, [user, fleetStore])
 
   const getVisibleMissions = useCallback(() => {
     if (!user) return []
@@ -124,35 +84,5 @@ export function useMissionWorkflow() {
     return fleetStore.missions
   }, [user, fleetStore])
 
-  const canPerform = useCallback(
-    (action: string) => {
-      if (!user) return false
-      return permissionService.hasPermission(user.role, action)
-    },
-    [user]
-  )
-
-  return {
-    // Actions
-    createMission,
-    startMission,
-    returnMission,
-    validateReturn,
-    recordFuel,
-
-    // Queries
-    getEligibleVehicles,
-    getEligibleDrivers,
-    getDriverMissions,
-    getUserMissions,
-    getVisibleMissions,
-    canPerform,
-
-    // Store data
-    missions: fleetStore.missions,
-    vehicles: fleetStore.vehicles,
-    drivers: fleetStore.drivers,
-    fuelEntries: fleetStore.fuelEntries,
-    alerts: fleetStore.alerts,
-  }
+  return { createMission, startMission, returnMission, validateReturn, getVisibleMissions }
 }

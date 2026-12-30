@@ -36,3 +36,6 @@ smartfleet/data/
 backend/node_modules/
 backend/*.log
 backend/smartfleet.db*
+
+# Sauvegardes de la base (docker compose) : des donnees reelles, jamais du code.
+sauvegardes/

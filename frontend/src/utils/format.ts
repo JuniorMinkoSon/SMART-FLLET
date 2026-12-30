@@ -4,6 +4,15 @@ export function formatFCFA(amount: number): string {
   return `${amount} FCFA`
 }
 
+/**
+ * Montant exact : « 3 500 FCFA ». formatFCFA arrondit au millier (« 4k FCFA »),
+ * ce qui convient à une tuile de synthèse, pas à une ligne de dépense, à un
+ * total ni à une comparaison avec un budget.
+ */
+export function formatAmount(amount: number): string {
+  return `${Math.round(amount).toLocaleString('fr-FR')} FCFA`
+}
+
 export function formatNumber(n: number): string {
   return n.toLocaleString('fr-FR')
 }

@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import { DriverLayout } from './DriverLayout'
 import { useDriverData } from './useDriverData'
-import { useAuthStore } from '@/store/authStore'
+import { useApiStore } from '@/store/apiStore'
+import { PasswordChangeForm } from '@/components/account/PasswordChangeForm'
 
 export function DriverProfil() {
   const { user, driver } = useDriverData()
-  const logout = useAuthStore((s) => s.logout)
+  const signOut = useApiStore((s) => s.signOut)
   const navigate = useNavigate()
 
   return (
@@ -32,10 +33,14 @@ export function DriverProfil() {
           <span>{driver?.skills.join(', ') ?? '—'}</span>
         </div>
       </div>
+      <div className="card">
+        <div className="card-title">Mon mot de passe</div>
+        <PasswordChangeForm />
+      </div>
       <button
         className="btn btn-secondary btn-block"
         onClick={() => {
-          logout()
+          signOut()
           navigate('/login')
         }}
       >

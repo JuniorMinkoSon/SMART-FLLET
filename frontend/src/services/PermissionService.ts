@@ -1,6 +1,9 @@
 /**
  * PERMISSION SERVICE - RBAC centralisé
- * Définit qui peut faire quoi, de manière granulaire, pour les 3 rôles MVP.
+ * Définit qui peut faire quoi, de manière granulaire, pour les 4 rôles :
+ * administrateur, chef de projet (gestionnaire), opérateur (conducteur) et
+ * direction générale. Le serveur reste juge : ce tableau ne fait que régler
+ * ce que l'interface propose.
  */
 
 import type { UserRole } from '@/types'
@@ -38,6 +41,13 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'fuel.create', 'fuel.view_own',
     'incident.create',
     'dashboard.conducteur',
+  ],
+
+  // Consultation seule : aucune permission d'écriture.
+  dg: [
+    'vehicle.view_all', 'driver.view_all', 'mission.view_all', 'assignment.view_all',
+    'fuel.view_operational', 'fuel.view_financial', 'incident.view_all',
+    'analytics.view', 'dashboard.direction',
   ],
 }
 

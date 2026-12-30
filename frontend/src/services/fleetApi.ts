@@ -44,7 +44,7 @@ export interface ApiMission {
   startDate: string
   endDate: string
   budget: number
-  status: 'AFFECTEE' | 'EN_COURS' | 'CONTROLE' | 'CLOTUREE'
+  status: 'AFFECTEE' | 'EN_COURS' | 'CONTROLE' | 'CLOTUREE' | 'ANNULEE'
   vehicleId: string | null
   vehicleCode: string | null
   vehicleType: string | null

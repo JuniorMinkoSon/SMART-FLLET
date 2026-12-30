@@ -6,7 +6,11 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "missions")
+@Table(name = "missions", indexes = {
+    // Lus par chaque contrôle de chevauchement (engin ou opérateur, puis dates).
+    @Index(name = "idx_missions_vehicle_period", columnList = "vehicle_id, start_date, end_date"),
+    @Index(name = "idx_missions_driver_period", columnList = "driver_id, start_date, end_date"),
+})
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -34,8 +38,9 @@ public class Mission {
     @NotNull
     private LocalDateTime endDate;
 
+    /** Budget prévisionnel, facultatif (CDC §5.3) : zéro quand il n'est pas fixé. */
     @Column(nullable = false)
-    @Positive
+    @PositiveOrZero
     private Long budget;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -68,6 +73,10 @@ public class Mission {
 
     @Column(name = "arrival_fuel")
     private Integer arrivalFuel;
+
+    /** Motif d'annulation ; absent tant que la mission n'est pas annulée. */
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

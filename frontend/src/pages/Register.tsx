@@ -4,23 +4,21 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useApiStore } from '@/store/apiStore'
 import { useAuthStore } from '@/store/authStore'
 import type { UserRole } from '@/types'
+import { homeFor } from '@/utils/roles'
+import { useAuthOptions } from '@/hooks/useAuthOptions'
 import { AlertCircle, CheckCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-function landingFor(role: UserRole) {
-  return role === 'conducteur' ? '/conducteur' : '/dashboard'
-}
 
 export function Register() {
   const { fetch, setToken } = useApiStore()
   const { setUser } = useAuthStore()
   const navigate = useNavigate()
+  const { registrationOpen, loaded } = useAuthOptions()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState<UserRole>('conducteur')
   const [phone, setPhone] = useState('')
   const [license, setLicense] = useState('C')
   // Engins conduits : sans habilitation, le compte existe mais n'est proposé
@@ -36,8 +34,8 @@ export function Register() {
   const emailError = !email ? 'Email requis' : !EMAIL_RE.test(email) ? 'Email invalide' : ''
   const passwordError = !password
     ? 'Mot de passe requis'
-    : password.length < 6
-      ? 'Au moins 6 caractères'
+    : password.length < 8
+      ? 'Au moins 8 caractères'
       : ''
   const isValid = useMemo(
     () => !nameError && !emailError && !passwordError,
@@ -47,7 +45,7 @@ export function Register() {
   const complete = (user: { id: string; name: string; email: string; role: UserRole }) => {
     setSuccess(true)
     setUser(user)
-    setTimeout(() => navigate(landingFor(user.role)), 500)
+    setTimeout(() => navigate(homeFor(user.role)), 500)
   }
 
   const submit = async (e: FormEvent) => {
@@ -70,7 +68,6 @@ export function Register() {
           name,
           email: email.trim(),
           password,
-          role,
           phone,
           licenseType: license,
           vehicleCategories: categories,
@@ -99,6 +96,32 @@ export function Register() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (loaded && !registrationOpen) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <Link to="/" className="back-home">
+            <ArrowLeft size={15} />
+            Retour au site
+          </Link>
+          <div className="login-logo">
+            <img src="/logo-smartfleet.png" alt="Smart Fleet" />
+          </div>
+          <p style={{ margin: '8px 0 16px', textAlign: 'center' }}>
+            L’inscription en ligne est fermée.
+          </p>
+          <p className="muted" style={{ marginBottom: 24, textAlign: 'center' }}>
+            Votre compte est créé par votre administrateur ou, pour un opérateur, par votre chef de
+            projet. Il vous communique votre identifiant et un mot de passe provisoire.
+          </p>
+          <Link to="/login" className="btn btn-primary btn-block">
+            Se connecter
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -175,74 +198,64 @@ export function Register() {
             {touched.password && passwordError && <p className="error-text">{passwordError}</p>}
           </div>
 
+          {/* L'inscription en libre-service crée toujours un compte opérateur :
+              le serveur ignore tout autre rôle. Les comptes chef de projet,
+              direction et administrateur sont créés par l'administrateur. */}
+          <p className="muted small">
+            Ce formulaire crée un compte <strong>opérateur</strong>. Les comptes chef de projet,
+            direction générale et administrateur sont créés par l'administrateur.
+          </p>
+
+          {/* L'opérateur déclare ce qu'il conduit : c'est cette information qui
+              permettra au chef de projet de le proposer sur une mission. */}
           <div className="field">
-            <label htmlFor="reg-role">Rôle</label>
+            <label htmlFor="reg-phone">Téléphone</label>
+            <input
+              id="reg-phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+225 07 00 00 00"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="reg-license">Permis</label>
             <select
-              id="reg-role"
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
+              id="reg-license"
+              value={license}
+              onChange={(e) => setLicense(e.target.value)}
             >
-              <option value="conducteur">Conducteur</option>
-              <option value="gestionnaire">Gestionnaire de flotte</option>
-              <option value="admin">Administrateur</option>
+              {['B', 'C', 'CE', 'D'].map((l) => (
+                <option key={l}>{l}</option>
+              ))}
             </select>
           </div>
 
-          {/* Un conducteur déclare ce qu'il conduit : c'est cette information
-              qui permettra au gestionnaire de le proposer sur une mission.
-              Les autres rôles n'affectent pas d'engin à eux-mêmes. */}
-          {role === 'conducteur' && (
-            <>
-              <div className="field">
-                <label htmlFor="reg-phone">Téléphone</label>
-                <input
-                  id="reg-phone"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+225 07 00 00 00"
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="reg-license">Permis</label>
-                <select
-                  id="reg-license"
-                  value={license}
-                  onChange={(e) => setLicense(e.target.value)}
-                >
-                  {['B', 'C', 'CE', 'D'].map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field">
-                <label>Engins que vous conduisez</label>
-                <div className="checkbox-grid">
-                  {VEHICLE_TYPES.map((t) => (
-                    <label key={t} className="checkbox-item">
-                      <input
-                        type="checkbox"
-                        checked={categories.includes(t)}
-                        onChange={(e) =>
-                          setCategories((prev) =>
-                            e.target.checked ? [...prev, t] : prev.filter((c) => c !== t)
-                          )
-                        }
-                      />
-                      <span>{t}</span>
-                    </label>
-                  ))}
-                </div>
-                {categories.length === 0 && (
-                  <p className="error-text">
-                    Sélectionnez au moins un engin : sans cela, aucune mission
-                    ne pourra vous être affectée.
-                  </p>
-                )}
-              </div>
-            </>
-          )}
+          <div className="field">
+            <label>Engins que vous conduisez</label>
+            <div className="checkbox-grid">
+              {VEHICLE_TYPES.map((t) => (
+                <label key={t} className="checkbox-item">
+                  <input
+                    type="checkbox"
+                    checked={categories.includes(t)}
+                    onChange={(e) =>
+                      setCategories((prev) =>
+                        e.target.checked ? [...prev, t] : prev.filter((c) => c !== t)
+                      )
+                    }
+                  />
+                  <span>{t}</span>
+                </label>
+              ))}
+            </div>
+            {categories.length === 0 && (
+              <p className="error-text">
+                Sélectionnez au moins un engin : sans cela, aucune mission
+                ne pourra vous être affectée.
+              </p>
+            )}
+          </div>
 
           {error && (
             <div className="form-feedback is-error" role="alert">
@@ -261,7 +274,7 @@ export function Register() {
             type="submit"
             className="btn btn-primary btn-block btn-lg"
             style={{ marginTop: 12 }}
-            disabled={!isValid || loading || (role === 'conducteur' && categories.length === 0)}
+            disabled={!isValid || loading || categories.length === 0}
           >
             {loading ? 'Création…' : "S'inscrire"}
           </button>

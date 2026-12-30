@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useNavigate } from 'react-router-dom'
 import { useFleetStore } from '@/store/fleetStore'
 import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
@@ -23,7 +24,7 @@ const COLUMNS = [
   { key: 'code', label: 'Mission' },
   { key: 'site', label: 'Chantier' },
   { key: 'vehicle', label: 'Engin' },
-  { key: 'driver', label: 'Conducteur' },
+  { key: 'driver', label: 'Opérateur' },
   { key: 'period', label: 'Période' },
   { key: 'status', label: 'Statut' },
 ]
@@ -32,6 +33,7 @@ const COLUMNS = [
 type StatusFilter = '' | MissionStatus
 
 export function Missions() {
+  const canAct = useCanManage()
   const { vehicles, drivers } = useFleetStore()
   const { getVisibleMissions } = useMissionWorkflow()
   const navigate = useNavigate()
@@ -83,12 +85,14 @@ export function Missions() {
             {missions.length} mission{missions.length > 1 ? 's' : ''} au total
           </div>
         </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
-            <Plus size={16} />
-            Créer une mission
-          </button>
-        </div>
+        {canAct && (
+          <div className="page-head-actions">
+            <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
+              <Plus size={16} />
+              Créer une mission
+            </button>
+          </div>
+        )}
       </div>
 
       <Toolbar>
@@ -132,10 +136,12 @@ export function Missions() {
             }
             action={
               missions.length === 0 ? (
+                canAct ? (
                 <button className="btn btn-primary" onClick={() => navigate('/missions/nouvelle')}>
                   <Plus size={16} />
                   Créer une mission
                 </button>
+                ) : undefined
               ) : (
                 <button
                   className="btn btn-secondary"
@@ -161,7 +167,7 @@ export function Missions() {
                   </Cell>
                   <Cell label="Chantier">{m.site}</Cell>
                   <Cell label="Engin">{v ? `${v.code} — ${v.type}` : '—'}</Cell>
-                  <Cell label="Conducteur">{d?.name ?? 'Non affecté'}</Cell>
+                  <Cell label="Opérateur">{d?.name ?? 'Non affecté'}</Cell>
                   <Cell label="Période">{formatPeriod(m.startDate, m.endDate)}</Cell>
                   <Cell label="Statut">
                     <MissionBadge status={m.status} />

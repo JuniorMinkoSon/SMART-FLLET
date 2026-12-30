@@ -1,7 +1,9 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
+import { useApiStore } from '@/store/apiStore'
 import { useFleetStore } from '@/store/fleetStore'
+import { roleLabel } from '@/utils/roles'
 import { SmartFleetLogo } from '@/components/SmartFleetLogo'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -21,6 +23,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  CalendarDays,
 } from 'lucide-react'
 
 /** Le choix de repli suit l'utilisateur d'une session à l'autre. */
@@ -59,6 +62,7 @@ const BASE_NAV: NavSection[] = [
     title: 'Exploitation',
     items: [
       { to: '/missions', label: 'Missions', Icon: ClipboardList },
+      { to: '/planning', label: 'Planning', Icon: CalendarDays },
       { to: '/flotte', label: 'Flotte', Icon: Truck },
       { to: '/controles', label: 'Départs & retours', Icon: ClipboardCheck },
       { to: '/atelier', label: 'Atelier', Icon: Wrench },
@@ -67,7 +71,7 @@ const BASE_NAV: NavSection[] = [
   {
     title: 'Ressources',
     items: [
-      { to: '/conducteurs', label: 'Conducteurs', Icon: Users },
+      { to: '/conducteurs', label: 'Opérateurs', Icon: Users },
       { to: '/carburant', label: 'Carburant', Icon: Fuel },
       { to: '/depenses', label: 'Dépenses', Icon: BarChart3 },
     ],
@@ -87,14 +91,30 @@ const GESTION_SECTION: NavSection = {
   items: [{ to: '/parametres', label: 'Paramètres', Icon: Settings }],
 }
 
-function navForRole(role: string | undefined): NavSection[] {
-  return role === 'admin' ? [...BASE_NAV, ADMIN_SECTION] : [...BASE_NAV, GESTION_SECTION]
-}
+/**
+ * Direction générale : la vue de synthèse du CDC (§5.6) et la consultation de
+ * la flotte, des missions et des coûts. Les écrans d'exploitation (départs et
+ * retours, atelier, opérateurs) restent aux profils qui agissent.
+ */
+const DG_NAV: NavSection[] = [
+  BASE_NAV[0],
+  {
+    title: 'Consultation',
+    items: [
+      { to: '/missions', label: 'Missions', Icon: ClipboardList },
+      { to: '/planning', label: 'Planning', Icon: CalendarDays },
+      { to: '/flotte', label: 'Flotte', Icon: Truck },
+      { to: '/carburant', label: 'Carburant', Icon: Fuel },
+      { to: '/depenses', label: 'Dépenses', Icon: BarChart3 },
+    ],
+  },
+  GESTION_SECTION,
+]
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'Administrateur',
-  gestionnaire: 'Gestionnaire de flotte',
-  conducteur: 'Conducteur',
+function navForRole(role: string | undefined): NavSection[] {
+  if (role === 'admin') return [...BASE_NAV, ADMIN_SECTION]
+  if (role === 'dg') return DG_NAV
+  return [...BASE_NAV, GESTION_SECTION]
 }
 
 function Sidebar({
@@ -108,12 +128,13 @@ function Sidebar({
   collapsed: boolean
   onToggleCollapse: () => void
 }) {
-  const { user, logout } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const signOut = useApiStore((s) => s.signOut)
   const navigate = useNavigate()
   const sections = navForRole(user?.role)
 
   const handleLogout = () => {
-    logout()
+    signOut()
     navigate('/login')
   }
 
@@ -173,7 +194,7 @@ function Sidebar({
             <div className="avatar">{user?.name?.charAt(0).toUpperCase()}</div>
             <div className="sidebar-user-meta">
               <div className="name">{user?.name}</div>
-              <div className="role">{ROLE_LABELS[user?.role ?? ''] ?? user?.role}</div>
+              <div className="role">{roleLabel(user?.role)}</div>
             </div>
           </div>
           <button

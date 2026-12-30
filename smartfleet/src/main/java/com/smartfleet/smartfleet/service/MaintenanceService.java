@@ -3,6 +3,7 @@ package com.smartfleet.smartfleet.service;
 import com.smartfleet.smartfleet.entity.*;
 import com.smartfleet.smartfleet.exception.BusinessException;
 import com.smartfleet.smartfleet.repository.MaintenanceRepository;
+import com.smartfleet.smartfleet.repository.MissionRepository;
 import com.smartfleet.smartfleet.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.jboss.logging.Logger;
@@ -33,6 +34,7 @@ public class MaintenanceService {
 
     private final MaintenanceRepository maintenanceRepository;
     private final VehicleRepository vehicleRepository;
+    private final MissionRepository missionRepository;
 
     /** Ouvre une intervention et retire le véhicule de l'exploitation. */
     public Maintenance schedule(
@@ -169,7 +171,10 @@ public class MaintenanceService {
             return;
         }
 
-        vehicle.setStatus(VehicleStatus.DISPONIBLE);
+        // Un engin réservé avant sa panne reste réservé : le remettre
+        // « disponible » le présenterait comme libre alors qu'une mission l'attend.
+        vehicle.setStatus(missionRepository.existsByVehicle_IdAndStatus(vehicle.getId(), MissionStatus.AFFECTEE)
+            ? VehicleStatus.RESERVE : VehicleStatus.DISPONIBLE);
         // L'atelier constate l'état au terme des travaux ; à défaut, l'engin est
         // rendu en bon état puisqu'il vient d'être réparé.
         vehicle.setCondition(condition == null ? VehicleCondition.BON : condition);

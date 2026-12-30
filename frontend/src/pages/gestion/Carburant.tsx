@@ -1,12 +1,14 @@
-import { FormEvent, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useCanManage } from '@/hooks/useCanManage'
 import { useFleetStore } from '@/store/fleetStore'
-import { useMissionWorkflow } from '@/hooks/useMissionWorkflow'
+import { FuelForm } from '@/components/fleet/FuelForm'
 import {
   Blank,
   Cell,
   Drawer,
   Identity,
   ListTable,
+  Modal,
   Panel,
   Row,
   SearchField,
@@ -15,7 +17,10 @@ import {
   Toolbar,
 } from '@/components/ui'
 import { formatDate, formatFCFA, formatNumber } from '@/utils/format'
-import { AlertTriangle, Coins, Fuel, Gauge, Plus, Truck } from 'lucide-react'
+import { monthKey, monthLabel, todayIso } from '@/utils/expenses'
+import { consumption, consumptionUnit, fleetConsumption, formatConsumption } from '@/utils/fuel'
+import type { FuelEntry, FuelInput } from '@/types'
+import { Coins, Fuel, Gauge, Plus, Trash2, Truck } from 'lucide-react'
 
 const COLUMNS = [
   { key: 'date', label: 'Date' },
@@ -27,43 +32,35 @@ const COLUMNS = [
   { key: 'amount', label: 'Montant', numeric: true },
 ]
 
-/** Engins de chantier : leur consommation se mesure à l'heure moteur. */
-const MACHINE_TYPES = ['Pelle', 'Bulldozer', 'Grue', 'Compacteur', 'Niveleuse']
-
 export function Carburant() {
-  const { fuelEntries, vehicles, missions } = useFleetStore()
-  const { recordFuel } = useMissionWorkflow()
-  const [error, setError] = useState('')
+  const canAct = useCanManage()
+  const { fuelEntries, vehicles, missions, addFuelEntry, deleteFuelEntry } = useFleetStore()
+  const [notice, setNotice] = useState<string | null>(null)
+  const [toDelete, setToDelete] = useState<FuelEntry | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [addOpen, setAddOpen] = useState(false)
-  const [form, setForm] = useState({ vehicleId: '', liters: '', amount: '', station: '', km: '' })
 
-  const totalLiters = fuelEntries.reduce((s, f) => s + f.liters, 0)
-  const totalAmount = fuelEntries.reduce((s, f) => s + f.amount, 0)
+  // Le mois en cours seulement : les tuiles disaient « ce mois » mais
+  // additionnaient tous les pleins depuis l'origine.
+  const month = monthKey(todayIso())
+  const monthEntries = fuelEntries.filter((f) => f.date && monthKey(f.date) === month)
+  const totalLiters = monthEntries.reduce((s, f) => s + f.liters, 0)
+  const totalAmount = monthEntries.reduce((s, f) => s + f.amount, 0)
 
-  const consumptionPerHour = (types: string[]) => {
-    let liters = 0
-    let hours = 0
-    missions.forEach((m) => {
-      const v = vehicles.find((x) => x.id === m.vehicleId)
-      if (!v || !types.includes(v.type) || !m.departure || !m.arrival) return
-      liters += fuelEntries.filter((f) => f.missionId === m.id).reduce((s, f) => s + f.liters, 0)
-      hours += m.arrival.engineHours - m.departure.engineHours
-    })
-    return hours > 0 && liters > 0 ? `${(liters / hours).toFixed(1)} L/h` : '—'
-  }
-
-  const consumptionPer100km = (types: string[]) => {
-    let liters = 0
-    let km = 0
-    missions.forEach((m) => {
-      const v = vehicles.find((x) => x.id === m.vehicleId)
-      if (!v || !types.includes(v.type) || !m.departure || !m.arrival) return
-      liters += fuelEntries.filter((f) => f.missionId === m.id).reduce((s, f) => s + f.liters, 0)
-      km += m.arrival.km - m.departure.km
-    })
-    return km > 0 && liters > 0 ? `${((liters / km) * 100).toFixed(0)} L/100 km` : '—'
-  }
+  // Consommation réelle de chaque engin, dans son unité (CDC §5.5).
+  const byVehicle = useMemo(
+    () =>
+      vehicles
+        .map((v) => {
+          const unit = consumptionUnit(v.type)
+          return { v, unit, value: consumption(missions.filter((m) => m.vehicleId === v.id), fuelEntries, unit) }
+        })
+        .filter((r) => r.value !== null)
+        .sort((a, b) => a.v.code.localeCompare(b.v.code)),
+    [vehicles, missions, fuelEntries],
+  )
 
   const filtered = useMemo(() => {
     if (!search) return fuelEntries
@@ -75,26 +72,24 @@ export function Carburant() {
     })
   }, [fuelEntries, vehicles, missions, search])
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
+  const record = async (input: FuelInput) => {
+    await addFuelEntry(input)
+    setAddOpen(false)
+    setNotice(`Plein de ${input.liters} L enregistré.`)
+  }
+
+  const confirmDelete = async () => {
+    if (!toDelete) return
+    setDeleting(true)
+    setDeleteError(null)
     try {
-      setError('')
-      const activeMission = missions.find(
-        (m) => m.vehicleId === form.vehicleId && m.status !== 'cloturee'
-      )
-      recordFuel({
-        vehicleId: form.vehicleId,
-        missionId: activeMission?.id,
-        liters: Number(form.liters),
-        amount: Number(form.amount),
-        station: form.station || undefined,
-        km: form.km ? Number(form.km) : undefined,
-        date: new Date().toISOString().slice(0, 10),
-      })
-      setAddOpen(false)
-      setForm({ vehicleId: '', liters: '', amount: '', station: '', km: '' })
+      await deleteFuelEntry(toDelete.id)
+      setToDelete(null)
+      setNotice('Ravitaillement supprimé.')
     } catch (err) {
-      setError((err as Error).message)
+      setDeleteError(err instanceof Error ? err.message : 'Suppression impossible.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -103,20 +98,21 @@ export function Carburant() {
       <div className="page-head">
         <div className="page-head-text">
           <h1>Carburant</h1>
-          <div className="page-head-sub">Suivi des ravitaillements du mois</div>
+          <div className="page-head-sub">Suivi des ravitaillements — chiffres de {monthLabel(month)}</div>
         </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-            <Plus size={16} />
-            Ravitaillement
-          </button>
-        </div>
+        {canAct && (
+          <div className="page-head-actions">
+            <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+              <Plus size={16} />
+              Ravitaillement
+            </button>
+          </div>
+        )}
       </div>
 
-      {error && (
-        <div className="notice is-danger" role="alert">
-          <AlertTriangle size={18} />
-          <span>{error}</span>
+      {notice && (
+        <div className="form-feedback is-success" role="status" style={{ marginBottom: 16 }}>
+          <span>{notice}</span>
         </div>
       )}
 
@@ -126,18 +122,33 @@ export function Carburant() {
         <Tile
           Icon={Gauge}
           tone="info"
-          value={consumptionPerHour(MACHINE_TYPES)}
+          value={formatConsumption(fleetConsumption(missions, vehicles, fuelEntries, 'L/h'), 'L/h')}
           label="Consommation engins"
           hint="Mesurée à l'heure moteur"
         />
         <Tile
           Icon={Truck}
           tone="info"
-          value={consumptionPer100km(['Camion'])}
-          label="Consommation camions"
+          value={formatConsumption(fleetConsumption(missions, vehicles, fuelEntries, 'L/100 km'), 'L/100 km')}
+          label="Consommation véhicules"
           hint="Mesurée aux 100 km"
         />
       </TileGrid>
+
+      {byVehicle.length > 0 && (
+        <div style={{ marginBottom: 'var(--sp-5)' }}>
+          <Panel title="Consommation réelle par engin">
+            {byVehicle.map(({ v, unit, value }) => (
+              <div className="stat-row" key={v.id}>
+                <span>
+                  <strong>{v.code}</strong> <span className="muted">{v.type}</span>
+                </span>
+                <strong>{formatConsumption(value, unit)}</strong>
+              </div>
+            ))}
+          </Panel>
+        </div>
+      )}
 
       <Toolbar>
         <SearchField
@@ -172,10 +183,12 @@ export function Carburant() {
             }
             action={
               fuelEntries.length === 0 ? (
-                <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
-                  <Plus size={16} />
-                  Ravitaillement
-                </button>
+                canAct ? (
+                  <button className="btn btn-primary" onClick={() => setAddOpen(true)}>
+                    <Plus size={16} />
+                    Ravitaillement
+                  </button>
+                ) : undefined
               ) : (
                 <button className="btn btn-secondary" onClick={() => setSearch('')}>
                   Effacer la recherche
@@ -184,14 +197,14 @@ export function Carburant() {
             }
           />
         ) : (
-          <ListTable columns={COLUMNS}>
+          <ListTable columns={canAct ? [...COLUMNS, { key: 'actions', label: '' }] : COLUMNS}>
             {filtered.map((f) => {
               const v = vehicles.find((x) => x.id === f.vehicleId)
               const m = missions.find((x) => x.id === f.missionId)
               return (
                 <Row key={f.id}>
                   <Cell label="Date">
-                    <Identity title={formatDate(f.date)} meta={f.station ?? undefined} />
+                    <Identity title={formatDate(f.date)} />
                   </Cell>
                   <Cell label="Engin" primary>{v?.code ?? '—'}</Cell>
                   <Cell label="Mission">{m ? m.code : '—'}</Cell>
@@ -201,6 +214,20 @@ export function Carburant() {
                   </Cell>
                   <Cell label="Volume" numeric>{formatNumber(f.liters)} L</Cell>
                   <Cell label="Montant" numeric primary>{formatFCFA(f.amount)}</Cell>
+                  {canAct && (
+                    <Cell label="Actions">
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        aria-label={`Supprimer le plein du ${formatDate(f.date)}`}
+                        onClick={() => {
+                          setDeleteError(null)
+                          setToDelete(f)
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </Cell>
+                  )}
                 </Row>
               )
             })}
@@ -209,77 +236,36 @@ export function Carburant() {
       </Panel>
 
       <Drawer open={addOpen} title="Nouveau ravitaillement" onClose={() => setAddOpen(false)}>
-        <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="fuel-vehicle">Engin</label>
-            <select
-              id="fuel-vehicle"
-              value={form.vehicleId}
-              onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
-              required
-            >
-              <option value="">Sélectionner…</option>
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.code} — {v.type}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="fuel-liters">Volume (litres)</label>
-            <input
-              id="fuel-liters"
-              type="number"
-              min="0"
-              value={form.liters}
-              onChange={(e) => setForm({ ...form, liters: e.target.value })}
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="fuel-amount">Montant (FCFA)</label>
-            <input
-              id="fuel-amount"
-              type="number"
-              min="0"
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value })}
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="fuel-station">Station</label>
-            <input
-              id="fuel-station"
-              value={form.station}
-              onChange={(e) => setForm({ ...form, station: e.target.value })}
-              placeholder="Total Marcory"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="fuel-km">Kilométrage au ravitaillement</label>
-            <input
-              id="fuel-km"
-              type="number"
-              min="0"
-              value={form.km}
-              onChange={(e) => setForm({ ...form, km: e.target.value })}
-            />
-          </div>
-          <p className="muted small">
-            Le ravitaillement sera rattaché automatiquement à la mission active de l'engin.
-          </p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setAddOpen(false)}>
+        <FuelForm missions={missions} vehicles={vehicles} onSubmit={record} onCancel={() => setAddOpen(false)} />
+      </Drawer>
+
+      <Modal
+        open={Boolean(toDelete)}
+        title="Supprimer ce ravitaillement ?"
+        onClose={() => setToDelete(null)}
+        footer={
+          <>
+            <button className="btn btn-secondary" onClick={() => setToDelete(null)} disabled={deleting}>
               Annuler
             </button>
-            <button type="submit" className="btn btn-primary">
-              Enregistrer
+            <button className="btn btn-danger" onClick={confirmDelete} disabled={deleting}>
+              {deleting ? 'Suppression…' : 'Supprimer'}
             </button>
+          </>
+        }
+      >
+        {toDelete && (
+          <p>
+            {formatNumber(toDelete.liters)} L — <strong>{formatFCFA(toDelete.amount)}</strong>, le{' '}
+            {formatDate(toDelete.date)}. La suppression est inscrite au journal.
+          </p>
+        )}
+        {deleteError && (
+          <div className="form-feedback is-error" role="alert">
+            <span>{deleteError}</span>
           </div>
-        </form>
-      </Drawer>
+        )}
+      </Modal>
     </div>
   )
 }

@@ -40,7 +40,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public FleetReportResponse buildReport() {
-        List<Vehicle> vehicles = vehicleRepository.findAll();
+        List<Vehicle> vehicles = vehicleRepository.findByArchivedAtIsNull();
         List<Mission> missions = missionRepository.findAll();
         List<Driver> drivers = driverRepository.findAll();
         List<FuelEntry> fuelEntries = fuelEntryRepository.findAll();
@@ -122,6 +122,9 @@ public class ReportService {
 
             if (status == MissionStatus.CLOTUREE) {
                 completed++;
+            } else if (status == MissionStatus.ANNULEE) {
+                // Ni en cours, ni réalisée : son budget ne sera pas dépensé.
+                continue;
             } else {
                 active++;
                 // Même tolérance que les alertes : quelques heures de

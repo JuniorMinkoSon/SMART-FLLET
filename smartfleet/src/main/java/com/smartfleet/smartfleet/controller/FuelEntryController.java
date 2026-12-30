@@ -3,9 +3,9 @@ package com.smartfleet.smartfleet.controller;
 import com.smartfleet.smartfleet.dto.CreateFuelEntryRequest;
 import com.smartfleet.smartfleet.dto.FuelEntryResponse;
 import com.smartfleet.smartfleet.entity.FuelEntry;
-import com.smartfleet.smartfleet.exception.BusinessException;
-import com.smartfleet.smartfleet.repository.FuelEntryRepository;
+import com.smartfleet.smartfleet.security.SecurityUtil;
 import com.smartfleet.smartfleet.service.FuelEntryService;
+import com.smartfleet.smartfleet.service.MissionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -32,14 +32,15 @@ import java.util.List;
 public class FuelEntryController {
 
     private final FuelEntryService fuelEntryService;
-    private final FuelEntryRepository fuelEntryRepository;
+    private final MissionService missionService;
+    private final SecurityUtil securityUtil;
 
     /**
      * Enregistre un plein sur une mission.
      *
-     * La quantité et le coût doivent être strictement positifs : un plein de
-     * zéro litre n'est pas un plein, et le laisser passer polluerait la
-     * consommation moyenne sans jamais être remarqué.
+     * Un opérateur ne saisit que sur ses propres missions, tant qu'elles ne sont
+     * pas clôturées. Ce contrôle manquait : n'importe quel opérateur pouvait
+     * imputer un plein à la mission d'un autre, et son nom n'était pas tracé.
      */
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'CONDUCTEUR')")
@@ -47,42 +48,36 @@ public class FuelEntryController {
         @RequestParam String missionId,
         @Valid @RequestBody CreateFuelEntryRequest request
     ) {
-        if (request.getQuantity() <= 0) {
-            throw new BusinessException("INVALID_QUANTITY",
-                "La quantité doit être supérieure à zéro.", 400);
+        String userId = securityUtil.getCurrentUserId();
+        if (securityUtil.hasRole("CONDUCTEUR")) {
+            missionService.assertDriverCanCharge(missionId, userId);
         }
-        if (request.getCost() < 0) {
-            throw new BusinessException("INVALID_COST",
-                "Le montant ne peut pas être négatif.", 400);
-        }
-
-        FuelEntry entry = fuelEntryService.recordFuel(
-            missionId,
-            null,
-            request.getQuantity(),
-            request.getCost(),
-            request.getStation(),
-            request.getReceiptUrl(),
-            null
-        );
-
-        return new ResponseEntity<>(toResponse(entry), HttpStatus.CREATED);
+        return new ResponseEntity<>(
+            toResponse(fuelEntryService.recordFuel(missionId, request, userId)), HttpStatus.CREATED);
     }
 
     /** Pleins de la flotte, du plus récent au plus ancien. */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
-    public ResponseEntity<List<FuelEntryResponse>> list(
-        @RequestParam(required = false) String missionId
-    ) {
-        List<FuelEntry> entries = missionId != null
-            ? fuelEntryService.getFuelEntriesByMission(missionId)
-            : fuelEntryRepository.findAll();
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'DG')")
+    public ResponseEntity<List<FuelEntryResponse>> list(@RequestParam(required = false) String missionId) {
+        return ResponseEntity.ok(fuelEntryService.list(missionId).stream()
+            .map(FuelEntryController::toResponse).toList());
+    }
 
-        return ResponseEntity.ok(entries.stream()
-            .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-            .map(FuelEntryController::toResponse)
-            .toList());
+    /** Pleins des missions de l'opérateur connecté. */
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('CONDUCTEUR')")
+    public ResponseEntity<List<FuelEntryResponse>> mine() {
+        return ResponseEntity.ok(fuelEntryService.listForDriver(securityUtil.getCurrentUserId()).stream()
+            .map(FuelEntryController::toResponse).toList());
+    }
+
+    /** Retire une saisie erronée, qui fausserait les coûts et la consommation. */
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    public ResponseEntity<Void> delete(@PathVariable String id) {
+        fuelEntryService.delete(id, securityUtil.getCurrentUserId());
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -96,12 +91,16 @@ public class FuelEntryController {
         FuelEntryResponse r = new FuelEntryResponse();
         r.setId(e.getId());
         r.setMissionId(mission != null ? mission.getId() : null);
+        r.setVehicleId(mission != null && mission.getVehicle() != null
+            ? mission.getVehicle().getId() : null);
         r.setDriverId(mission != null && mission.getDriver() != null
             ? mission.getDriver().getId() : null);
         r.setQuantity(e.getQuantity());
         r.setCost(e.getCost());
         r.setStation(e.getStation());
         r.setReceiptUrl(e.getReceiptUrl());
+        r.setDate(e.getFuelDate());
+        r.setKm(e.getKmReading());
         r.setCreatedAt(e.getCreatedAt());
         return r;
     }
