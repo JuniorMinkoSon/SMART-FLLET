@@ -1,0 +1,10 @@
+{
+  "name": "Smart Fleet",
+  "short_name": "Smart Fleet",
+  "lang": "fr",
+  "start_url": "/conducteur",
+  "display": "standalone",
+  "background_color": "#101528",
+  "theme_color": "#101528",
+  "icons": [{ "src": "/logo-smartfleet.png", "sizes": "512x512", "type": "image/png" }]
+}

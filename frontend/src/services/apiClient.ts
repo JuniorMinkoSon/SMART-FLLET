@@ -89,9 +89,9 @@ export class ApiError extends Error {
   get isConflict() {
     return this.status === 409
   }
-  /** Aucune réponse du serveur (backend éteint, DNS, coupure). */
+  /** Serveur pas joint : pas de réseau, ou relais sans réponse derrière lui. */
   get isNetwork() {
-    return this.status === 0
+    return [0, 502, 503, 504].includes(this.status)
   }
 }
 

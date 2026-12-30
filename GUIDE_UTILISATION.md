@@ -53,6 +53,19 @@ Dans **Frais**, tant que votre mission est ouverte :
 Gardez le reçu. En cas d'erreur, seul votre chef de projet peut supprimer une
 saisie.
 
+### Travailler sans réseau
+
+Sur le chantier, l'application s'ouvre même sans connexion, à condition de
+l'avoir ouverte une fois avec du réseau sur ce téléphone. Pour l'avoir comme une
+application, choisissez **Ajouter à l'écran d'accueil** dans le navigateur.
+
+- Départ, retour, pleins, dépenses et incidents se saisissent normalement.
+- Un bandeau **En attente du réseau** montre ce qui n'est pas encore parti. L'envoi
+  se fait tout seul dès que le réseau revient et que l'application est ouverte.
+- Si une saisie est refusée, le motif s'affiche : corrigez, réessayez ou supprimez.
+- L'heure retenue pour un départ ou un retour est celle de l'envoi.
+- Incident grave : appelez, n'attendez pas le réseau.
+
 ### Signaler un incident
 
 Panne, accident ou vol pendant la mission : **Accueil → SIGNALER UN INCIDENT**.
@@ -99,6 +112,8 @@ Dans **Départs & retours**, chaque retour présente les relevés et les défaut
 signalés :
 
 - **Valider le retour** clôture la mission et libère l'engin ;
+- **Rapport de clôture** (fiche de la mission, dès le retour) : relevés, écarts,
+  état de l'engin et coût réel, à imprimer ou à enregistrer en PDF.
 - **Envoyer en maintenance** clôture la mission et ouvre une intervention à
   l'atelier.
 

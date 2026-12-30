@@ -7,7 +7,9 @@ import { useCanManage } from '@/hooks/useCanManage'
 import { missionCost } from '@/utils/expenses'
 import { consumption, consumptionUnit, formatConsumption } from '@/utils/fuel'
 import { EXPENSE_CATEGORY_LABELS } from '@/types'
-import { AlertTriangle, Ban, CheckCircle2, Circle, CircleDot } from 'lucide-react'
+import { closureReport } from '@/utils/closureReport'
+import { openPrintable } from '@/utils/print'
+import { AlertTriangle, Ban, CheckCircle2, Circle, CircleDot, Printer } from 'lucide-react'
 
 const FLOW_STEPS = [
   'Mission créée',
@@ -59,6 +61,10 @@ export function MissionDetail() {
   const unit = consumptionUnit(vehicle?.type ?? '')
   const consumed = consumption([mission], fuelEntries, unit)
   const missionExpenses = expenses.filter((e) => e.missionId === mission.id)
+  const report = closureReport({
+    mission, vehicle, driver, cost,
+    consumption: consumed === null ? null : formatConsumption(consumed, unit),
+  })
   // Une fois la mission rentrée, l'engin repart ailleurs : seul le relevé de
   // retour vaut. Avant le départ, il n'y a rien à comparer.
   const current = arr ?? (dep && vehicle ? { km: vehicle.km, engineHours: vehicle.engineHours, fuelLevel: vehicle.fuelLevel } : undefined)
@@ -79,7 +85,18 @@ export function MissionDetail() {
             <MissionBadge status={mission.status} />
           </div>
         </div>
-        {canAct && <MissionActions mission={mission} />}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {report && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => openPrintable(report.title, report.subtitle, report.table)}
+            >
+              <Printer size={16} /> Rapport de clôture
+            </button>
+          )}
+          {canAct && <MissionActions mission={mission} />}
+        </div>
       </div>
 
       {cancelled && (

@@ -5,6 +5,8 @@ import { DriverLayout } from './DriverLayout'
 import { useDriverData } from './useDriverData'
 import { IncidentForm } from '@/components/fleet/IncidentForm'
 import { Pill } from '@/components/ui'
+import { useFleetStore } from '@/store/fleetStore'
+import { useOfflineStore } from '@/store/offlineStore'
 import { api } from '@/services/apiClient'
 import { INCIDENT_STATUS } from '@/utils/incidents'
 import type { Incident } from '@/utils/incidents'
@@ -14,6 +16,8 @@ import { formatDateTime } from '@/utils/format'
 export function DriverIncident() {
   const { mission, vehicle } = useDriverData()
   const navigate = useNavigate()
+  const reportIncident = useFleetStore((s) => s.reportIncident)
+  const waiting = useOfflineStore((s) => s.queue.some((e) => !e.error))
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
@@ -36,7 +40,11 @@ export function DriverIncident() {
       {sent && (
         <div className="form-feedback is-success" role="status">
           <CheckCircle2 size={18} />
-          <span>Incident signalé : votre chef de projet est prévenu.</span>
+          <span>
+            {waiting
+              ? 'Incident gardé sur le téléphone. En cas d’urgence, appelez votre chef de projet.'
+              : 'Incident signalé : votre chef de projet est prévenu.'}
+          </span>
         </div>
       )}
       {!sent && (
@@ -50,7 +58,7 @@ export function DriverIncident() {
                 missionId={mission.id}
                 onCancel={() => navigate('/conducteur')}
                 onSubmit={async (input) => {
-                  await api.post('/incidents', input)
+                  await reportIncident(input)
                   setSent(true)
                   await load()
                 }}
